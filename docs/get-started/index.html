@@ -19,7 +19,7 @@
 <p>You can do any step yourself instead, with the workbench's own buttons. To leave the tour early, click <strong>Skip tour</strong> or <strong>End tour</strong>, or press <kbd>Esc</kbd>. To take it again later, open the command palette with <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) and choose <strong>Take the tour</strong>.</p>
 
 <h2>Load sample data</h2>
-<p>Blinkql comes with sample data from a made-up factory: a week of production and a quarter of its shipments. The browser generates it, so nothing is downloaded. To load a sample, click <strong>Load sample data</strong> under the tables and pick one. Each sample becomes a table.</p>
+<p>Blinkql comes with sample data from a made-up factory: a week of production and a quarter of its shipments, plus a quarter of a chain of shops' order lines. The browser generates it, so nothing is downloaded. To load a sample, click <strong>Load sample data</strong> under the tables and pick one. Each sample becomes a table.</p>
 <table>
 <thead>
 <tr><th scope="col">Sample</th><th scope="col">Table</th><th scope="col">What's in it</th></tr>
@@ -35,6 +35,7 @@
 <tr><td>Item import</td><td><code>item_import</code></td><td>An item master file with duplicates, missing fields and unknown plants.</td></tr>
 <tr><td>Plants</td><td><code>plants</code></td><td>The plant codes that items may refer to.</td></tr>
 <tr><td>Shipments</td><td><code>shipments</code></td><td>A quarter's freight: carrier, lane, promised and delivered dates, weight and cost.</td></tr>
+<tr><td>Sales lines</td><td><code>sales_lines</code></td><td>A quarter's order lines from a chain of shops: store, SKU, category, quantity and unit price.</td></tr>
 </tbody>
 </table>
 

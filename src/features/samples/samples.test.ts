@@ -86,6 +86,15 @@ const columns: Record<string, Record<string, string>> = {
     weight_kg: "DOUBLE",
     freight_cost: "DOUBLE",
   },
+  sales_lines: {
+    order_id: "VARCHAR",
+    order_date: "DATE",
+    store: "VARCHAR",
+    sku: "VARCHAR",
+    category: "VARCHAR",
+    quantity: "INTEGER",
+    unit_price: "DOUBLE",
+  },
 };
 
 describe("samples", () => {
@@ -244,5 +253,36 @@ describe("samples", () => {
       FROM shipments GROUP BY ALL`);
     const days = lanes.map((lane) => Number(lane.median_days));
     expect(Math.max(...days) - Math.min(...days)).toBeGreaterThanOrEqual(5);
+  });
+
+  it("sell a quarter's order lines through the chain, skewed to a few SKUs", async () => {
+    const [shape] = await rows(`SELECT
+        count(*) AS lines,
+        count(DISTINCT order_id) AS orders,
+        count(DISTINCT sku) AS skus,
+        count(DISTINCT store) AS stores,
+        min(order_date) AS first_day,
+        max(order_date) AS last_day,
+        count(*) FILTER (quantity <= 0 OR unit_price <= 0) AS impossible
+      FROM sales_lines`);
+    expect(shape).toMatchObject({ skus: 200n, stores: 12n, impossible: 0n });
+    expect(Number(shape?.lines)).toBeGreaterThan(4500);
+    expect(Number(shape?.orders)).toBeGreaterThan(800);
+    expect(shape?.first_day).toEqual(new Date("2026-07-01"));
+    expect(shape?.last_day).toEqual(new Date("2026-09-30"));
+    const [skew] = await rows(`WITH per_sku AS (
+        SELECT sku, sum(quantity * unit_price) AS revenue
+        FROM sales_lines GROUP BY 1
+      ),
+      ranked AS (
+        SELECT revenue, row_number() OVER (ORDER BY revenue DESC) AS rn
+        FROM per_sku
+      )
+      SELECT
+        sum(revenue) FILTER (WHERE rn <= 20) / sum(revenue) AS top_20_share,
+        sum(revenue) FILTER (WHERE rn > 100) / sum(revenue) AS bottom_100_share
+      FROM ranked`);
+    expect(Number(skew?.top_20_share)).toBeGreaterThan(0.5);
+    expect(Number(skew?.bottom_100_share)).toBeLessThan(0.2);
   });
 });
