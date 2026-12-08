@@ -273,6 +273,45 @@ SELECT
 FROM booked
 ORDER BY shipment_id`;
 
+// A quarter of order lines from a made-up chain of twelve shops, as a point-of-sale system
+// exports it. Each order belongs to one store on one day and carries up to six lines. A few SKUs
+// earn most of the revenue: the squared draw and the price both favour the first SKUs, so an ABC
+// analysis finds clear classes (issues #234).
+const salesLinesSql = `WITH stores(s, store) AS (VALUES
+  (0, 'Downtown'), (1, 'North Mall'), (2, 'Airport'), (3, 'Riverside'),
+  (4, 'Harbor'), (5, 'Uptown'), (6, 'Market'), (7, 'Central'),
+  (8, 'Eastside'), (9, 'Westgate'), (10, 'Plaza'), (11, 'Outlet')
+),
+skus(k, sku, category, unit_price) AS (
+  SELECT k, 'SKU-' || (3001 + k),
+    ['Beverages', 'Snacks', 'Dairy', 'Bakery', 'Household', 'Personal care', 'Frozen', 'Produce']
+      [1 + CAST(hash(k, 9) % 8 AS INTEGER)],
+    round(2 + 48 * (1 - k / 200.0) * (1 - k / 200.0) + (hash(k, 10) % 5) / 10.0, 2)
+  FROM range(200) t(k)
+),
+lines AS (
+  SELECT i, i // 6 AS o, ${unit("i", "1")} AS u
+  FROM range(5000) t(i)
+),
+orders AS (
+  SELECT o, DATE '2026-07-01' + CAST(hash(o, 7) % 92 AS INTEGER) AS order_date,
+    hash(o, 8) % 12 AS s
+  FROM range(834) t(o)
+)
+SELECT
+  'ORD-' || (20001 + orders.o) AS order_id,
+  orders.order_date,
+  stores.store,
+  skus.sku,
+  skus.category,
+  1 + CAST(hash(i, 11) % 5 AS INTEGER) AS quantity,
+  skus.unit_price
+FROM lines
+JOIN orders ON orders.o = lines.o
+JOIN skus ON skus.k = CAST(floor(200 * u * u) AS INTEGER)
+JOIN stores ON stores.s = orders.s
+ORDER BY order_id, sku`;
+
 export const samples: readonly Sample[] = [
   {
     name: "machine_telemetry",
@@ -337,6 +376,13 @@ export const samples: readonly Sample[] = [
     description:
       "A quarter's freight from the plants: carrier, lane, promised and delivered dates, weight and cost.",
     sql: shipmentsSql,
+  },
+  {
+    name: "sales_lines",
+    title: "Sales lines",
+    description:
+      "A quarter's order lines from a chain of shops: store, SKU, category, quantity and unit price.",
+    sql: salesLinesSql,
   },
 ];
 

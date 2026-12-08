@@ -159,6 +159,7 @@ describe("App shell", () => {
       "Load sample data: Item import",
       "Load sample data: Plants",
       "Load sample data: Shipments",
+      "Load sample data: Sales lines",
       "Take the tour",
       "Restart engine",
       "Show keyboard shortcuts",
