@@ -158,4 +158,18 @@
     <tr><td>Rejected</td><td>Number</td><td><code>rejected</code>, <code>rejects</code>, <code>defects</code>, <code>scrap</code>, <code>ng</code></td></tr>
   </tbody>
 </table>
+
+<h2>Retail templates</h2>
+<p>These read one row per order line, as a point-of-sale system exports it. They run on <code>sales_lines</code>.</p>
+
+<h3>ABC analysis of products by revenue</h3>
+<p>Revenue per product, largest first, with each product's share, the running share, and the A, B or C class from the cut-offs you choose. Products up to the <strong>A class cut-off</strong> running share (default 80%) are A; above that and up to the <strong>B class cut-off</strong> (default 95%) are B; the rest are C. It opens as a Pareto chart. Runs on <code>sales_lines</code>. The result has <code>revenue</code>, <code>share_pct</code>, <code>cumulative_pct</code> and <code>abc_class</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Product</td><td>Text</td><td><code>sku</code>, <code>product</code>, <code>item</code>, <code>item_code</code>, <code>product_id</code>, <code>product_code</code>, <code>stock_code</code>, <code>code</code></td></tr>
+    <tr><td>Quantity</td><td>Number</td><td><code>quantity</code>, <code>qty</code>, <code>units</code>, <code>count</code></td></tr>
+    <tr><td>Unit price</td><td>Number</td><td><code>unit_price</code>, <code>price</code>, <code>rate</code>, <code>amount</code></td></tr>
+  </tbody>
+</table>
 <p>To change a template's output, such as adding a filter by date, run it and then edit its query in the editor. <a href="/docs/write-queries/">Write queries</a> covers the editor.</p>
