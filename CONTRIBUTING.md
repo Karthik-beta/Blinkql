@@ -64,12 +64,21 @@ Before your first `pnpm test:e2e`, download Playwright's browsers with `pnpm exe
 1. **Discuss big changes first.** For anything beyond a small fix, open an issue or a discussion so no effort is wasted.
 2. **Fork and branch from `main`**, for example `feat/csv-dialect-override`, `fix/grid-scroll-jump`, `perf/arrow-lazy-cells` or `docs/use-case-logs`.
 3. **Commit with [Conventional Commits](https://www.conventionalcommits.org/)**, for example `feat(editor): add schema-aware autocomplete`. The git hooks (Lefthook) reject other commit messages, and messages that credit an AI tool (such as a `Co-authored-by: Claude …` trailer, because AI use is disclosed in the pull request instead; see [Using AI tools](#using-ai-tools)), and run `biome check` on staged files. CI checks every commit in a pull request for AI attribution too.
-4. **Open a pull request** and fill in the template. Pull requests are squash-merged, so the PR title must be a Conventional Commit too; CI checks it.
-5. **CI must pass**: typecheck, Biome, unit tests, build, end-to-end tests in all three browsers, and the performance budgets (bundle size, Lighthouse and the benchmark smoke test). `main` is protected, so every change lands through a pull request.
+4. **Sign off every commit** with `git commit -s`. This adds a `Signed-off-by: Your Name <email>` line certifying the [Developer Certificate of Origin](https://developercertificate.org): that you wrote the change or otherwise have the right to submit it under the project's licence. The git hooks and CI check for it. Forgot? Run `git rebase --signoff origin/main`, then `git push --force-with-lease`.
+5. **Open a pull request** and fill in the template. Pull requests are squash-merged, so the PR title must be a Conventional Commit too; CI checks it.
+6. **CI must pass**: typecheck, Biome, unit tests, build, end-to-end tests in all three browsers, and the performance budgets (bundle size, Lighthouse and the benchmark smoke test). `main` is protected, so every change lands through a pull request.
 
 Releases are automated. [release-please](https://github.com/googleapis/release-please) reads the commit messages on `main` and keeps a release PR open with the next version and its `CHANGELOG.md` entry: `feat` raises the minor version, and `fix` and `perf` raise the patch version. So pick the commit type that describes the change for users, and don't edit `CHANGELOG.md` by hand.
 
 Changes that are hard to reverse, such as a new core dependency or a change to how data flows or is stored, need an [Architecture Decision Record](https://github.com/Karthik-beta/Blinkql/wiki/Architecture-Decision-Records). Start with a discussion, then add the ADR in your pull request.
+
+## Dependencies
+
+Fewer dependencies means less to audit and less to download, so a new one has to earn its place:
+
+- **Choosing.** Prefer the browser platform, then a dependency already in the project, then a new one. A new runtime dependency needs a reason in the pull request (what it replaces or enables, its size, licence, maintenance and security record) and an ADR if it's a core part of the app. Licences must be compatible with MIT.
+- **Getting.** pnpm installs exactly what `pnpm-lock.yaml` records (`pnpm install --frozen-lockfile` in CI), and GitHub Actions are pinned to full commit SHAs.
+- **Tracking.** Dependabot proposes updates weekly, waiting a few days after each release, and opens security updates as soon as an advisory affects us. CI, CodeQL and [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/Karthik-beta/Blinkql) run on every change, and `pnpm audit` should report no known vulnerabilities.
 
 ## Pull request checklist
 
