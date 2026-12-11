@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.2](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.6.1...blinkql-v1.6.2) (2026-12-11)
+
+
+### Documentation
+
+* show the REUSE compliance badge ([#276](https://github.com/Karthik-beta/Blinkql/issues/276)) ([ee0e332](https://github.com/Karthik-beta/Blinkql/commit/ee0e3324dd2459837bb0f65147668f5782da0dbf))
+
 ## [1.6.1](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.6.0...blinkql-v1.6.1) (2026-12-11)
 
 
