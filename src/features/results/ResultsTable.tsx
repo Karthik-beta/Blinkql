@@ -242,7 +242,7 @@ function HeaderRow({
             aria-selected={isSelected(columnIndex, selectedFrom, selectedTo)}
             aria-sort={sort?.column === column.name ? ariaSort[sort.direction] : undefined}
             aria-describedby={resizeHintId}
-            aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Enter Alt+ArrowDown"
+            aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Enter Alt+ArrowDown Shift+F10"
             data-row={-1}
             data-column={columnIndex}
             data-active={activeColumn === columnIndex || undefined}
@@ -599,8 +599,8 @@ export const ResultsTable = memo(function ResultsTable() {
         {results && (
           <div className="w-max min-w-full" style={{ "--columns": template } as CSSProperties}>
             <span id={`${gridId}-resize`} hidden>
-              Enter sorts by the column, Alt+Down opens its menu to filter it or see its statistics,
-              and Alt+Left and Alt+Right resize it
+              Enter sorts by the column, Alt+Down or Shift+F10 opens its menu to filter it or see
+              its statistics, and Alt+Left and Alt+Right resize it
             </span>
             <HeaderRow
               columns={results.columns}
