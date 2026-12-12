@@ -517,8 +517,9 @@ describe("ResultsTable", () => {
       const header = screen.getByRole("columnheader", { name: "machine" });
       expect(header).toHaveAttribute(
         "aria-keyshortcuts",
-        "Alt+ArrowLeft Alt+ArrowRight Enter Alt+ArrowDown",
+        "Alt+ArrowLeft Alt+ArrowRight Enter Alt+ArrowDown Shift+F10",
       );
+      expect(header).toHaveAccessibleDescription(/Alt\+Down or Shift\+F10 opens its menu/);
       expect(header).toHaveAccessibleDescription(/Alt\+Left and Alt\+Right resize it$/);
 
       fireEvent.click(screen.getByRole("columnheader", { name: "machine" }));
