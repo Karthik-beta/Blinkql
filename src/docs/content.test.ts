@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { shortcutGroups } from "@/features/commands/ShortcutsDialog";
+import { exportFormats } from "@/features/results/ExportButtons";
 import { templates } from "@/features/templates/registry";
 
 /** A docs page's text as a reader sees it, without tags. */
@@ -26,5 +27,10 @@ describe("docs pages that list what the workbench has", () => {
   it("lists every analysis template by its title", () => {
     const text = pageText("templates");
     for (const template of templates) expect(text).toContain(template.title);
+  });
+
+  it("lists every export format as a command palette command", () => {
+    const text = pageText("keyboard-shortcuts");
+    for (const { label } of exportFormats) expect(text).toContain(`Export as ${label}`);
   });
 });
