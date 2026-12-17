@@ -92,7 +92,7 @@
 </table>
 
 <h2>Logistics templates</h2>
-<p>These read one row per shipment, as a transport management system exports it. All three run on <code>shipments</code>. A shipment with no delivery date counts as still in transit.</p>
+<p>These read one row per shipment, as a transport management system exports it. All four run on <code>shipments</code>. A shipment with no delivery date counts as still in transit.</p>
 
 <h3>On-time delivery by carrier</h3>
 <p>The share of each carrier's delivered shipments that arrived by the promised date, worst carrier first. Dates are compared as calendar days. Shipments in transit are counted but left out of the rate, as they may still arrive on time. <strong>Days of grace</strong> counts deliveries up to that many days late as on time. The result has <code>delivered</code>, <code>on_time</code>, <code>late</code>, <code>in_transit</code>, <code>on_time_pct</code> and <code>avg_days_late</code>.</p>
@@ -126,6 +126,17 @@
     <tr><td>Destination</td><td>Text</td><td><code>destination</code>, <code>to</code>, <code>dest</code>, <code>ship_to</code></td></tr>
     <tr><td>Carrier</td><td>Text</td><td><code>carrier</code>, <code>carrier_name</code>, <code>scac</code>, <code>haulier</code>, <code>courier</code></td></tr>
     <tr><td>Weight (kg)</td><td>Number</td><td><code>weight_kg</code>, <code>weight</code>, <code>kg</code>, <code>gross_weight</code>, <code>chargeable_weight</code></td></tr>
+    <tr><td>Freight cost</td><td>Number</td><td><code>freight_cost</code>, <code>cost</code>, <code>freight</code>, <code>total_cost</code>, <code>amount</code></td></tr>
+  </tbody>
+</table>
+
+<h3>Freight spend by month and carrier</h3>
+<p>Shipments and freight spend for each carrier in each month, ordered by month then largest spend, with each carrier's share of that month's spend. The month is the first day of the shipped month, as a date. Runs on <code>shipments</code>. The result has <code>month</code>, <code>carrier</code>, <code>shipments</code>, <code>spend</code> and <code>share_pct</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Shipped</td><td>Date or time</td><td><code>ship_date</code>, <code>shipped_at</code>, <code>shipped_on</code>, <code>shipment_date</code>, <code>dispatch_date</code></td></tr>
+    <tr><td>Carrier</td><td>Text</td><td><code>carrier</code>, <code>carrier_name</code>, <code>scac</code>, <code>haulier</code>, <code>courier</code></td></tr>
     <tr><td>Freight cost</td><td>Number</td><td><code>freight_cost</code>, <code>cost</code>, <code>freight</code>, <code>total_cost</code>, <code>amount</code></td></tr>
   </tbody>
 </table>
