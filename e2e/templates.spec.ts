@@ -60,7 +60,7 @@ test.describe("Templates", () => {
 
     await page.getByRole("button", { name: "Templates" }).click();
     const dialog = page.getByRole("dialog", { name: "Templates" });
-    const close = dialog.getByRole("button", { name: "Close" });
+    const close = dialog.getByRole("button", { name: "Close", exact: true });
     await expect(close).toBeInViewport({ ratio: 1 });
 
     const last = dialog.getByRole("button", { name: /^Two-file reconciliation/ });
