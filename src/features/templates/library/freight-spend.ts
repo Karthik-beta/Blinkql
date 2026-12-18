@@ -70,7 +70,7 @@ export const freightSpend: Template = {
   ${t.col("shipments", "carrier")} AS carrier,
   count(*) AS shipments,
   round(${spend}, 2) AS spend,
-  round(100 * ${spend} / sum(${spend}) OVER (PARTITION BY ${month}), 2) AS share_pct
+  round(100 * ${spend} / nullif(sum(${spend}) OVER (PARTITION BY ${month}), 0), 2) AS share_pct
 FROM ${t.table("shipments")}
 GROUP BY 1, 2
 ORDER BY 1, spend DESC, 2`;

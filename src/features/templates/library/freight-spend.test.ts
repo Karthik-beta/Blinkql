@@ -6,23 +6,35 @@ import { catalogTables, createSamples, renamedCopy, runTemplate } from "../test-
 import { freightSpend } from "./freight-spend";
 
 // A small shipments table shaped like the sample: in July X spends 400 of 600 and Y 200, in
-// August Y spends 500 of 600 and X 100.
+// August Y spends 500 of 600 and X 100, and in January both carriers ship free, so the month
+// totals zero and no share can be computed.
 const SAMPLE = `CREATE TABLE shipments AS SELECT * FROM (VALUES
   ('S1', 'X', DATE '2026-07-03', 100.0),
   ('S2', 'X', DATE '2026-07-20', 300.0),
   ('S3', 'Y', DATE '2026-07-15', 200.0),
   ('S4', 'Y', DATE '2026-08-02', 500.0),
-  ('S5', 'X', DATE '2026-08-25', 100.0)
+  ('S5', 'X', DATE '2026-08-25', 100.0),
+  ('S6', 'X', DATE '2026-01-10', 0.0),
+  ('S7', 'Y', DATE '2026-01-20', 0.0)
 ) AS t(shipment_id, carrier, ship_date, freight_cost)`;
 
 const expected = [
+  { carrier: "X", shipments: 1n, spend: 0, share_pct: null },
+  { carrier: "Y", shipments: 1n, spend: 0, share_pct: null },
   { carrier: "X", shipments: 2n, spend: 400, share_pct: 66.67 },
   { carrier: "Y", shipments: 1n, spend: 200, share_pct: 33.33 },
   { carrier: "Y", shipments: 1n, spend: 500, share_pct: 83.33 },
   { carrier: "X", shipments: 1n, spend: 100, share_pct: 16.67 },
 ];
 
-const expectedMonths = ["2026-07-01", "2026-07-01", "2026-08-01", "2026-08-01"];
+const expectedMonths = [
+  "2026-01-01",
+  "2026-01-01",
+  "2026-07-01",
+  "2026-07-01",
+  "2026-08-01",
+  "2026-08-01",
+];
 
 const months = (rows: Record<string, unknown>[]) =>
   rows.map((row) => (row.month as Date).toISOString().slice(0, 10));
