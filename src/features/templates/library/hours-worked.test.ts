@@ -6,18 +6,22 @@ import { catalogTables, createSamples, renamedCopy, runTemplate } from "../test-
 import { hoursWorked } from "./hours-worked";
 
 // A small attendance table shaped like the sample: OP-1 works two 8-hour shifts, one of them a
-// night shift ending the next day, OP-2 works 6 hours and has a shift still open, and OP-3 has
-// only an open shift.
+// night shift ending the next day, OP-2 works 6 hours and has a shift still open, OP-3 has only
+// an open shift, and OP-4 has one complete 8-hour shift plus a row with no clock-in (a clock-out
+// with nothing to measure) that must not count as a completed shift.
 const SAMPLE = `CREATE TABLE attendance AS SELECT * FROM (VALUES
   ('OP-1', 'C', TIMESTAMP '2026-01-01 22:00', TIMESTAMP '2026-01-02 06:00'),
   ('OP-1', 'A', TIMESTAMP '2026-01-02 14:00', TIMESTAMP '2026-01-02 22:00'),
   ('OP-2', 'A', TIMESTAMP '2026-01-01 06:00', TIMESTAMP '2026-01-01 12:00'),
   ('OP-2', 'B', TIMESTAMP '2026-01-01 14:00', NULL),
-  ('OP-3', 'A', TIMESTAMP '2026-01-01 06:00', NULL)
+  ('OP-3', 'A', TIMESTAMP '2026-01-01 06:00', NULL),
+  ('OP-4', 'A', TIMESTAMP '2026-01-01 08:00', TIMESTAMP '2026-01-01 16:00'),
+  ('OP-4', 'B', NULL, TIMESTAMP '2026-01-01 16:00')
 ) AS t(operator_id, shift, clock_in, clock_out)`;
 
 const expected = [
   { operator_id: "OP-1", shifts: 2n, hours: 16, avg_shift_hours: 8, open_shifts: 0n },
+  { operator_id: "OP-4", shifts: 1n, hours: 8, avg_shift_hours: 8, open_shifts: 0n },
   { operator_id: "OP-2", shifts: 1n, hours: 6, avg_shift_hours: 6, open_shifts: 1n },
   { operator_id: "OP-3", shifts: 0n, hours: 0, avg_shift_hours: null, open_shifts: 1n },
 ];

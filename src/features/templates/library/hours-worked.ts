@@ -41,13 +41,14 @@ export const hoursWorked: Template = {
   ],
   sql: (t) => {
     const worked = `date_diff('second', ${t.col("attendance", "clock_in")}, ${t.col("attendance", "clock_out")})`;
+    const clockIn = t.col("attendance", "clock_in");
     const clockOut = t.col("attendance", "clock_out");
     return `SELECT
   ${t.col("attendance", "operator_id")} AS operator_id,
-  count(${clockOut}) AS shifts,
+  count(*) FILTER (WHERE ${clockIn} IS NOT NULL AND ${clockOut} IS NOT NULL) AS shifts,
   round(coalesce(sum(${worked}) / 3600, 0), 2) AS hours,
   round(avg(${worked}) / 3600, 2) AS avg_shift_hours,
-  count(*) - count(${clockOut}) AS open_shifts
+  count(*) FILTER (WHERE ${clockOut} IS NULL) AS open_shifts
 FROM ${t.table("attendance")}
 GROUP BY 1
 ORDER BY hours DESC NULLS LAST, 1`;
