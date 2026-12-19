@@ -219,13 +219,13 @@ export function App() {
   const tablesButton = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLElement>(null);
 
-  // The sidebar is back beside the workspace, as when a tablet turns sideways, so the sheet is
-  // closed for when the screen narrows again. If the focus was on something that went with the
-  // narrow layout, such as Tables or the sheet, it's put in the workspace instead of being lost.
+  // Close the sheet on widening so it stays closed if the screen narrows again. If resizing
+  // removed the focused control, move focus to Tables or the workspace in the new layout.
   useEffect(() => {
-    if (narrow) return;
-    setSidebarOpen(false);
-    if (focusedAtWidthChange?.isConnected === false) workspace.current?.focus();
+    if (!narrow) setSidebarOpen(false);
+    if (focusedAtWidthChange?.isConnected === false) {
+      (narrow ? tablesButton : workspace).current?.focus();
+    }
     focusedAtWidthChange = null;
   }, [narrow]);
 

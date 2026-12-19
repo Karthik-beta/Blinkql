@@ -14,6 +14,9 @@ const chrome = EditorView.theme({
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "21px" },
   ".cm-content": { caretColor: "var(--primary)" },
+  "@media (width < 64rem)": {
+    ".cm-content": { whiteSpace: "pre-wrap", overflowWrap: "anywhere", flexShrink: 1 },
+  },
   ".cm-gutters": {
     backgroundColor: "var(--background)",
     color: "var(--muted-foreground)",
