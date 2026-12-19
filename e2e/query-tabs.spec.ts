@@ -165,4 +165,65 @@ test.describe("query tabs, parameters and formatting", () => {
     const { violations } = await makeAxeBuilder().analyze();
     expect(violations).toEqual([]);
   });
+
+  test("reopens a closed query from Undo and from the editor shortcut", async ({ page }) => {
+    await page.goto("/app/", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "New tab", exact: true }).press("Enter");
+    const input = editor(page);
+    await input.focus();
+    await expect(input).toBeFocused();
+    await page.keyboard.type("SELECT $n");
+    await expect(input).toHaveText("SELECT $n");
+    await page.getByRole("textbox", { name: "$n", exact: true }).fill("42");
+
+    await page.getByRole("button", { name: "Commands", exact: true }).press("Enter");
+    const palette = page.getByRole("dialog", { name: "Commands", exact: true });
+    const commands = palette.getByRole("combobox", { name: "Search commands", exact: true });
+    await commands.fill("Close query tab");
+    await commands.press("Enter");
+    await expect(palette).toBeHidden();
+    await expect(
+      page.locator('[aria-live="polite"]').filter({ hasText: "Tab closed. Undo available." }),
+    ).toBeVisible();
+
+    const undo = page.getByRole("button", { name: "Undo close query tab", exact: true });
+    await undo.press("Enter");
+    const second = tab(page, "Query 2");
+    await expect(second).toBeFocused();
+
+    await second.press("Delete");
+    await input.press("Shift+Alt+PageUp");
+    await expect(second).toHaveAttribute("aria-selected", "true");
+    await expect(input).toHaveText("SELECT $n");
+    await expect(input).toBeFocused();
+    await expect(page.getByRole("textbox", { name: "$n", exact: true })).toHaveValue("42");
+    await expect(undo).toHaveCount(0);
+  });
+
+  test("reopens a query from the focused mobile Tables button after its sheet closes", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/app/", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "New tab", exact: true }).press("Enter");
+    const second = tab(page, "Query 2");
+    await second.press("Delete");
+    await expect(second).toHaveCount(0);
+
+    const tables = page.getByRole("banner").getByRole("button", { name: "Tables", exact: true });
+    await tables.press("Enter");
+    const sheet = page.getByRole("dialog", { name: "Tables and queries", exact: true });
+    const close = sheet.getByRole("button", { name: "Close", exact: true });
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Shift+Alt+PageUp");
+    await expect(close).toBeFocused();
+    await close.press("Enter");
+    await expect(sheet).toBeHidden();
+    await expect(tables).toBeFocused();
+    await expect(second).toHaveCount(0);
+
+    await page.keyboard.press("Shift+Alt+PageUp");
+    await expect(second).toHaveAttribute("aria-selected", "true");
+    await expect(tables).toBeFocused();
+  });
 });

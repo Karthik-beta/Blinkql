@@ -11,3 +11,7 @@ export const formatShortcut = { label: apple ? "⇧⌥F" : "Shift+Alt+F" };
 /** Switch query tabs. Not Ctrl+Page Up/Down: browsers keep those for their own tabs. */
 export const nextTabShortcut = { label: apple ? "⌥Page Down" : "Alt+Page Down" };
 export const previousTabShortcut = { label: apple ? "⌥Page Up" : "Alt+Page Up" };
+export const reopenTabShortcut = {
+  label: apple ? "⇧⌥Page Up" : "Shift+Alt+Page Up",
+  aria: "Shift+Alt+PageUp",
+};

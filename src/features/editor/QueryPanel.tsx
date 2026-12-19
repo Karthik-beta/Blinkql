@@ -26,8 +26,8 @@ import { runUnlessDeclined } from "@/features/share/shared-sql";
 import { paramNames, substituteParams } from "./params";
 import { QueryTabs, type QueryTabsHandle } from "./QueryTabs";
 import type { SqlEditorHandle, SqlRange } from "./SqlEditor";
-import { runShortcut } from "./shortcut";
-import { activeTab, getTabs, setTabParam, subscribeToTabs } from "./tabs";
+import { reopenTabShortcut, runShortcut } from "./shortcut";
+import { activeTab, canReopenTab, getTabs, setTabParam, subscribeToTabs } from "./tabs";
 
 // CodeMirror is almost half of the workbench's script, so it loads after the first paint instead of
 // holding it up. Until it arrives, the editor's space stays empty and nothing around it moves.
@@ -87,11 +87,15 @@ type Props = {
  */
 export function QueryPanel({ ref, onRestart }: Props) {
   const run = useSyncExternalStore(subscribeToQueryRun, getQueryRun);
-  useSyncExternalStore(subscribeToTabs, getTabs);
+  const { tabs: openTabs } = useSyncExternalStore(subscribeToTabs, getTabs);
   const tab = activeTab();
   const params = useMemo(() => paramNames(tab.sql), [tab.sql]);
   const editor = useRef<SqlEditorHandle>(null);
   const tabs = useRef<QueryTabsHandle>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const [closedTabId, setClosedTabId] = useState<string>();
+  const showUndo =
+    closedTabId !== undefined && canReopenTab() && !openTabs.some(({ id }) => id === closedTabId);
   const panelId = useId();
   // A format failure is news only until the next run or another tab.
   const [formatFailed, setFormatFailed] = useState<{ run: QueryRun; tabId: string } | null>(null);
@@ -129,6 +133,40 @@ export function QueryPanel({ ref, onRestart }: Props) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [running]);
+
+  useEffect(() => {
+    let previous = getTabs().tabs;
+    // The store also reports closes made from the command palette.
+    return subscribeToTabs(() => {
+      const current = getTabs().tabs;
+      if (current.length + 1 === previous.length && canReopenTab()) {
+        setClosedTabId(previous.find(({ id }) => !current.some((tab) => tab.id === id))?.id);
+      }
+      previous = current;
+    });
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // The Tables sheet stays mounted when closed.
+      if (
+        event.key !== "PageUp" ||
+        !event.shiftKey ||
+        !event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.defaultPrevented ||
+        event.repeat ||
+        event.isComposing ||
+        document.querySelector('[role="dialog"][data-open]')
+      )
+        return;
+      if (tabs.current?.reopen(document.activeElement === undoButton.current))
+        event.preventDefault();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const runSql = ({ sql, from }: { sql: string; from: number }) =>
     runUnlessDeclined(sql, () => void runQuery(substituteParams(sql, activeTab().params), from));
@@ -214,9 +252,26 @@ export function QueryPanel({ ref, onRestart }: Props) {
         <p aria-live="polite" className="text-muted-foreground tabular-nums">
           <Summary run={run} />
         </p>
-        <p aria-live="polite" className="ml-auto text-destructive">
-          {notice}
+        <p aria-live="polite" aria-atomic="true" className="ml-auto flex items-center gap-2">
+          {notice && <span className="text-destructive">{notice}</span>}
+          {showUndo && (
+            <span key={closedTabId} className="text-muted-foreground">
+              Tab closed.<span className="sr-only"> Undo available.</span>
+            </span>
+          )}
         </p>
+        {showUndo && (
+          <Button
+            ref={undoButton}
+            variant="outline"
+            size="xs"
+            aria-label="Undo close query tab"
+            aria-keyshortcuts={reopenTabShortcut.aria}
+            onClick={() => tabs.current?.reopen(true)}
+          >
+            Undo
+          </Button>
+        )}
       </div>
 
       {run.state === "failed" && failure && (
