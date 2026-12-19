@@ -13,11 +13,11 @@
 <table>
   <thead><tr><th scope="col">What</th><th scope="col">What's in it</th><th scope="col">How to remove it</th></tr></thead>
   <tbody>
-    <tr><td>Files you import from your computer, and samples you load</td><td>A copy of each file, so its table comes back after a reload under the same name. A CSV table converted to Parquet keeps the Parquet copy instead.</td><td>Forget the table, or clear the site's data</td></tr>
-    <tr><td>Query history</td><td>The last 500 queries you ran, with when they ran, how long they took, and their row count or, for a failed run, the kind of error, such as a conversion error. Cancelled and failed runs are included.</td><td>Clear the site's data</td></tr>
-    <tr><td>Saved queries</td><td>The name and SQL of each query you saved</td><td>Delete the saved query, or clear the site's data</td></tr>
-    <tr><td>Query tabs</td><td>The name and SQL of each tab, and the values typed for its parameters</td><td>Close the tab, or clear the site's data</td></tr>
-    <tr><td>The tour</td><td>Whether you've finished or skipped it, so it isn't offered again</td><td>Clear the site's data</td></tr>
+    <tr><td>Files you import from your computer, and samples you load</td><td>A copy of each file, so its table comes back after a reload under the same name. A CSV table converted to Parquet keeps the Parquet copy instead.</td><td>Forget the table, or clear all Blinkql data</td></tr>
+    <tr><td>Query history</td><td>The last 500 queries you ran, with when they ran, how long they took, and their row count or, for a failed run, the kind of error, such as a conversion error. Cancelled and failed runs are included.</td><td>Clear all Blinkql data</td></tr>
+    <tr><td>Saved queries</td><td>The name and SQL of each query you saved</td><td>Delete the saved query, or clear all Blinkql data</td></tr>
+    <tr><td>Query tabs</td><td>The name and SQL of each tab, and the values typed for its parameters</td><td>Close the tab, or clear all Blinkql data</td></tr>
+    <tr><td>Preferences</td><td>Whether you've finished or skipped the tour, and any saved theme preference</td><td>Clear all Blinkql data</td></tr>
     <tr><td>The workbench itself</td><td>A copy of the workbench and its engine, so it opens without a network connection</td><td>Clear the site's data</td></tr>
   </tbody>
 </table>
@@ -37,9 +37,12 @@
 <ul>
   <li>To remove one table and its kept copy, select its forget button in the <strong>Tables</strong> list. The button's tooltip starts with "Forget". From the keyboard, focus the table and press <kbd>Delete</kbd>. There's no confirmation.</li>
   <li>To remove a saved query, open <strong>Saved</strong> in the sidebar and select <strong>Delete</strong> on it.</li>
-  <li>To remove everything, including the query history, clear the site data for <code>blinkql.karthik.nz</code> in your browser's settings. In Chrome and Edge, you can also open the developer tools and select <strong>Application</strong>, then <strong>Storage</strong>, then <strong>Clear site data</strong>.</li>
+  <li>To start over, select <strong>Clear all data on this device</strong> below the table list or in <strong>Commands</strong>. On a phone, open <strong>Tables</strong> to find it below the list. Confirm with <strong>Clear all data</strong>. This removes Blinkql's kept file copies, history, saved queries, query tabs and parameters, and preferences in this browser profile. Open tabs running this version of Blinkql restart with an empty engine, editor and results, and their chart presets are cleared. The browser can still open the cached workbench offline.</li>
 </ul>
-<p>Clearing site data doesn't touch the original files on your computer. Blinkql only ever reads those.</p>
+<p>If another tab is blocking the browser from deleting query history or saved queries, close the other Blinkql tabs or windows. The same attempt will finish when the browser can delete the database. If Blinkql stops waiting for access before clearing begins, your other workbenches resume where you left off.</p>
+<p>If a store can't be cleared, Blinkql clears what it can reach and reports the failure. Select <strong>Try again</strong>, then confirm with <strong>Clear all data</strong>. A new attempt also clears work saved since the last attempt. For a storage error that persists, use the browser's site data settings below.</p>
+<p>If you return to a cached workbench with your browser's Back or Forward button after using <strong>Clear all data on this device</strong>, Blinkql opens a fresh workbench. Blinkql keeps a reset marker in local storage called <code>blinkql-device-storage-generation</code> so an older workbench can detect that its data was cleared. The marker holds no workbench contents.</p>
+<p>To remove the offline copy of the workbench as well, clear the site data for <code>blinkql.karthik.nz</code> in your browser's settings. In Chrome and Edge, you can also open the developer tools and select <strong>Application</strong>, then <strong>Storage</strong>, then <strong>Clear site data</strong>. The files Blinkql keeps are browser copies of your imports.</p>
 
 <h2>Check it yourself</h2>
 <p>You don't have to take this page's word for it. Your browser's developer tools show what the workbench does.</p>

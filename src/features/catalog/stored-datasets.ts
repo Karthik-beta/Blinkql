@@ -1,6 +1,7 @@
 // Copies of imported files kept in the browser's Origin Private File System, so their tables come
 // back after a reload. Each file is stored under its table's name in a `datasets` directory, next
 // to a manifest that says what it is.
+import { writeDeviceStorage } from "@/lib/device-storage";
 import type { FileFormat } from "./formats";
 
 export type StoredDataset = {
@@ -23,12 +24,12 @@ let persistRequested = false;
 let manifestQueue: Promise<unknown> = Promise.resolve();
 
 /** The datasets directory. Rejects where the browser has no Origin Private File System. */
-async function directory(): Promise<FileSystemDirectoryHandle> {
+async function directory(create = false): Promise<FileSystemDirectoryHandle> {
   if (typeof navigator === "undefined" || !navigator.storage?.getDirectory) {
     throw new Error("This browser can't store files");
   }
   const root = await navigator.storage.getDirectory();
-  return root.getDirectoryHandle(DIRECTORY, { create: true });
+  return root.getDirectoryHandle(DIRECTORY, { create });
 }
 
 async function readManifest(dir: FileSystemDirectoryHandle): Promise<StoredDataset[]> {
@@ -44,7 +45,7 @@ function updateManifest(
   change: (datasets: StoredDataset[]) => StoredDataset[],
 ): Promise<StoredDataset[]> {
   const next = manifestQueue.then(async () => {
-    const dir = await directory();
+    const dir = await directory(true);
     const datasets = change(await readManifest(dir));
     const writable = await (await dir.getFileHandle(MANIFEST, { create: true })).createWritable();
     await writable.write(JSON.stringify(datasets));
@@ -59,24 +60,26 @@ function updateManifest(
  * Stores `file` under `meta.name`, replacing any dataset of that name. The file is streamed to
  * disk, so it's never read into memory whole. Rejects if it can't be stored, e.g. over quota.
  */
-export async function saveDataset(meta: StoredDataset, file: Blob): Promise<void> {
-  const dir = await directory();
-  if (!persistRequested) {
-    persistRequested = true;
-    // Asks the browser not to evict the files under storage pressure; it may say no.
-    void navigator.storage.persist?.().catch(() => {});
-  }
-  const writable = await (await dir.getFileHandle(meta.name, { create: true })).createWritable();
-  try {
-    await file.stream().pipeTo(writable);
-  } catch (error) {
-    await dir.removeEntry(meta.name).catch(() => {});
-    throw error;
-  }
-  await updateManifest((datasets) => [
-    ...datasets.filter((dataset) => dataset.name !== meta.name),
-    meta,
-  ]);
+export function saveDataset(meta: StoredDataset, file: Blob): Promise<void> {
+  return writeDeviceStorage(async () => {
+    const dir = await directory(true);
+    if (!persistRequested) {
+      persistRequested = true;
+      // Asks the browser not to evict the files under storage pressure; it may say no.
+      void navigator.storage.persist?.().catch(() => {});
+    }
+    const writable = await (await dir.getFileHandle(meta.name, { create: true })).createWritable();
+    try {
+      await file.stream().pipeTo(writable);
+    } catch (error) {
+      await dir.removeEntry(meta.name).catch(() => {});
+      throw error;
+    }
+    await updateManifest((datasets) => [
+      ...datasets.filter((dataset) => dataset.name !== meta.name),
+      meta,
+    ]);
+  });
 }
 
 /** The stored datasets, oldest first. Empty where nothing can be stored. */
@@ -96,7 +99,20 @@ export async function loadDataset(name: string): Promise<File> {
 }
 
 /** Deletes dataset `name`, if it's stored. */
-export async function removeDataset(name: string): Promise<void> {
-  await updateManifest((datasets) => datasets.filter((dataset) => dataset.name !== name));
-  await (await directory()).removeEntry(name).catch(() => {});
+export function removeDataset(name: string): Promise<void> {
+  return writeDeviceStorage(async () => {
+    await updateManifest((datasets) => datasets.filter((dataset) => dataset.name !== name));
+    await (await directory()).removeEntry(name).catch(() => {});
+  });
+}
+
+/** Deletes the whole dataset directory, including copies that are missing from the manifest. */
+export async function clearStoredDatasets(): Promise<void> {
+  if (!navigator.storage?.getDirectory) return;
+  const root = await navigator.storage.getDirectory();
+  try {
+    await root.removeEntry(DIRECTORY, { recursive: true });
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
+  }
 }

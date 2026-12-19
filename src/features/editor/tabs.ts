@@ -1,5 +1,6 @@
 // The query tabs: each has its own SQL and parameter values. The editor shows the active one.
 // They're kept in local storage, so they're still there after a reload.
+import { writeDeviceStorage } from "@/lib/device-storage";
 
 export type QueryTab = {
   id: string;
@@ -59,11 +60,13 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 function save(): void {
   clearTimeout(saveTimer);
   saveTimer = undefined;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    // Storage full or blocked: the tabs still work until the page closes.
-  }
+  void writeDeviceStorage(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch {
+      // Storage full or blocked: the tabs still work until the page closes.
+    }
+  });
 }
 
 /** Saves now if a save is waiting, such as when the page is closed or hidden. */
@@ -88,7 +91,7 @@ export function loadTabs(): void {
   for (const listener of listeners) listener();
 }
 
-/** Back to one empty tab, with nothing stored. For tests. */
+/** Back to one empty tab, with nothing stored. */
 export function resetTabs(): void {
   clearTimeout(saveTimer);
   saveTimer = undefined;
@@ -154,7 +157,6 @@ export function setTabParam(id: string, name: string, value: string): void {
   if (tab) update(id, { params: { ...tab.params, [name]: value } });
 }
 
-loadTabs();
 window.addEventListener("pagehide", saveNow);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") saveNow();
