@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.7.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.6.2...blinkql-v1.7.0) (2026-12-19)
+
+
+### Features
+
+* **catalog:** open SQLite databases saved as .db3, .s3db or .sl3 ([#240](https://github.com/Karthik-beta/Blinkql/issues/240)) ([a7cc6b5](https://github.com/Karthik-beta/Blinkql/commit/a7cc6b50313395a5b2b9ee7a0b807ec5655cebdf))
+
+
+### Bug fixes
+
+* **results:** stabilize exports, sorting and report tests ([#300](https://github.com/Karthik-beta/Blinkql/issues/300)) ([18cb3d7](https://github.com/Karthik-beta/Blinkql/commit/18cb3d7c4dac132ec20ce817f48595a7b7a44bb0))
+
 ## [1.6.2](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.6.1...blinkql-v1.6.2) (2026-12-15)
 
 
