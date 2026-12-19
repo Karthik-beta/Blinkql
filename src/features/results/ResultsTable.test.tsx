@@ -310,6 +310,24 @@ describe("ResultsTable", () => {
       ]);
     });
 
+    it("resets scrolling for a new result only when the grid has moved", async () => {
+      render(<ResultsTable />);
+      await run(counting(100));
+
+      const table = grid();
+      const scrollTop = vi.spyOn(table, "scrollTop", "set");
+      const scrollLeft = vi.spyOn(table, "scrollLeft", "set");
+      await run(counting(120));
+      expect(scrollTop).not.toHaveBeenCalled();
+      expect(scrollLeft).not.toHaveBeenCalled();
+
+      table.scrollTop = ROW_HEIGHT;
+      table.scrollLeft = 20;
+      await run(machines);
+      expect(table.scrollTop).toBe(0);
+      expect(table.scrollLeft).toBe(0);
+    });
+
     it("moves a screenful with Page Up and Page Down, and to the ends with Ctrl+Home and Ctrl+End", async () => {
       render(<ResultsTable />);
       await run(counting(1_000));
@@ -576,12 +594,12 @@ describe("scrolling a result taller than the scrolling area can be", () => {
 
   it("moves the rows a pixel per pixel scrolled while they fit", () => {
     const rows = Math.floor(MAX_SCROLL_HEIGHT / ROW_HEIGHT);
-    expect(scrollScale(fakeGrid(), rows)).toBe(1);
+    expect(scrollScale(viewport, rows)).toBe(1);
   });
 
   it("moves them further per pixel when they don't, so the end of the area shows the last row", () => {
     const rows = 1_000_000;
-    const scale = scrollScale(fakeGrid(), rows);
+    const scale = scrollScale(viewport, rows);
     expect(scale).toBeGreaterThan(1);
     // Scrolled to the end, the rows are scrolled to theirs.
     const end = ROW_HEIGHT + MAX_SCROLL_HEIGHT - viewport;
@@ -590,7 +608,7 @@ describe("scrolling a result taller than the scrolling area can be", () => {
 
   it("scrolls a row into view below the header, from above or below", () => {
     const rows = 1_000_000;
-    const scale = scrollScale(fakeGrid(), rows);
+    const scale = scrollScale(viewport, rows);
     const below = viewport - ROW_HEIGHT;
     for (const [from, row] of [
       [0, 500_000],

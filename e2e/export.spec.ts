@@ -21,8 +21,7 @@ const results = (page: Page) => page.getByRole("grid", { name: "Results" });
 async function runSql(page: Page, sql: string, rowCount: number) {
   await page.goto("/app/");
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
-  await page.getByRole("textbox", { name: "SQL editor" }).click();
-  await page.keyboard.type(sql);
+  await page.getByRole("textbox", { name: "SQL editor" }).fill(sql);
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(results(page)).toHaveAttribute("aria-rowcount", String(rowCount + 1), {
     timeout: MILLION_ROWS_TIMEOUT,
@@ -198,9 +197,9 @@ test.describe("Export", () => {
       async ({ since, budget }) => {
         // Long animation frames are reported only after they end.
         await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
-        return (window.blinkqlLongWork ?? []).filter(
-          (work) => work.duration > budget && work.startTime + work.duration > since,
-        );
+        return (window.blinkqlLongWork ?? [])
+          .filter((work) => work.duration > budget && work.startTime + work.duration > since)
+          .map((work) => work.toJSON());
       },
       { since: exportStart, budget: LONG_WORK_MS },
     );
@@ -302,14 +301,16 @@ test.describe("Export", () => {
     await file.saveAs(saved);
     await page.goto(pathToFileURL(saved).href);
 
-    for (const [media, colorScheme] of [
-      ["screen", "light"],
-      ["screen", "dark"],
-      ["print", "dark"],
+    for (const [media, colorScheme, theme] of [
+      ["screen", "light", "light"],
+      ["screen", "dark", "dark"],
+      ["print", "dark", "light"],
     ] as const) {
       await page.emulateMedia({ media, colorScheme });
-      await expect(page.getByRole("img")).toHaveCount(1);
-      const { chart, background } = await page.getByRole("img").evaluate(chartCorner);
+      const picture = page.getByRole("img");
+      await expect(picture).toHaveCount(1);
+      await expect(picture).toHaveClass(theme);
+      const { chart, background } = await picture.evaluate(chartCorner);
       expect(chart, `the chart's background on ${media} in ${colorScheme} mode`).toEqual(
         background,
       );
@@ -317,16 +318,22 @@ test.describe("Export", () => {
   });
 });
 
-/** The top-left pixel of `image` and the page's background, as [r, g, b]. */
+/** The top-left pixel of `image` and the page's background, as [r, g, b, a]. */
 async function chartCorner(image: HTMLImageElement) {
   await image.decode();
-  const context = document
-    .createElement("canvas")
-    .getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
-  const rgb = () => [...context.getImageData(0, 0, 1, 1).data.subarray(0, 3)];
-  context.drawImage(image, 0, 0, 1, 1, 0, 0, 1, 1);
-  const chart = rgb();
+  // Sample an explicitly decoded bitmap. WebKit CI sometimes read a blank pixel when cropping
+  // directly from the image element, even though the report's PNG had the correct opaque pixel.
+  const bitmap = await createImageBitmap(image);
+  const canvas = document.createElement("canvas");
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
+  const rgba = () => [...context.getImageData(0, 0, 1, 1).data];
+  context.drawImage(bitmap, 0, 0);
+  const chart = rgba();
+  bitmap.close();
+  context.clearRect(0, 0, 1, 1);
   context.fillStyle = getComputedStyle(document.body).backgroundColor;
   context.fillRect(0, 0, 1, 1);
-  return { chart, background: rgb() };
+  return { chart, background: rgba() };
 }

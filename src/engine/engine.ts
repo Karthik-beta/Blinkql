@@ -8,7 +8,14 @@ import {
   selectBundle,
   VoidLogger,
 } from "@duckdb/duckdb-wasm";
-import { DataType, type Field, type RecordBatch, type Schema, type Table } from "apache-arrow";
+import {
+  type Binary,
+  DataType,
+  type Field,
+  type RecordBatch,
+  type Schema,
+  type Table,
+} from "apache-arrow";
 import { markOnce, marks } from "@/lib/user-timing";
 import { bundles } from "./bundles";
 import { EngineCrashedError } from "./errors";
@@ -26,8 +33,8 @@ export type EngineStatus =
 type Engine = {
   db: AsyncDuckDB;
   connection: AsyncDuckDBConnection;
-  /** Rejects when the worker dies. */
-  crashed: Promise<never>;
+  /** Resolves with `step`'s result or rejects when the worker dies. */
+  unlessCrashed: <T>(step: Promise<T>) => Promise<T>;
   /**
    * Waits until no other query is using the connection and takes it; the function it resolves
    * with gives it back. A result being streamed holds the connection until its last batch, since
@@ -72,17 +79,32 @@ async function boot(): Promise<Engine> {
   markOnce(marks.engineWorkerCreated);
   // DuckDB-wasm drops its pending requests when the worker dies without settling them, so a
   // query in flight would wait forever. This fails it instead.
-  const crashed = new Promise<never>((_, reject) => {
-    worker.addEventListener("error", (event) => {
-      const error = new EngineCrashedError(event.message || "The engine's worker stopped");
-      // Reported straight away, so the status bar offers a restart even with no query running.
-      if (status.state === "ready") crash(error);
-      reject(error);
-    });
+  const workerCrash = new AbortController();
+  worker.addEventListener("error", (event) => {
+    const error = new EngineCrashedError(event.message || "The engine's worker stopped");
+    // Reported straight away, so the status bar offers a restart even with no query running.
+    if (status.state === "ready") crash(error);
+    workerCrash.abort(error);
   });
-  crashed.catch(() => {});
-  /** Fails `step` if the worker dies first; start-up would otherwise wait on it forever. */
-  const unlessCrashed = <T>(step: Promise<T>) => Promise.race([step, crashed]);
+  // Racing each step against one pending promise leaves a reaction on it for the worker's
+  // lifetime. Remove each crash listener as its step settles.
+  const unlessCrashed = <T>(step: Promise<T>): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      const signal = workerCrash.signal;
+      const onCrash = () => reject(signal.reason);
+      if (signal.aborted) onCrash();
+      else signal.addEventListener("abort", onCrash, { once: true });
+      void step.then(
+        (value) => {
+          signal.removeEventListener("abort", onCrash);
+          resolve(value);
+        },
+        (error: unknown) => {
+          signal.removeEventListener("abort", onCrash);
+          reject(error);
+        },
+      );
+    });
   const db = new AsyncDuckDB(new VoidLogger(), worker);
   try {
     await unlessCrashed(db.instantiate(bundle.mainModule));
@@ -114,7 +136,7 @@ async function boot(): Promise<Engine> {
     }
     markOnce(marks.engineReady);
     setStatus({ state: "ready", version });
-    return { db, connection, crashed, takeConnection: connectionQueue() };
+    return { db, connection, unlessCrashed, takeConnection: connectionQueue() };
   } catch (error) {
     worker.terminate();
     throw error;
@@ -182,10 +204,10 @@ function crash(error: unknown): EngineCrashedError {
  */
 export async function query(sql: string): Promise<Table> {
   if (status.state === "crashed") throw status.error;
-  const { connection, crashed, takeConnection } = await getEngine();
+  const { connection, unlessCrashed, takeConnection } = await getEngine();
   const giveBack = await takeConnection();
   try {
-    return await Promise.race([connection.query(sql), crashed]);
+    return await unlessCrashed(connection.query(sql));
   } catch (error) {
     throw isCrash(error) ? crash(error) : error;
   } finally {
@@ -213,8 +235,7 @@ export async function query(sql: string): Promise<Table> {
  */
 export async function streamQuery(sql: string, signal?: AbortSignal): Promise<ResultStream> {
   if (status.state === "crashed") throw status.error;
-  const { connection, crashed, takeConnection } = await getEngine();
-  const unlessCrashed = <T>(step: Promise<T>) => Promise.race([step, crashed]);
+  const { connection, unlessCrashed, takeConnection } = await getEngine();
   const taken = await takeConnection();
   if (signal?.aborted) {
     taken();
@@ -336,13 +357,10 @@ export async function registerUrl(name: string, url: string): Promise<void> {
  */
 export async function insertArrowIpc(name: string, bytes: Uint8Array): Promise<void> {
   if (status.state === "crashed") throw status.error;
-  const { connection, crashed, takeConnection } = await getEngine();
+  const { connection, unlessCrashed, takeConnection } = await getEngine();
   const giveBack = await takeConnection();
   try {
-    await Promise.race([
-      connection.insertArrowFromIPCStream(bytes, { name, create: true }),
-      crashed,
-    ]);
+    await unlessCrashed(connection.insertArrowFromIPCStream(bytes, { name, create: true }));
   } catch (error) {
     throw isCrash(error) ? crash(error) : error;
   } finally {
@@ -381,8 +399,7 @@ export async function exportQuery(
   format: ExportFormat,
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (status.state === "crashed") throw status.error;
-  const { db, connection, crashed, takeConnection } = await getEngine();
-  const unlessCrashed = <T>(step: Promise<T>) => Promise.race([step, crashed]);
+  const { db, connection, unlessCrashed, takeConnection } = await getEngine();
   const name = `blinkql-export-${++exportCount}.${format}`;
   const giveBack = await takeConnection();
   try {
@@ -392,8 +409,14 @@ export async function exportQuery(
     await unlessCrashed(
       connection.query(`COPY (\n${sql}\n) TO '${name}' (${copyOptions[format]})`),
     );
-    // A copy posted from the worker, so never backed by a SharedArrayBuffer.
-    return (await unlessCrashed(db.copyFileToBuffer(name))) as Uint8Array<ArrayBuffer>;
+    // DuckDB-wasm transfers Arrow query buffers. copyFileToBuffer clones the file into the page,
+    // which makes the main thread copy the entire export before it can start the download.
+    const file = await unlessCrashed(
+      connection.query<{ content: Binary }>(`SELECT content FROM read_blob('${name}')`),
+    );
+    const bytes = file.getChild("content")?.get(0);
+    if (!bytes) throw new Error("DuckDB did not return the exported file.");
+    return bytes as Uint8Array<ArrayBuffer>;
   } catch (error) {
     throw isCrash(error) ? crash(error) : error;
   } finally {

@@ -20,6 +20,8 @@ import { EngineCrashedError } from "./errors";
 // the lifecycle around it; e2e/engine.spec.ts runs the real engine in real browsers.
 const duckdb = vi.hoisted(() => {
   const answer = { getChild: () => ({ get: () => 42 }) };
+  const exportedBytes = new Uint8Array([1, 2, 3]);
+  const exportedFile = { getChild: () => ({ get: () => exportedBytes }) };
   /** An Arrow stream reader of `batches`, each a promise so a test can hold one back. */
   const reader = (batches: Promise<unknown>[]) => ({
     schema: { fields: [] },
@@ -30,7 +32,10 @@ const duckdb = vi.hoisted(() => {
     }),
   });
   const connection = {
-    query: vi.fn(async (_sql: string): Promise<unknown> => answer),
+    query: vi.fn(
+      async (sql: string): Promise<unknown> =>
+        sql.startsWith("SELECT content FROM read_blob(") ? exportedFile : answer,
+    ),
     send: vi.fn(
       async (_sql: string, _allowStreamResult?: boolean): Promise<unknown> =>
         reader([Promise.resolve("batch 1"), Promise.resolve("batch 2")]),
@@ -47,10 +52,10 @@ const duckdb = vi.hoisted(() => {
     registerFileHandle: vi.fn(async () => {}),
     registerFileURL: vi.fn(async () => {}),
     dropFile: vi.fn(async (_name: string) => null),
-    copyFileToBuffer: vi.fn(async (_name: string) => new Uint8Array()),
   };
   return {
     answer,
+    exportedBytes,
     reader,
     connection,
     db,
@@ -307,29 +312,28 @@ describe("engine", () => {
   });
 
   it("exports a result by writing it to a file in the engine and reading the file back", async () => {
-    const bytes = new Uint8Array([1, 2, 3]);
-    duckdb.db.copyFileToBuffer.mockResolvedValueOnce(bytes);
-
-    await expect(exportQuery("SELECT 1 AS a", "parquet")).resolves.toBe(bytes);
-    const copy = duckdb.connection.query.mock.lastCall?.[0] ?? "";
+    await expect(exportQuery("SELECT 1 AS a", "parquet")).resolves.toBe(duckdb.exportedBytes);
+    const copy = duckdb.connection.query.mock.calls.at(-2)?.[0] ?? "";
     const file = /TO '([^']+)' \(FORMAT parquet\)$/.exec(copy)?.[1];
     expect(copy).toMatch(/^COPY \(\nSELECT 1 AS a\n\) TO '/);
-    expect(duckdb.db.copyFileToBuffer).toHaveBeenCalledWith(file);
+    expect(duckdb.connection.query).toHaveBeenLastCalledWith(
+      `SELECT content FROM read_blob('${file}')`,
+    );
     expect(duckdb.db.dropFile).toHaveBeenCalledWith(file);
   });
 
   it("writes Excel with a header row, JSON as an array and NDJSON one object per line", async () => {
     await exportQuery("SELECT 1 AS a", "xlsx");
-    expect(duckdb.connection.query.mock.calls.at(-2)?.[0]).toBe("LOAD excel");
-    expect(duckdb.connection.query.mock.lastCall?.[0]).toMatch(
+    expect(duckdb.connection.query.mock.calls.at(-3)?.[0]).toBe("LOAD excel");
+    expect(duckdb.connection.query.mock.calls.at(-2)?.[0]).toMatch(
       /\.xlsx' \(FORMAT xlsx, HEADER true\)$/,
     );
     await exportQuery("SELECT 1 AS a", "json");
-    expect(duckdb.connection.query.mock.lastCall?.[0]).toMatch(
+    expect(duckdb.connection.query.mock.calls.at(-2)?.[0]).toMatch(
       /\.json' \(FORMAT json, ARRAY true\)$/,
     );
     await exportQuery("SELECT 1 AS a", "ndjson");
-    expect(duckdb.connection.query.mock.lastCall?.[0]).toMatch(/\.ndjson' \(FORMAT json\)$/);
+    expect(duckdb.connection.query.mock.calls.at(-2)?.[0]).toMatch(/\.ndjson' \(FORMAT json\)$/);
   });
 
   it("drops the export file even when the export fails", async () => {
@@ -337,7 +341,7 @@ describe("engine", () => {
     duckdb.connection.query.mockRejectedValueOnce(new Error("Binder Error: no such table"));
 
     await expect(exportQuery("SELECT * FROM nope", "csv")).rejects.toThrow("no such table");
-    expect(duckdb.db.copyFileToBuffer).not.toHaveBeenCalled();
+    expect(duckdb.connection.query.mock.lastCall?.[0]).toMatch(/^COPY \(/);
     expect(duckdb.db.dropFile).toHaveBeenCalled();
     expect(getEngineStatus()).toMatchObject({ state: "ready" });
   });
@@ -363,6 +367,16 @@ describe("engine", () => {
     it("streams a result's batches as the engine produces them", async () => {
       await expect(readAll("SELECT * FROM big")).resolves.toEqual(["batch 1", "batch 2"]);
       expect(duckdb.connection.send).toHaveBeenCalledWith("SELECT * FROM big", true);
+    });
+
+    it("removes the worker crash listeners for completed stream operations", async () => {
+      await query("SELECT 1");
+      const add = vi.spyOn(AbortSignal.prototype, "addEventListener");
+      const remove = vi.spyOn(AbortSignal.prototype, "removeEventListener");
+
+      await expect(readAll("SELECT * FROM big")).resolves.toEqual(["batch 1", "batch 2"]);
+      expect(add).toHaveBeenCalled();
+      expect(remove.mock.calls).toEqual(add.mock.calls.map(([type, listener]) => [type, listener]));
     });
 
     it("keeps other queries waiting until the stream's last batch has been read", async () => {
