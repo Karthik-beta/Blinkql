@@ -1,6 +1,6 @@
+import { Menu } from "@base-ui/react/menu";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Float64, tableFromArrays, Utf8 } from "apache-arrow";
-import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ColumnTools } from "./ColumnTools";
 import { getGridView, setGridView } from "./grid-view";
@@ -18,15 +18,11 @@ async function pick(column: string, type: Utf8 | Float64, item: string) {
   engine.streamQuery.mockResolvedValueOnce(streamOf(tableFromArrays({ [column]: [] })));
   await runQuery(SQL);
   const result = getResult();
-  const anchor = document.createElement("div");
-  document.body.append(anchor);
   render(
-    <ColumnTools
-      result={result}
-      menu={{ column: { name: column, type }, anchor: () => anchor }}
-      onMenuClose={() => {}}
-      returnFocus={createRef()}
-    />,
+    <Menu.Root defaultOpen defaultTriggerId="column-options">
+      <Menu.Trigger id="column-options">Column options</Menu.Trigger>
+      <ColumnTools result={result} column={{ name: column, type }} returnFocus={() => null} />
+    </Menu.Root>,
   );
   fireEvent.click(await screen.findByRole("menuitem", { name: item }));
 }
