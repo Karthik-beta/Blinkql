@@ -63,14 +63,14 @@ export const freightSpend: Template = {
     },
   ],
   sql: (t) => {
-    const month = `date_trunc('month', CAST(${t.col("shipments", "ship_date")} AS DATE))`;
+    const month = `CAST(date_trunc('month', CAST(${t.col("shipments", "ship_date")} AS DATE)) AS DATE)`;
     const spend = `sum(${t.col("shipments", "cost")})`;
     return `SELECT
   ${month} AS month,
   ${t.col("shipments", "carrier")} AS carrier,
   count(*) AS shipments,
   round(${spend}, 2) AS spend,
-  round(100 * ${spend} / nullif(sum(${spend}) OVER (PARTITION BY ${month}), 0), 2) AS share_pct
+  round(100 * ${spend} / nullif(round(sum(${spend}) OVER (PARTITION BY ${month}), 2), 0), 2) AS share_pct
 FROM ${t.table("shipments")}
 GROUP BY 1, 2
 ORDER BY 1, spend DESC, 2`;

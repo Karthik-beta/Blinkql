@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { type DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { autoMap } from "../template";
+import { autoMap, renderTemplate } from "../template";
 import { catalogTables, createSamples, renamedCopy, runTemplate } from "../test-utils";
 import { freightSpend } from "./freight-spend";
 
@@ -78,6 +78,40 @@ describe("Freight spend by month and carrier", () => {
     const { rows } = await runTemplate(connection, freightSpend, { mapping });
     expect(months(rows)).toEqual(expectedMonths);
     expect(rows).toMatchObject(expected);
+  });
+
+  it("returns month as a DATE, not a timestamp", async () => {
+    const tables = await catalogTables(connection);
+    const mapping = autoMap(freightSpend, tables);
+    const sql = renderTemplate(freightSpend, mapping);
+    const reader = await connection.runAndReadAll(
+      `SELECT typeof(month) AS month_type FROM (${sql}) LIMIT 1`,
+    );
+    expect(reader.getRowsJS()).toEqual([["DATE"]]);
+  });
+
+  it("returns a null share when charges and credits cancel out to a zero balance", async () => {
+    const db = await (await DuckDBInstance.create(":memory:")).connect();
+    try {
+      await db.run(`CREATE TABLE shipments AS SELECT * FROM (VALUES
+        ('S1', 'X', DATE '2026-02-03', 0.10),
+        ('S2', 'Y', DATE '2026-02-10', 0.20),
+        ('S3', 'Z', DATE '2026-02-15', -0.30)
+      ) AS t(shipment_id, carrier, ship_date, freight_cost)`);
+      const { rows } = await runTemplate(db, freightSpend, {
+        mapping: {
+          shipments: {
+            table: "shipments",
+            columns: { ship_date: "ship_date", carrier: "carrier", cost: "freight_cost" },
+          },
+        },
+      });
+      expect(rows.map((row) => row.carrier)).toEqual(["Y", "X", "Z"]);
+      expect(rows.map((row) => row.spend)).toEqual([0.2, 0.1, -0.3]);
+      expect(rows.map((row) => row.share_pct)).toEqual([null, null, null]);
+    } finally {
+      db.closeSync();
+    }
   });
 
   it("charts columns of its result", async () => {
