@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { animationsFinished, expect, test } from "./fixtures";
 
 // Loading the engine means fetching and compiling ~35 MB of WebAssembly.
 const ENGINE_TIMEOUT = 60_000;
@@ -46,10 +46,13 @@ test.describe("Summarise without SQL", () => {
     await dialog.getByRole("button", { name: "Add a total" }).press("Enter");
     await expect(dialog.getByLabel("Total 2", { exact: true })).toBeFocused();
     await dialog.getByLabel("Column for total 2").selectOption("reported_qty");
+    const run = dialog.getByRole("button", { name: "Run" });
+    await expect(run).toBeEnabled();
+    await animationsFinished(page);
     const scan = await makeAxeBuilder().include('[role="dialog"]').analyze();
     expect(scan.violations).toEqual([]);
 
-    await dialog.getByRole("button", { name: "Run" }).click();
+    await run.click();
     await expect(dialog).toBeHidden();
     await expect(results(page).getByRole("columnheader")).toHaveText(
       ["item_code", "row_count", "sum_reported_qty"],
