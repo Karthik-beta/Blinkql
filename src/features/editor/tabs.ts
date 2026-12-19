@@ -218,7 +218,7 @@ function save(): void {
 }
 
 /** Flushes a pending edit, such as when the page is closed or hidden. */
-function saveNow(): void {
+export function saveNow(): void {
   if (saveTimer !== undefined) save();
 }
 

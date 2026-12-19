@@ -362,17 +362,15 @@ test("keeps a peer's work when clearing times out before it gets exclusive acces
     });
   }, LOCK);
   await page.getByRole("button", { name: ACTION }).click();
+  await peer.bringToFront();
+  await editor(peer).fill("SELECT 42");
   await dialog(page).getByRole("button", { name: "Clear all data", exact: true }).click();
   await expect.poll(() => deviceLocks(page, "pending")).toEqual(["exclusive", "shared"]);
-  await peer.bringToFront();
-  await editor(peer).press("End");
-  await editor(peer).press("Backspace");
-  await editor(peer).press("2");
-  await expect(editor(peer)).toHaveText("SELECT 42");
-  // Flush the editor's debounce while the peer is waiting for shared access.
-  await flushTabSave(peer);
-  expect(await storedTabs()).toContain("SELECT 41");
-  expect(await storedTabs()).not.toContain("SELECT 42");
+  await expect(peer.getByRole("dialog", { name: "Editing paused" })).toBeVisible();
+  await peer.keyboard.type("SELECT 43");
+  expect(await storedTabs()).toContain("SELECT 42");
+  expect(await storedTabs()).not.toContain("SELECT 43");
+  await peer.reload({ waitUntil: "domcontentloaded" });
 
   await page.evaluate(() => window.dispatchEvent(new Event("abort-test-clear")));
   await expect(dialog(page).getByRole("alert")).toContainText("Close any other Blinkql tabs");
@@ -380,13 +378,10 @@ test("keeps a peer's work when clearing times out before it gets exclusive acces
   await expect.poll(() => deviceLocks(page, "held")).toEqual(["shared", "shared"]);
   await expect.poll(storedTabs).toContain("SELECT 42");
   await expect(editor(peer)).toHaveText("SELECT 42");
+  expect(await peer.evaluate(() => performance.timeOrigin)).not.toBe(originalPage);
   expect(
-    await peer.evaluate(() => [
-      performance.timeOrigin,
-      location.hash,
-      sessionStorage.getItem("blinkql-test-tab-id"),
-    ]),
-  ).toEqual([originalPage, "#synthetic-fragment", "peer-tab"]);
+    await peer.evaluate(() => [location.hash, sessionStorage.getItem("blinkql-test-tab-id")]),
+  ).toEqual(["#synthetic-fragment", "peer-tab"]);
   expect(await generation(page)).toBeNull();
 });
 

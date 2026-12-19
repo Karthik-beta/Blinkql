@@ -67,9 +67,14 @@ function updateManifest(
     await writable.close();
   };
   // Enter the device guard before taking the datasets lock and hold both through commit.
-  const next = manifestQueue.then(() =>
-    writeDeviceStorage(() => globalThis.navigator?.locks?.request(LOCK, update) ?? update()),
-  );
+  const next = manifestQueue.then(async () => {
+    let started = false;
+    await writeDeviceStorage(() => {
+      started = true;
+      return globalThis.navigator?.locks?.request(LOCK, update) ?? update();
+    });
+    if (!started) throw new Error("Blinkql couldn't verify access to the stored files. Try again.");
+  });
   manifestQueue = next.catch(() => {});
   return next;
 }

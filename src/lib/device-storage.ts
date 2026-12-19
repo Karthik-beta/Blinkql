@@ -122,7 +122,11 @@ function followPageCache(drain: () => Promise<void>, resume: () => Promise<void>
 }
 
 /** Starts the workbench once it is safe to read and write its stores. */
-export function openDeviceStorage(start: () => void, closeDatabase: () => Promise<void>): void {
+export function openDeviceStorage(
+  start: () => void,
+  closeDatabase: () => Promise<void>,
+  setPeerPaused: (paused: boolean) => void,
+): void {
   const locks = navigator.locks;
   if (!locks || typeof BroadcastChannel === "undefined") {
     start();
@@ -153,6 +157,7 @@ export function openDeviceStorage(start: () => void, closeDatabase: () => Promis
           // A reset always leaves a marker, so an absent marker is safe on first use.
           generation = current;
           finishPause("active");
+          setPeerPaused(false);
         } else if (generation === undefined || current === null) {
           throw new Error("Blinkql couldn't verify its storage generation.");
         } else {
@@ -181,6 +186,7 @@ export function openDeviceStorage(start: () => void, closeDatabase: () => Promis
   coordinator = { bus, drain, resume };
   bus.onmessage = ({ data }) => {
     if (data !== "clear" || (phase !== "active" && phase !== "resuming")) return;
+    if (phase === "active") setPeerPaused(true);
     pause("peer-clearing");
     void drain()
       .catch((error: unknown) => {

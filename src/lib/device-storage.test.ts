@@ -100,6 +100,7 @@ async function setup() {
   const device = await import("./device-storage");
   const start = vi.fn();
   const closeDatabase = vi.fn(async () => {});
+  const setPeerPaused = vi.fn<(paused: boolean) => void>();
   return {
     device,
     locks,
@@ -112,7 +113,8 @@ async function setup() {
     replaceState,
     start,
     closeDatabase,
-    open: () => device.openDeviceStorage(start, closeDatabase),
+    setPeerPaused,
+    open: () => device.openDeviceStorage(start, closeDatabase, setPeerPaused),
     receiveClear: () => {
       const [channel] = Channel.mock.instances;
       if (!channel?.onmessage) throw new Error("Expected the workbench to listen for peer resets.");
@@ -226,9 +228,13 @@ describe("device storage coordination", () => {
   });
 
   it("preserves a workbench's queued writes when a peer's reset rejects before marking", async () => {
-    const { device, locks, local, open, reload, receiveClear } = await setup();
+    const { device, locks, local, open, reload, closeDatabase, receiveClear, setPeerPaused } =
+      await setup();
     open();
     await setImmediate();
+    setPeerPaused.mockImplementation((paused) => {
+      if (paused) expect(device.isDeviceStoragePaused()).toBe(false);
+    });
     const failure = new DOMException("Marker write denied", "QuotaExceededError");
     const resetting = locks.request(LOCK, {}, () => Promise.reject(failure));
     receiveClear();
@@ -238,6 +244,9 @@ describe("device storage coordination", () => {
     expect(save).not.toHaveBeenCalled();
     await expect(resetting).rejects.toBe(failure);
     await saving;
+    expect(setPeerPaused).toHaveBeenNthCalledWith(1, true);
+    expect(setPeerPaused).toHaveBeenCalledBefore(closeDatabase);
+    expect(setPeerPaused).toHaveBeenNthCalledWith(2, false);
     expect(local.getItem("blinkql-query")).toBe("saved draft");
     expect(local.getItem(GENERATION)).toBe("original-generation");
     expect(reload).not.toHaveBeenCalled();
