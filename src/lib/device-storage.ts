@@ -213,16 +213,16 @@ export async function withDeviceStorageReset(clear: () => Promise<void>): Promis
   const clearing = locks.request(LOCK, { signal }, async () => {
     const previous = await prepared;
     const { held = [], pending = [] } = await locks.query();
-    const participants = [...previous, ...held, ...pending].filter(({ name }) => name === LOCK);
+    const requests = [...previous, ...held, ...pending];
     // Older editors reserve their snapshot but never pause for a device reset.
     if (
       held.some(
         ({ name, clientId }) =>
           name?.startsWith(TAB_SNAPSHOT_PREFIX) &&
-          !participants.some((request) => request.clientId === clientId),
+          !requests.some((request) => request.name === LOCK && request.clientId === clientId),
       )
     ) {
-      throw new Error("Close any older Blinkql tabs or windows and try again.");
+      throw new Error("Close any other Blinkql tabs or windows and try again.");
     }
     // This changes only under the exclusive lock, before any store is cleared.
     localStorage.setItem(GENERATION, crypto.randomUUID());

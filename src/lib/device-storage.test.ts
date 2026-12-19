@@ -200,7 +200,7 @@ describe("device storage coordination", () => {
     locks.query.mockResolvedValueOnce({}).mockResolvedValueOnce({ held: [snapshot] });
     const clear = vi.fn(async () => {});
 
-    await expect(device.withDeviceStorageReset(clear)).rejects.toThrow("Close any older Blinkql");
+    await expect(device.withDeviceStorageReset(clear)).rejects.toThrow("Close any other Blinkql");
     expect(local.getItem(GENERATION)).toBe("original-generation");
     expect(clear).not.toHaveBeenCalled();
     await setImmediate();

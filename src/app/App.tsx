@@ -223,7 +223,7 @@ export function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [clearDataOpen, setClearDataOpen] = useState(false);
   const [clearDataDialog, setClearDataDialog] = useState<
-    typeof import("./ClearDeviceDataDialog") | { error: string }
+    typeof import("./ClearDeviceDataDialog") | string
   >();
   const tablesButton = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLElement>(null);
@@ -283,7 +283,7 @@ export function App() {
       setClearDataDialog(await import("./ClearDeviceDataDialog"));
       setClearDataOpen(true);
     } catch (error) {
-      setClearDataDialog({ error: error instanceof Error ? error.message : String(error) });
+      setClearDataDialog(String(error));
     }
   }
 
@@ -435,9 +435,9 @@ export function App() {
       <FileDropOverlay />
       <Tour />
       {clearDataDialog &&
-        ("error" in clearDataDialog ? (
+        (typeof clearDataDialog === "string" ? (
           <p role="alert" className="border-t px-4 py-2 text-xs text-destructive">
-            Couldn't open the device reset dialog. {clearDataDialog.error}
+            Couldn't open the device reset dialog. {clearDataDialog}
           </p>
         ) : (
           <clearDataDialog.ClearDeviceDataDialog
