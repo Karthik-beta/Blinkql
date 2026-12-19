@@ -1,0 +1,67 @@
+# Temporary release verification for #271.
+name: "Verify browser stability for #271"
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-browser-stability-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LEFTHOOK: 0
+
+jobs:
+  repeat-test:
+    if: github.head_ref == 'fix/v17-browser-stability' && github.event.pull_request.head.repo.full_name == github.repository
+    name: "20 runs · ${{ matrix.case }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: Chromium export
+            browser: chromium
+            file: e2e/export.spec.ts
+            test: exports a million-row result without blocking the main thread
+          - case: Chromium sort
+            browser: chromium
+            file: e2e/grid-tools.spec.ts
+            test: sorts two million rows without blocking the page
+          - case: WebKit report
+            browser: webkit
+            file: e2e/export.spec.ts
+            test: pictures the chart in a report
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install browser and system libraries
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: pnpm exec playwright install --with-deps "$BROWSER"
+      - name: Run the regression 20 times
+        env:
+          BROWSER: ${{ matrix.browser }}
+          TEST_FILE: ${{ matrix.file }}
+          TEST_NAME: ${{ matrix.test }}
+        run: pnpm exec playwright test "$TEST_FILE" --project="$BROWSER" --grep="$TEST_NAME" --repeat-each=20 --retries=0 --workers=1
+      - name: Upload Playwright report
+        if: ${{ !cancelled() && failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ strategy.job-index }}
+          path: playwright-report/
