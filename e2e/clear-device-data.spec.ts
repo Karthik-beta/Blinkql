@@ -304,3 +304,54 @@ test("drains a peer's in-flight file write and reloads both workbenches", async 
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
   expect(await hasStoredFiles(page)).toBe(false);
 });
+
+test("reopens a cached workbench when another tab cleared its data", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.skip(browserName === "webkit", "Playwright's WebKit cannot clear its private filesystem.");
+  test.slow();
+  await openWorkbench(page);
+  const cached = await context.newPage();
+  await openWorkbench(cached);
+  await editor(cached).fill("SELECT 99 AS old_data");
+
+  // A real browser may discard a history entry instead of caching it. Simulate both
+  // lifecycle events with persisted set so the same document returns to the workbench.
+  const transition = (type: "pagehide" | "pageshow") =>
+    cached.evaluate(
+      (event) => window.dispatchEvent(new PageTransitionEvent(event, { persisted: true })),
+      type,
+    );
+  const heldLocks = () =>
+    page.evaluate(async () => {
+      const { held } = await navigator.locks.query();
+      return held?.filter(({ name }) => name === "blinkql-device-storage").length;
+    });
+  const originalPage = await cached.evaluate(() => performance.timeOrigin);
+  await transition("pagehide");
+  await expect.poll(heldLocks).toBe(1);
+  await transition("pageshow");
+  await expect.poll(heldLocks).toBe(2);
+  await expect(editor(cached)).toHaveText("SELECT 99 AS old_data");
+  expect(await cached.evaluate(() => performance.timeOrigin)).toBe(originalPage);
+  await cached.getByRole("button", { name: "Run", exact: true }).click();
+  await expect.poll(() => databaseCounts(cached)).toEqual([1, 0, 0]);
+
+  await transition("pagehide");
+  await expect.poll(heldLocks).toBe(1);
+  await cached.evaluate(() => sessionStorage.setItem("blinkql-test-tab-id", "cached-tab"));
+  await page.getByRole("button", { name: ACTION }).click();
+  await Promise.all([
+    waitForWorkbenchReload(page),
+    dialog(page).getByRole("button", { name: "Clear all data", exact: true }).click(),
+  ]);
+  await expectEmptyWorkbench(page);
+  await expect(editor(cached)).toHaveText("SELECT 99 AS old_data");
+
+  await Promise.all([waitForWorkbenchReload(cached), transition("pageshow")]);
+  await expectEmptyWorkbench(cached);
+  expect(await cached.evaluate(() => Object.keys(localStorage))).toEqual([]);
+  expect(await cached.evaluate(() => sessionStorage.getItem("blinkql-test-tab-id"))).toBeNull();
+});

@@ -1,9 +1,10 @@
 // A workbench holds a shared lock until it stops writing. Clearing data takes the exclusive
 // lock, so it can drain writes in open tabs and keep new tabs from reading a half-cleared store.
 const LOCK = "blinkql-device-storage";
+const GENERATION = "blinkql-device-storage-generation";
 const RESET_WAIT_MS = 30_000;
 
-let phase: "active" | "clearing" | "peer-clearing" = "active";
+let phase: "active" | "clearing" | "peer-clearing" | "suspended" | "resuming" = "active";
 let channel: BroadcastChannel | undefined;
 let release: (() => void) | undefined;
 const writes = new Set<Promise<void>>();
@@ -47,8 +48,67 @@ async function followReset(locks: LockManager): Promise<void> {
   await locks.request(LOCK, { mode: "shared" }, reloadClearedWorkbench);
 }
 
+function holdStorageLock(locks: LockManager, acquired: () => void): Promise<void> {
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return locks.request(LOCK, { mode: "shared" }, () => {
+    if (phase === "active" || phase === "resuming") acquired();
+    return held;
+  });
+}
+
+function followPageCache(locks: LockManager, closeDatabase: () => Promise<void>): void {
+  let generation: string | null = null;
+  let suspended = Promise.resolve();
+
+  window.addEventListener("pagehide", ({ persisted }) => {
+    if (!persisted || phase !== "active") return;
+    phase = "suspended";
+    try {
+      // Keep one marker while a document may be cached. A reset deletes it with the other keys.
+      const stored = localStorage.getItem(GENERATION);
+      generation = stored ?? crypto.randomUUID();
+      if (!stored) localStorage.setItem(GENERATION, generation);
+    } catch (error) {
+      generation = null;
+      console.error("Blinkql couldn't record its storage before navigating away.", error);
+    }
+
+    // A frozen document cannot answer versionchange or release a lock in response to a message.
+    const unlock = release;
+    suspended = Promise.allSettled(writes)
+      .then(closeDatabase)
+      .finally(() => unlock?.());
+    void suspended.catch((error: unknown) => {
+      console.error("Blinkql couldn't close its database before navigating away.", error);
+    });
+  });
+
+  window.addEventListener("pageshow", ({ persisted }) => {
+    if (!persisted || phase !== "suspended") return;
+    phase = "resuming";
+    void suspended
+      .then(async () => {
+        if (phase !== "resuming") return;
+        await holdStorageLock(locks, () => {
+          if (generation !== null && generation === localStorage.getItem(GENERATION)) {
+            phase = "active";
+          } else {
+            removeBlinkqlKeys(sessionStorage);
+            reloadClearedWorkbench();
+          }
+        });
+      })
+      .catch((error: unknown) => {
+        console.error("Blinkql couldn't verify its storage after navigating back.", error);
+        reloadClearedWorkbench();
+      });
+  });
+}
+
 /** Starts the workbench once it is safe to read and write its stores. */
-export function openDeviceStorage(start: () => void): void {
+export function openDeviceStorage(start: () => void, closeDatabase: () => Promise<void>): void {
   const locks = navigator.locks;
   if (!locks || typeof BroadcastChannel === "undefined") {
     start();
@@ -58,30 +118,23 @@ export function openDeviceStorage(start: () => void): void {
   // hear the reset even if its lock has not been granted yet.
   const bus = new BroadcastChannel(LOCK);
   channel = bus;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
   bus.onmessage = ({ data }) => {
-    if (data !== "clear" || isDeviceStoragePaused()) return;
+    if (data !== "clear" || (phase !== "active" && phase !== "resuming")) return;
     void followReset(locks).catch((error: unknown) => {
       console.error("Blinkql couldn't join the device reset.", error);
     });
   };
   let started = false;
-  void locks
-    .request(LOCK, { mode: "shared" }, () => {
-      if (!isDeviceStoragePaused()) {
-        started = true;
-        start();
-      }
-      return held;
-    })
-    .catch((error: unknown) => {
-      console.error("Blinkql couldn't coordinate browser storage.", error);
-      bus.close();
-      channel = undefined;
-      if (!started && !isDeviceStoragePaused()) start();
-    });
+  void holdStorageLock(locks, () => {
+    started = true;
+    followPageCache(locks, closeDatabase);
+    start();
+  }).catch((error: unknown) => {
+    console.error("Blinkql couldn't coordinate browser storage.", error);
+    bus.close();
+    channel = undefined;
+    if (!started && !isDeviceStoragePaused()) start();
+  });
 }
 
 /** Stops this page and its peers from writing, then clears data with exclusive access. */

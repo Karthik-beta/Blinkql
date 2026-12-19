@@ -29,8 +29,10 @@ function committed(transaction: IDBTransaction): Promise<void> {
   });
 }
 
-/** The browser's IndexedDB. */
-export async function indexedDbStore(): Promise<KeyValueStore> {
+let database: Promise<IDBDatabase> | undefined;
+
+function openDatabase(): Promise<IDBDatabase> {
+  if (database) return database;
   const open = indexedDB.open(DATABASE, VERSION);
   open.onupgradeneeded = () => {
     for (const store of STORES) {
@@ -39,20 +41,46 @@ export async function indexedDbStore(): Promise<KeyValueStore> {
       }
     }
   };
-  const db = await settled(open);
-  db.onversionchange = () => db.close();
+  const connecting: Promise<IDBDatabase> = settled(open).then(
+    (db) => {
+      db.onversionchange = () => {
+        db.close();
+        if (database === connecting) database = undefined;
+      };
+      return db;
+    },
+    (error: unknown) => {
+      if (database === connecting) database = undefined;
+      throw error;
+    },
+  );
+  database = connecting;
+  return connecting;
+}
+
+/** Close the connection before this workbench can be suspended in the page cache. */
+export async function closeHistoryDatabase(): Promise<void> {
+  const opened = database;
+  database = undefined;
+  (await opened)?.close();
+}
+
+/** The browser's IndexedDB. Opens again on the first operation after a page-cache restore. */
+export async function indexedDbStore(): Promise<KeyValueStore> {
+  await openDatabase();
   return {
-    getAll: (store) => settled(db.transaction(store).objectStore(store).getAll()),
+    getAll: async (store) =>
+      settled((await openDatabase()).transaction(store).objectStore(store).getAll()),
     put(store, value) {
-      return writeDeviceStorage(() => {
-        const transaction = db.transaction(store, "readwrite");
+      return writeDeviceStorage(async () => {
+        const transaction = (await openDatabase()).transaction(store, "readwrite");
         transaction.objectStore(store).put(value);
         return committed(transaction);
       });
     },
     delete(store, ids) {
-      return writeDeviceStorage(() => {
-        const transaction = db.transaction(store, "readwrite");
+      return writeDeviceStorage(async () => {
+        const transaction = (await openDatabase()).transaction(store, "readwrite");
         for (const id of ids) transaction.objectStore(store).delete(id);
         return committed(transaction);
       });
