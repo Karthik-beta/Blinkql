@@ -243,7 +243,7 @@ test("confirms and removes persisted data, then restarts with nothing loaded", a
   expect(await generation(page)).toBeTruthy();
 });
 
-test("keeps a blocked IndexedDB deletion pending until the connection closes", async ({
+test("clears writes made while an older connection blocks IndexedDB deletion", async ({
   page,
   browserName,
 }) => {
@@ -277,7 +277,19 @@ test("keeps a blocked IndexedDB deletion pending until the connection closes", a
         open.onsuccess = () => {
           // Behaves like an older build that has a connection without a versionchange handler.
           const db = open.result;
-          window.addEventListener("close-test-connection", () => db.close(), { once: true });
+          window.addEventListener(
+            "close-test-connection",
+            () => {
+              // An older editor can flush its pending snapshot on pagehide.
+              const tab = { id: "late", name: "Older query", sql: "SELECT 83", params: {} };
+              localStorage.setItem(
+                "blinkql-tabs:older-window",
+                JSON.stringify({ tabs: [tab], activeId: tab.id, savedAt: Date.now() }),
+              );
+              db.close();
+            },
+            { once: true },
+          );
           const transaction = db.transaction("settings", "readwrite");
           transaction.objectStore("settings").put({ id: "fixture", value: "test" });
           transaction.oncomplete = () => resolve();
@@ -296,8 +308,16 @@ test("keeps a blocked IndexedDB deletion pending until the connection closes", a
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeVisible();
   expect(await deviceLocks(page, "held")).toEqual(["exclusive"]);
-  await expect.poll(() => page.evaluate(() => Object.keys(localStorage))).toEqual([GENERATION]);
-  if (!fileStorageUnavailable) await expect.poll(() => hasStoredFiles(page)).toBe(false);
+  if (!fileStorageUnavailable) {
+    await page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const datasets = await root.getDirectoryHandle("datasets", { create: true });
+      const file = await datasets.getFileHandle("late-copy", { create: true });
+      const writable = await file.createWritable();
+      await writable.write("id\n83\n");
+      await writable.close();
+    });
+  }
 
   const closeConnection = () =>
     page.evaluate(() => window.dispatchEvent(new Event("close-test-connection")));
@@ -307,6 +327,7 @@ test("keeps a blocked IndexedDB deletion pending until the connection closes", a
       "Blinkql couldn't finish clearing its data. Some data may have been removed. The browser couldn't remove Blinkql's stored file copies.",
     );
     await expect(dialog(page).getByRole("button", { name: "Try again" })).toBeFocused();
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([GENERATION]);
     await expect
       .poll(() => page.evaluate(async () => (await indexedDB.databases()).length))
       .toBe(0);
@@ -315,6 +336,8 @@ test("keeps a blocked IndexedDB deletion pending until the connection closes", a
   await Promise.all([waitForWorkbenchReload(page), closeConnection()]);
   await expectEmptyWorkbench(page);
   expect(await databaseCounts(page)).toEqual([0, 0, 0]);
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([GENERATION]);
+  expect(await hasStoredFiles(page)).toBe(false);
 });
 
 test("keeps a peer's work when clearing times out before it gets exclusive access", async ({
