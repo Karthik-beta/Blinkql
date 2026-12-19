@@ -8,6 +8,7 @@ import {
   importFiles,
   importPastedTable,
   importUrl,
+  isPastedTable,
   pasteTable,
   profileSql,
   reimportTables,
@@ -453,6 +454,15 @@ describe("catalog", () => {
       ["pasted_2", "tsv"],
     ]);
     await vi.waitFor(() => expect(storage.datasets.has("pasted_2")).toBe(true));
+  });
+
+  it("recognises tabular clipboard text by the shape of most non-blank rows", () => {
+    expect(isPastedTable("id\tname\r\n1\tpress\r\n\r\n")).toBe(true);
+    expect(isPastedTable("a\tb\n")).toBe(true);
+    expect(isPastedTable("id\tname\n1\tpress\n2\n")).toBe(true);
+    expect(isPastedTable("SELECT\n\tname,\n\tcount(*)\nFROM orders")).toBe(false);
+    expect(isPastedTable("id\tname\njust a note")).toBe(false);
+    expect(isPastedTable("\t\n\t")).toBe(false);
   });
 
   it("pastes a table from the clipboard, or says why it can't", async () => {
