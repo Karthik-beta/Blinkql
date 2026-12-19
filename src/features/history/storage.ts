@@ -1,5 +1,6 @@
 // Where query history, saved queries and settings live between visits: one IndexedDB database,
 // behind a small interface so the logic around it can be tested with an in-memory copy.
+import { writeDeviceStorage } from "@/lib/device-storage";
 
 export type StoreName = "history" | "saved" | "settings";
 
@@ -24,7 +25,6 @@ function settled<T>(request: IDBRequest<T>): Promise<T> {
 function committed(transaction: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
     transaction.onabort = () => reject(transaction.error);
   });
 }
@@ -40,19 +40,48 @@ export async function indexedDbStore(): Promise<KeyValueStore> {
     }
   };
   const db = await settled(open);
+  db.onversionchange = () => db.close();
   return {
     getAll: (store) => settled(db.transaction(store).objectStore(store).getAll()),
     put(store, value) {
-      const transaction = db.transaction(store, "readwrite");
-      transaction.objectStore(store).put(value);
-      return committed(transaction);
+      return writeDeviceStorage(() => {
+        const transaction = db.transaction(store, "readwrite");
+        transaction.objectStore(store).put(value);
+        return committed(transaction);
+      });
     },
     delete(store, ids) {
-      const transaction = db.transaction(store, "readwrite");
-      for (const id of ids) transaction.objectStore(store).delete(id);
-      return committed(transaction);
+      return writeDeviceStorage(() => {
+        const transaction = db.transaction(store, "readwrite");
+        for (const id of ids) transaction.objectStore(store).delete(id);
+        return committed(transaction);
+      });
     },
   };
+}
+
+let deletion: Promise<void> | undefined;
+
+/** Deletes Blinkql's database. A blocked request stays pending until older tabs close. */
+export async function clearHistoryDatabase(): Promise<void> {
+  if (typeof indexedDB === "undefined") return;
+  if (!deletion) {
+    const request = indexedDB.deleteDatabase(DATABASE);
+    deletion = new Promise<void>((resolve, reject) => {
+      request.onsuccess = () => {
+        deletion = undefined;
+        resolve();
+      };
+      request.onerror = () => {
+        deletion = undefined;
+        reject(request.error);
+      };
+      request.onblocked = () => {
+        reject(new Error("Close any other Blinkql tabs or windows and try again."));
+      };
+    });
+  }
+  return deletion;
 }
 
 /** A store that lasts as long as the page: for tests, and browsers without IndexedDB. */

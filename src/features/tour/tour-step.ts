@@ -1,5 +1,6 @@
 // Which step of the onboarding tour is open, if any, and whether the user has been through it.
 // The tour itself is Tour.tsx; startTour() opens it from anywhere, such as a command.
+import { isDeviceStoragePaused } from "@/lib/device-storage";
 
 /** Load a sample, run a query on it, chart the result, and the chart shown. */
 export type TourStep = "load" | "run" | "chart" | "done";
@@ -50,7 +51,7 @@ export function showTourStep(next: TourStep): void {
 export function endTour(): void {
   if (step === null) return;
   try {
-    localStorage.setItem(SEEN_KEY, "1");
+    if (!isDeviceStoragePaused()) localStorage.setItem(SEEN_KEY, "1");
   } catch {
     // Nothing to remember it in; it's offered again next time.
   }
