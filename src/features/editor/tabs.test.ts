@@ -18,6 +18,28 @@ const KEY = "blinkql-tabs";
 const SESSION_KEY = `${KEY}-session`;
 const currentKey = () => `${KEY}:${sessionStorage.getItem(SESSION_KEY)}`;
 
+type LockCallback = (lock: Lock | null) => void | Promise<void>;
+
+function stubSessionLocks(held: Set<string>): void {
+  vi.stubGlobal("navigator", {
+    locks: {
+      async request(name: string, { ifAvailable }: LockOptions, callback: LockCallback) {
+        if (held.has(name)) {
+          expect(ifAvailable).toBe(true);
+          await callback(null);
+          return;
+        }
+        held.add(name);
+        try {
+          await callback({ name, mode: "exclusive" });
+        } finally {
+          held.delete(name);
+        }
+      },
+    },
+  });
+}
+
 describe("query tabs", () => {
   beforeEach(async () => {
     sessionStorage.removeItem(SESSION_KEY);
@@ -25,6 +47,8 @@ describe("query tabs", () => {
   });
   afterEach(() => {
     resetTabs();
+    window.dispatchEvent(new Event("pagehide"));
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
@@ -221,6 +245,110 @@ describe("query tabs", () => {
     expect(Object.keys(localStorage).sort()).toEqual(
       [currentKey(), ...Array.from({ length: 9 }, (_, i) => `${KEY}:window-${i + 3}`)].sort(),
     );
+  });
+
+  it.each([
+    { owner: "a silent lock holder", heldByPeer: true },
+    { owner: "a peer that answers the probe", heldByPeer: false },
+  ])("copies the inherited set to its own key when it finds $owner", async ({ heldByPeer }) => {
+    const originalKey = currentKey();
+    setTabSql(activeTab().id, "SELECT $n");
+    setTabParam(activeTab().id, "n", "7");
+    const original = getTabs();
+    window.dispatchEvent(new Event("pagehide"));
+    const originalValue = localStorage.getItem(originalKey);
+
+    const held = new Set(heldByPeer ? [originalKey] : []);
+    stubSessionLocks(held);
+
+    const channels = new Map<string, TestChannel>();
+    class TestChannel extends EventTarget {
+      onmessage?: (event: MessageEvent) => void;
+      readonly postMessage = vi.fn();
+      readonly close = vi.fn();
+
+      constructor(name: string) {
+        super();
+        channels.set(name, this);
+      }
+
+      receive(data: string): void {
+        const event = new MessageEvent("message", { data });
+        this.onmessage?.(event);
+        this.dispatchEvent(event);
+      }
+    }
+    vi.stubGlobal("BroadcastChannel", TestChannel);
+
+    vi.useFakeTimers();
+    const loading = loadTabs();
+    const probe = channels.get(originalKey);
+    expect(probe?.postMessage).toHaveBeenCalledWith("check");
+    probe?.receive("check");
+    expect(probe?.postMessage).toHaveBeenCalledWith("in use");
+    if (!heldByPeer) probe?.receive("in use");
+    await vi.runOnlyPendingTimersAsync();
+    await loading;
+
+    const ownKey = currentKey();
+    expect(ownKey).not.toBe(originalKey);
+    expect(getTabs()).toEqual(original);
+    expect(held.has(ownKey)).toBe(true);
+    expect(probe?.close).toHaveBeenCalled();
+    setTabSql(activeTab().id, "SELECT 2");
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(localStorage.getItem(ownKey)).toContain("SELECT 2");
+    expect(localStorage.getItem(originalKey)).toBe(originalValue);
+    await vi.waitFor(() => expect([...held]).toEqual(heldByPeer ? [originalKey] : []));
+  });
+
+  it("preserves the saved set when lock access is denied and restores it on retry", async () => {
+    const key = currentKey();
+    setTabSql(activeTab().id, "SELECT 1");
+    window.dispatchEvent(new Event("pagehide"));
+    const saved = localStorage.getItem(key);
+    vi.stubGlobal("BroadcastChannel", undefined);
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: vi.fn().mockRejectedValue(new DOMException("Storage is blocked", "SecurityError")),
+      },
+    });
+
+    await loadTabs();
+    setTabSql(activeTab().id, "SELECT 2");
+    expect(activeTab().sql).toBe("SELECT 2");
+    window.dispatchEvent(new Event("pagehide"));
+    expect(localStorage.getItem(key)).toBe(saved);
+    expect(Object.keys(localStorage)).toEqual([key]);
+
+    stubSessionLocks(new Set());
+    await loadTabs();
+    expect(currentKey()).toBe(key);
+    expect(activeTab().sql).toBe("SELECT 1");
+  });
+
+  it("releases a reservation that arrives after the page has left", async () => {
+    sessionStorage.removeItem(SESSION_KEY);
+    const grant = vi.fn<() => Promise<void>>();
+    const request = vi.fn((name: string, _options: LockOptions, callback: LockCallback) => {
+      return new Promise<void>((finish) => {
+        grant.mockImplementation(async () => {
+          await callback({ name, mode: "exclusive" });
+          finish();
+        });
+      });
+    });
+    vi.stubGlobal("navigator", { locks: { request } });
+
+    const loading = loadTabs();
+    expect(request).toHaveBeenCalledOnce();
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    await grant();
+    await loading;
+
+    expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
+    expect(Object.keys(localStorage)).toEqual([]);
   });
 
   it("keeps in-memory work when a cached page comes back after releasing its id", async () => {
