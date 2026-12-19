@@ -82,6 +82,14 @@ describe("stored datasets", () => {
     expect(await (await after.loadDataset("orders")).text()).toBe("a,b\n1,2");
   });
 
+  it("keeps the filesystem empty after reading from empty storage", async () => {
+    const { listDatasets, loadDataset } = await load();
+
+    expect(await listDatasets()).toEqual([]);
+    await expect(loadDataset("orders")).rejects.toMatchObject({ name: "NotFoundError" });
+    expect(root.entries.size).toBe(0);
+  });
+
   it("reads the old manifest and updates only the database's table metadata", async () => {
     const old = { ...meta("shop.duckdb"), fileName: "Shop.duckdb", format: "duckdb" as const };
     const copy = new Blob(["database bytes"]);

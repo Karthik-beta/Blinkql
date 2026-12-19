@@ -88,6 +88,28 @@ test.describe("query tabs, parameters and formatting", () => {
     await expectRestoredSql(page, "SELECT 1");
   });
 
+  test("migrates the legacy shared tabs into the current window", async ({ page }) => {
+    const query = { id: "legacy", name: "Kept query", sql: "SELECT $n", params: { n: "2" } };
+    const legacy = { tabs: [query], activeId: query.id };
+    await page.goto("/docs/privacy-and-storage/");
+    await page.evaluate(
+      (value) => localStorage.setItem("blinkql-tabs", JSON.stringify(value)),
+      legacy,
+    );
+
+    await page.goto("/app/");
+    await expectRestoredSql(page, query.sql);
+    await expect(tab(page, query.name)).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("textbox", { name: "$n" })).toHaveValue("2");
+    expect(
+      await page.evaluate((key) => {
+        const id = sessionStorage.getItem(key);
+        const own = id && localStorage.getItem(`blinkql-tabs:${id}`);
+        return [localStorage.getItem("blinkql-tabs"), own && JSON.parse(own)];
+      }, TAB_SESSION_KEY),
+    ).toEqual([null, { ...legacy, savedAt: expect.any(Number) }]);
+  });
+
   test("gives a duplicate its own id even when the original cannot answer", async ({
     page,
     context,

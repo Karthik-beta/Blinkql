@@ -594,7 +594,10 @@ test("reopens a cached workbench when another tab cleared its data", async ({
   await openWorkbench(page);
   const cached = await context.newPage();
   await openWorkbench(cached);
-  await editor(cached).fill("SELECT 99 AS old_data");
+  const draft = editor(cached);
+  await draft.click();
+  await draft.pressSequentially("SELECT 99 AS old_data");
+  await expect(draft).toHaveText("SELECT 99 AS old_data");
 
   // A real browser may discard a history entry instead of caching it. Simulate both
   // lifecycle events with persisted set so the same document returns to the workbench.
