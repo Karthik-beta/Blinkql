@@ -97,7 +97,7 @@ test("uploads the verified bytes and creates a preview with no target or setting
     ...uploads,
     created,
     { body: { ...ready, readyState: "BUILDING" } },
-    { body: ready },
+    { body: { ...ready, projectId: undefined, project: { id: project } } },
   ]);
   const preview = await deployPreview(
     artifact,
@@ -170,10 +170,12 @@ for (const [label, target, changeBytes, reason] of [
 
 test("stops on an upload denial without creating a deployment", async (context) => {
   const { artifact } = await fixtureArtifact(context);
-  const { send, requests } = await startMock(context, [{ status: 403 }]);
+  const { send, requests } = await startMock(context, [
+    { status: 403, body: { error: { code: "forbidden", message: "Upload denied" } } },
+  ]);
   await assert.rejects(
     deployPreview(artifact, project, () => token, send),
-    /POST \/v2\/files returned HTTP 403/,
+    /POST \/v2\/files returned HTTP 403 \(forbidden\)/,
   );
   assert.equal(requests.length, 1);
 });
@@ -198,6 +200,16 @@ for (const [label, replies, reason] of [
     /different project/,
   ],
   [
+    "a mismatched nested project",
+    [created, { body: { ...ready, projectId: undefined, project: { id: "prj_other" } } }],
+    /different project/,
+  ],
+  [
+    "a response without a project ID",
+    [created, { body: { ...ready, projectId: undefined } }],
+    /no project ID/,
+  ],
+  [
     "a build failure",
     [created, { body: { ...ready, readyState: "ERROR" } }],
     /terminal or unknown state/,
@@ -214,3 +226,23 @@ for (const [label, replies, reason] of [
     assert.equal(requests.length, manifest.length + replies.length);
   });
 }
+
+test("keeps the deployment ID and cause when polling loses the connection", async (context) => {
+  const { artifact, manifest } = await fixtureArtifact(context);
+  const { send, requests } = await startMock(context, [...manifest.map(() => ({})), created]);
+  const cause = new Error("Connection lost");
+  const interrupted: typeof fetch = async (url, init) => {
+    if (url instanceof URL && url.pathname === `/v13/deployments/${id}`) throw cause;
+    return send(url, init);
+  };
+  await assert.rejects(
+    deployPreview(artifact, project, () => token, interrupted),
+    (error: unknown) => {
+      assert(error instanceof Error);
+      assert.match(error.message, /GET \/v13\/deployments\/dpl_fixture failed/);
+      assert.equal(error.cause, cause);
+      return true;
+    },
+  );
+  assert.equal(requests.length, manifest.length + 1);
+});

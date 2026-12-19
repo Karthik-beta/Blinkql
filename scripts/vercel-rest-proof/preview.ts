@@ -8,6 +8,7 @@ const blinkqlProject = "prj_ZYMbLwKzTqOSE51hwfvZPsWVGkoY";
 type Deployment = {
   id?: string;
   projectId?: string;
+  project?: { id?: string };
   target?: string | null;
   readyState?: string;
   url?: string;
@@ -38,6 +39,7 @@ export async function deployPreview(
   const signal = AbortSignal.timeout(8 * 60_000);
 
   async function request(path: string, init?: RequestInit) {
+    const method = init?.method ?? "GET";
     const headers = new Headers(init?.headers);
     headers.set("Authorization", `Bearer ${token}`);
     const response = await send(new URL(path, "https://api.vercel.com"), {
@@ -45,18 +47,25 @@ export async function deployPreview(
       headers,
       redirect: "error",
       signal,
+    }).catch((cause: unknown) => {
+      throw new Error(`${method} ${path} failed`, { cause });
     });
     if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error(`${init?.method ?? "GET"} ${path} returned HTTP ${response.status}`);
+      const body = (await response.json().catch(() => null)) as {
+        error?: { code?: unknown };
+      } | null;
+      const code = body?.error?.code;
+      const detail =
+        typeof code === "string" && /^[a-z0-9_-]{1,80}$/i.test(code) ? ` (${code})` : "";
+      throw new Error(`${method} ${path} returned HTTP ${response.status}${detail}`);
     }
     return response;
   }
 
   async function readDeployment(path: string, init?: RequestInit) {
     const response = await request(path, init);
-    return (await response.json().catch(() => {
-      throw new Error(`Vercel returned invalid deployment JSON at ${path}`);
+    return (await response.json().catch((cause: unknown) => {
+      throw new Error(`Vercel returned invalid deployment JSON at ${path}`, { cause });
     })) as Deployment | null;
   }
 
@@ -85,6 +94,7 @@ export async function deployPreview(
     "Vercel returned no valid deployment ID",
   );
   const id = created.id;
+  process.stdout.write(`Vercel created deployment ${id}\n`);
   assert((created.target ?? null) === null, `Vercel created ${id} outside Preview`);
 
   const statusPath = `/v13/deployments/${id}`;
@@ -92,7 +102,12 @@ export async function deployPreview(
     const status = await readDeployment(statusPath);
     assert(status?.id === id, `Vercel returned a different deployment for ${id}`);
     assert((status.target ?? null) === null, `Deployment ${id} is outside Preview`);
-    assert((status.projectId ?? project) === project, `Deployment ${id} is in a different project`);
+    const reportedProject = status.projectId ?? status.project?.id;
+    assert(
+      typeof reportedProject === "string" && reportedProject,
+      `Deployment ${id} has no project ID`,
+    );
+    assert(reportedProject === project, `Deployment ${id} is in a different project`);
     if (status.readyState === "READY") {
       assert(
         typeof status.url === "string" && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(status.url),
