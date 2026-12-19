@@ -3,8 +3,15 @@
 // to a manifest that says what it is.
 import type { FileFormat } from "./formats";
 
+export type StoredDatabaseTable = {
+  /** The view's name in Blinkql. */
+  name: string;
+  /** The schema and table or view name inside the database. */
+  from: readonly [schema: string, table: string];
+};
+
 export type StoredDataset = {
-  /** The table's name, which is also the stored file's name. */
+  /** The stored file's name, which for a single table is also the table's name. */
   name: string;
   /** The name of the file the user imported. */
   fileName: string;
@@ -13,6 +20,8 @@ export type StoredDataset = {
   size: number;
   /** In milliseconds since the epoch. */
   savedAt: number;
+  /** The DuckDB tables still in the catalog. Older entries omit this list. */
+  tables?: StoredDatabaseTable[];
 };
 
 const DIRECTORY = "datasets";
@@ -34,9 +43,12 @@ async function directory(): Promise<FileSystemDirectoryHandle> {
 async function readManifest(dir: FileSystemDirectoryHandle): Promise<StoredDataset[]> {
   try {
     const file = await (await dir.getFileHandle(MANIFEST)).getFile();
-    return JSON.parse(await file.text()) as StoredDataset[];
-  } catch {
-    return [];
+    const contents = await file.text();
+    // An interrupted first write can leave an empty manifest.
+    return contents ? (JSON.parse(contents) as StoredDataset[]) : [];
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "NotFoundError") return [];
+    throw error;
   }
 }
 
@@ -45,7 +57,9 @@ function updateManifest(
 ): Promise<StoredDataset[]> {
   const next = manifestQueue.then(async () => {
     const dir = await directory();
-    const datasets = change(await readManifest(dir));
+    const previous = await readManifest(dir);
+    const datasets = change(previous);
+    if (datasets === previous) return datasets;
     const writable = await (await dir.getFileHandle(MANIFEST, { create: true })).createWritable();
     await writable.write(JSON.stringify(datasets));
     await writable.close();
@@ -95,8 +109,26 @@ export async function loadDataset(name: string): Promise<File> {
   return (await (await directory()).getFileHandle(name)).getFile();
 }
 
+/** Updates a kept DuckDB file's table list without writing the file again. */
+export async function updateDatasetTables(
+  name: string,
+  change: (tables: StoredDatabaseTable[] | undefined) => StoredDatabaseTable[],
+): Promise<void> {
+  await updateManifest((datasets) => {
+    const dataset = datasets.find((other) => other.name === name && other.format === "duckdb");
+    if (!dataset) return datasets;
+    const tables = change(dataset.tables);
+    if (tables === dataset.tables) return datasets;
+    return datasets.map((other) => (other === dataset ? { ...dataset, tables } : other));
+  });
+}
+
 /** Deletes dataset `name`, if it's stored. */
 export async function removeDataset(name: string): Promise<void> {
   await updateManifest((datasets) => datasets.filter((dataset) => dataset.name !== name));
-  await (await directory()).removeEntry(name).catch(() => {});
+  try {
+    await (await directory()).removeEntry(name);
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
+  }
 }

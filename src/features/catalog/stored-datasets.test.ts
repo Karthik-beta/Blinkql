@@ -1,7 +1,7 @@
 // @vitest-environment node
 // jsdom's Blob has no stream(), which saving pipes from.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { StoredDataset } from "./stored-datasets";
+import type { StoredDatabaseTable, StoredDataset } from "./stored-datasets";
 
 /** Just enough of the Origin Private File System: directories of files held in memory. */
 class FakeDirectory {
@@ -80,6 +80,23 @@ describe("stored datasets", () => {
     const after = await load();
     expect(await after.listDatasets()).toEqual([meta("orders")]);
     expect(await (await after.loadDataset("orders")).text()).toBe("a,b\n1,2");
+  });
+
+  it("reads the old manifest and updates only the database's table metadata", async () => {
+    const old = { ...meta("shop.duckdb"), fileName: "Shop.duckdb", format: "duckdb" as const };
+    const copy = new Blob(["database bytes"]);
+    const dir = await root.getDirectoryHandle("datasets", { create: true });
+    dir.entries.set("manifest.json", new Blob([JSON.stringify([old, meta("orders", 2)])]));
+    dir.entries.set(old.name, copy);
+    const storage = await load();
+    expect(await storage.listDatasets()).toEqual([old, meta("orders", 2)]);
+
+    const tables: StoredDatabaseTable[] = [{ name: "customers_2", from: ["main", "Customers"] }];
+    await storage.updateDatasetTables(old.name, () => tables);
+
+    const reloaded = await load();
+    expect(await reloaded.listDatasets()).toEqual([{ ...old, tables }, meta("orders", 2)]);
+    expect(dir.entries.get(old.name)).toBe(copy);
   });
 
   it("keeps every dataset when several are saved at once", async () => {
