@@ -14,6 +14,21 @@ async function openWorkbench(page: Page) {
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
 }
 
+async function editAndWaitForSave(page: Page, sql: string) {
+  await editor(page).click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type(sql);
+  await expect(editor(page)).toHaveText(sql);
+  await expect
+    .poll(() =>
+      page.evaluate((key) => {
+        const id = sessionStorage.getItem(key);
+        return localStorage.getItem(id ? `blinkql-tabs:${id}` : "blinkql-tabs") ?? "";
+      }, TAB_SESSION_KEY),
+    )
+    .toContain(sql);
+}
+
 test.describe("query tabs, parameters and formatting", () => {
   test("keeps each tab's query across a reload and switches with the keyboard", async ({
     page,
@@ -54,14 +69,12 @@ test.describe("query tabs, parameters and formatting", () => {
     context,
   }) => {
     await page.goto("/app/");
-    await editor(page).fill("SELECT 1");
-    await page.reload();
-    await expect(editor(page)).toHaveText("SELECT 1");
+    await editAndWaitForSave(page, "SELECT 1");
 
     const second = await context.newPage();
     await second.goto("/app/");
     await expect(editor(second)).toHaveText("SELECT 1");
-    await editor(second).fill("SELECT 2");
+    await editAndWaitForSave(second, "SELECT 2");
     await second.reload();
     await expect(editor(second)).toHaveText("SELECT 2");
 
@@ -74,9 +87,7 @@ test.describe("query tabs, parameters and formatting", () => {
     context,
   }) => {
     await page.goto("/app/");
-    await editor(page).fill("SELECT 'original'");
-    await page.reload();
-    await expect(editor(page)).toHaveText("SELECT 'original'");
+    await editAndWaitForSave(page, "SELECT 'original'");
     const originalId = await page.evaluate((key) => sessionStorage.getItem(key), TAB_SESSION_KEY);
     if (!originalId) throw new Error("The original window has no query-tab id");
 
@@ -96,7 +107,7 @@ test.describe("query tabs, parameters and formatting", () => {
     );
     expect(duplicateId).toEqual(expect.any(String));
     expect(duplicateId).not.toBe(originalId);
-    await editor(duplicate).fill("SELECT 'duplicate'");
+    await editAndWaitForSave(duplicate, "SELECT 'duplicate'");
     await duplicate.reload();
     await expect(editor(duplicate)).toHaveText("SELECT 'duplicate'");
 
