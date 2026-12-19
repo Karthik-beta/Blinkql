@@ -2,7 +2,7 @@
 // runs as SQL over the whole result (grid-view.ts, column-stats.ts).
 import { Menu } from "@base-ui/react/menu";
 import type { DataType } from "apache-arrow";
-import { type FormEvent, type RefObject, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -48,71 +48,67 @@ function removeFilter(resultId: number, column: string): void {
 
 type Props = {
   result: Result | null;
-  /** The column whose menu is open and the header it opens from, or null. */
-  menu: { column: Column; anchor: () => Element | null } | null;
-  onMenuClose: () => void;
+  /** The column whose menu is open, if any. */
+  column: Column | null;
   /** Where the focus goes back to when the menu or a dialog closes. */
-  returnFocus: RefObject<HTMLElement | null>;
+  returnFocus: () => HTMLElement | null;
 };
 
-export function ColumnTools({ result, menu, onMenuClose, returnFocus }: Props) {
+export function ColumnTools({ result, column, returnFocus }: Props) {
   const [dialog, setDialog] = useState<{
     kind: "filter" | "stats";
     column: Column;
     result: Result;
   } | null>(null);
   const shownDialog = dialog?.result.id === result?.id ? dialog : null;
-  const sorted = menu && getGridView().sort?.column === menu.column.name;
+  const sorted = column && getGridView().sort?.column === column.name;
   const open = (kind: "filter" | "stats") => {
-    if (result && menu && canUseGridTools(result.id))
-      setDialog({ kind, column: menu.column, result });
+    if (result && column && canUseGridTools(result.id)) setDialog({ kind, column, result });
   };
   const close = () => setDialog(null);
   return (
     <>
-      <Menu.Root open={menu !== null} onOpenChange={(next) => next || onMenuClose()}>
-        <Menu.Portal>
-          <Menu.Positioner anchor={menu?.anchor} align="start" sideOffset={2} className="z-50">
-            <Menu.Popup
-              aria-label={menu ? `${menu.column.name} column` : undefined}
-              finalFocus={returnFocus}
-              className="min-w-40 rounded-md border bg-popover p-1 text-popover-foreground shadow-md outline-none"
-            >
-              {menu && result && (
-                <>
+      <Menu.Portal>
+        <Menu.Positioner align="start" sideOffset={2} className="z-50">
+          <Menu.Popup
+            aria-label={column ? `${column.name} column` : undefined}
+            finalFocus={returnFocus}
+            className="min-w-40 rounded-md border bg-popover p-1 text-popover-foreground shadow-md outline-none"
+          >
+            {column && result && (
+              <>
+                <Menu.Item
+                  className={itemClass}
+                  onClick={() => sortBy(result.id, column.name, "asc")}
+                >
+                  Sort ascending
+                </Menu.Item>
+                <Menu.Item
+                  className={itemClass}
+                  onClick={() => sortBy(result.id, column.name, "desc")}
+                >
+                  Sort descending
+                </Menu.Item>
+                {sorted && (
                   <Menu.Item
                     className={itemClass}
-                    onClick={() => sortBy(result.id, menu.column.name, "asc")}
+                    onClick={() => sortBy(result.id, column.name, null)}
                   >
-                    Sort ascending
+                    Clear sort
                   </Menu.Item>
-                  <Menu.Item
-                    className={itemClass}
-                    onClick={() => sortBy(result.id, menu.column.name, "desc")}
-                  >
-                    Sort descending
-                  </Menu.Item>
-                  {sorted && (
-                    <Menu.Item
-                      className={itemClass}
-                      onClick={() => sortBy(result.id, menu.column.name, null)}
-                    >
-                      Clear sort
-                    </Menu.Item>
-                  )}
-                  <Menu.Separator className="my-1 h-px bg-border" />
-                  <Menu.Item className={itemClass} onClick={() => open("filter")}>
-                    Filter…
-                  </Menu.Item>
-                  <Menu.Item className={itemClass} onClick={() => open("stats")}>
-                    Column statistics
-                  </Menu.Item>
-                </>
-              )}
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
-      </Menu.Root>
+                )}
+                <Menu.Separator className="my-1 h-px bg-border" />
+                <Menu.Item className={itemClass} onClick={() => open("filter")}>
+                  Filter…
+                </Menu.Item>
+                <Menu.Item className={itemClass} onClick={() => open("stats")}>
+                  Column statistics
+                </Menu.Item>
+              </>
+            )}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
       <Dialog open={shownDialog !== null} onOpenChange={(next) => next || close()}>
         <DialogContent finalFocus={returnFocus}>
           {shownDialog?.kind === "filter" && (

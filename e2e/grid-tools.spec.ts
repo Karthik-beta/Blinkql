@@ -8,6 +8,7 @@ const BIG_RESULT_TIMEOUT = 60_000;
 
 const READINGS =
   "SELECT range AS id, 'M' || (range % 4) AS machine, DATE '2026-01-01' + CAST(range AS INTEGER) AS day FROM range(20)";
+const OPTIONS_RESULT = "SELECT 1 AS id";
 
 const grid = (page: Page) => page.getByRole("grid", { name: "Results" });
 const header = (page: Page, name: string) => grid(page).getByRole("columnheader", { name });
@@ -24,6 +25,35 @@ async function runSql(page: Page, sql: string) {
 }
 
 test.describe("Sorting, filtering and searching results", () => {
+  test("opens the column options with a mouse or keyboard", async ({ page }) => {
+    await runSql(page, OPTIONS_RESULT);
+    const column = header(page, "id");
+    const options = column.getByRole("button", { name: "Column options for id" });
+    await expect(options).toHaveCSS("opacity", "0");
+    await expect(options).toHaveCSS("width", "24px");
+    await expect(options).toHaveCSS("height", "24px");
+    await column.hover();
+    await expect(options).toHaveCSS("opacity", "1");
+    await options.click();
+    const menu = page.getByRole("menu", { name: "id column" });
+    await expect(menu.getByRole("menuitem", { name: "Sort ascending" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Filter…" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Column statistics" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(options).toBeFocused();
+    await expect(column).not.toHaveAttribute("aria-sort");
+
+    await page.mouse.move(0, 0);
+    await page.keyboard.press("Escape");
+    await expect(grid(page)).toBeFocused();
+    await expect(options).toHaveCSS("opacity", "1");
+    await page.keyboard.press("F2");
+    await expect(options).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(menu.getByRole("menuitem", { name: "Sort ascending" })).toBeFocused();
+  });
+
   test("sorts by a header, filters and searches the whole result, then clears", async ({
     page,
   }) => {
@@ -109,5 +139,50 @@ test.describe("Sorting, filtering and searching results", () => {
       timeout: BIG_RESULT_TIMEOUT,
     });
     expect(await longWorkDuringQueries()).toEqual([]);
+  });
+});
+
+test.describe("Column options on a touchscreen", () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } });
+
+  test("shows the column options before any interaction and opens them with a tap", async ({
+    page,
+  }) => {
+    await runSql(page, OPTIONS_RESULT);
+    const column = header(page, "id");
+    const options = column.getByRole("button", { name: "Column options for id" });
+    await expect(options).toHaveCSS("opacity", "1");
+    const target = await options.evaluate((button) => {
+      const { left, top, width, height } = button.getBoundingClientRect();
+      const corners = [
+        [left + 0.5, top + 0.5],
+        [left + 43.5, top + 0.5],
+        [left + 0.5, top + 43.5],
+        [left + 43.5, top + 43.5],
+      ] as const;
+      return {
+        width,
+        height,
+        hitsCorners: corners.every(([x, y]) => button.contains(document.elementFromPoint(x, y))),
+      };
+    });
+    expect(target.width).toBeGreaterThanOrEqual(44);
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    expect(target.hitsCorners).toBe(true);
+
+    // This corner is beyond the desktop button's hit area.
+    await options.tap({ position: { x: 42, y: 42 } });
+    const menu = page.getByRole("menu", { name: "id column" });
+    await expect(menu.getByRole("menuitem", { name: "Filter…" })).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(options).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(grid(page)).toBeFocused();
+    const width = await column.evaluate((element) => element.getBoundingClientRect().width);
+    await page.keyboard.press("Alt+ArrowRight");
+    await expect
+      .poll(() => column.evaluate((element) => element.getBoundingClientRect().width))
+      .toBeGreaterThan(width);
   });
 });
