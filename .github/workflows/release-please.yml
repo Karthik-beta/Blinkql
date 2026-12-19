@@ -51,9 +51,8 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  # Attaches the built site to each new release with a signed SLSA build provenance
-  # attestation, so anyone can check it was built here from the tagged commit:
-  #   gh attestation verify blinkql-dist.tar.gz --repo Karthik-beta/Blinkql
+  # Attaches the built site, its SLSA build provenance bundle, and its SPDX SBOM
+  # to each new release. See SECURITY.md for verification commands.
   provenance:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
@@ -75,16 +74,24 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Build
+      - name: Build release archive and SBOM
         run: |
           pnpm install --frozen-lockfile
-          pnpm build
+          pnpm typecheck
+          pnpm sbom --sbom-format spdx --sbom-type application --out "$RUNNER_TEMP/blinkql-project.spdx.json"
+          node scripts/build-release.ts "$RUNNER_TEMP/blinkql-project.spdx.json"
           tar -czf blinkql-dist.tar.gz -C dist .
 
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         id: attest
         with:
           subject-path: blinkql-dist.tar.gz
+
+      - name: Attest the release SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: blinkql-dist.tar.gz
+          sbom-path: blinkql-dist.spdx.json
 
       - name: Upload to the release
         env:
@@ -93,4 +100,4 @@ jobs:
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: |
           cp "$BUNDLE" blinkql-dist.tar.gz.sigstore.json
-          gh release upload "$TAG" blinkql-dist.tar.gz blinkql-dist.tar.gz.sigstore.json --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" blinkql-dist.tar.gz blinkql-dist.tar.gz.sigstore.json blinkql-dist.spdx.json --repo "$GITHUB_REPOSITORY"
