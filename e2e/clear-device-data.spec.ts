@@ -17,9 +17,20 @@ async function openWorkbench(page: Page) {
   await engineReady(page);
 }
 
+function waitForWorkbenchReload(page: Page) {
+  return page.waitForEvent("framenavigated", {
+    predicate: (frame) => frame === page.mainFrame(),
+    timeout: ENGINE_TIMEOUT,
+  });
+}
+
 async function expectEmptyWorkbench(page: Page) {
+  // Bring each restarted tab into view because the engine starts after the first paint.
+  await page.bringToFront();
   await engineReady(page);
-  await expect(editor(page).getByText(/^Write SQL here\./)).toBeVisible();
+  await expect(editor(page).getByText(/^Write SQL here\./)).toBeVisible({
+    timeout: ENGINE_TIMEOUT,
+  });
   await expect(page.getByRole("treeitem")).toHaveCount(0);
   await expect(page.getByRole("grid", { name: "Results" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Chart", exact: true })).toHaveAttribute(
@@ -162,7 +173,10 @@ test("confirms and removes persisted data, then restarts with nothing loaded", a
   await page.getByRole("button", { name: "Commands" }).click();
   await page.getByRole("combobox", { name: "Search commands" }).fill(ACTION);
   await page.keyboard.press("Enter");
-  await dialog(page).getByRole("button", { name: "Clear all data", exact: true }).click();
+  await Promise.all([
+    waitForWorkbenchReload(page),
+    dialog(page).getByRole("button", { name: "Clear all data", exact: true }).click(),
+  ]);
   await expectEmptyWorkbench(page);
   expect(await databaseCounts(page)).toEqual([0, 0, 0]);
   expect(await hasStoredFiles(page)).toBe(false);
@@ -231,13 +245,15 @@ test("reports a blocked IndexedDB deletion and can retry after the connection cl
   await page.evaluate(() => window.dispatchEvent(new Event("close-test-connection")));
   // The browser's first deletion stays queued until the blocker goes away.
   await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).length)).toBe(0);
-  await dialog(page).getByRole("button", { name: "Try again" }).click();
+  const retry = dialog(page).getByRole("button", { name: "Try again" });
   if (fileStorageUnavailable) {
+    await retry.click();
     await expect(dialog(page).getByRole("alert")).toHaveText(
       "Blinkql couldn't finish clearing its data. Some data may have been removed. The browser couldn't remove Blinkql's stored file copies.",
     );
     return;
   }
+  await Promise.all([waitForWorkbenchReload(page), retry.click()]);
   await expectEmptyWorkbench(page);
   expect(await databaseCounts(page)).toEqual([0, 0, 0]);
 });
@@ -276,9 +292,14 @@ test("drains a peer's in-flight file write and reloads both workbenches", async 
   await page.getByRole("button", { name: ACTION }).click();
   await dialog(page).getByRole("button", { name: "Clear all data", exact: true }).click();
   await expect(dialog(page).getByRole("status")).toHaveText("Clearing data…");
-  await peer.evaluate(() => window.dispatchEvent(new Event("finish-test-write")));
+  await Promise.all([
+    waitForWorkbenchReload(page),
+    waitForWorkbenchReload(peer),
+    peer.evaluate(() => window.dispatchEvent(new Event("finish-test-write"))),
+  ]);
 
-  await Promise.all([expectEmptyWorkbench(page), expectEmptyWorkbench(peer)]);
+  await expectEmptyWorkbench(page);
+  await expectEmptyWorkbench(peer);
   expect(await peer.evaluate(() => sessionStorage.getItem("blinkql-test-tab-id"))).toBeNull();
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
   expect(await hasStoredFiles(page)).toBe(false);
