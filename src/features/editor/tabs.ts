@@ -1,5 +1,5 @@
 // The query tabs: each has its own SQL and parameter values. The editor shows the active one.
-// They're kept in local storage, so they're still there after a reload.
+// Each browser tab keeps its own set in local storage across reloads.
 
 export type QueryTab = {
   id: string;
@@ -12,9 +12,16 @@ export type QueryTab = {
 export type Tabs = { tabs: QueryTab[]; activeId: string };
 
 const KEY = "blinkql-tabs";
+const PREFIX = `${KEY}:`;
+const SESSION_KEY = `${KEY}-session`;
+const SAVED_SETS = 10;
 
 let state: Tabs = fresh();
 const listeners = new Set<() => void>();
+let sessionId: string | undefined;
+let channel: BroadcastChannel | undefined;
+let savedValue: string | null = null;
+let legacyValue: string | null = null;
 
 function newTab(name: string, sql = ""): QueryTab {
   return { id: crypto.randomUUID(), name, sql, params: {} };
@@ -37,38 +44,125 @@ function isTab(value: unknown): value is QueryTab {
   );
 }
 
-function read(): Tabs {
+function read(value: string | null): { state: Tabs; savedAt: number } | undefined {
+  if (value === null) return;
+  let stored: (Partial<Tabs> & { savedAt?: number }) | null;
   try {
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Tabs> | null;
-    const tabs = stored?.tabs;
-    if (!Array.isArray(tabs) || tabs.length === 0 || !tabs.every(isTab)) return fresh();
-    const activeId = tabs.some(({ id }) => id === stored?.activeId)
-      ? stored?.activeId
-      : tabs[0]?.id;
-    return { tabs, activeId: activeId as string };
-  } catch {
-    // Storage blocked, or not ours to read.
-    return fresh();
+    stored = JSON.parse(value);
+  } catch (error) {
+    if (error instanceof SyntaxError) return;
+    throw error;
   }
+  const tabs = stored?.tabs;
+  if (!Array.isArray(tabs) || !tabs.every(isTab) || !tabs[0]) return;
+  const activeId = stored?.activeId;
+  const savedAt = stored?.savedAt;
+  return {
+    state: {
+      tabs,
+      activeId:
+        typeof activeId === "string" && tabs.some(({ id }) => id === activeId)
+          ? activeId
+          : tabs[0].id,
+    },
+    savedAt: typeof savedAt === "number" && Number.isFinite(savedAt) ? savedAt : 0,
+  };
+}
+
+function storedKeys(): string[] {
+  return Object.keys(localStorage).filter((key) => key.startsWith(PREFIX));
+}
+
+function newestFirst(keys: string[]) {
+  return keys
+    .map((key) => {
+      const value = localStorage.getItem(key);
+      return { key, value, snapshot: read(value) };
+    })
+    .sort((a, b) => (b.snapshot?.savedAt ?? -1) - (a.snapshot?.savedAt ?? -1));
+}
+
+function storageUnavailable(error: unknown): boolean {
+  return (
+    error instanceof DOMException &&
+    (error.name === "SecurityError" || error.name === "QuotaExceededError")
+  );
+}
+
+function watchSession(id: string): void {
+  channel?.close();
+  sessionId = id;
+  channel = undefined;
+  if (typeof window.BroadcastChannel !== "function") return;
+  const peer = new window.BroadcastChannel(`${PREFIX}${id}`);
+  peer.onmessage = ({ data }) => {
+    if (data === "check") peer.postMessage("in use");
+  };
+  channel = peer;
+}
+
+// A duplicated window can inherit the id. Start listening before checking so two windows
+// starting together can also hear one another. Each channel checks ownership of its id.
+function sessionInUse(peer: BroadcastChannel): Promise<boolean> {
+  return new Promise((resolve) => {
+    function finish(inUse: boolean): void {
+      clearTimeout(timer);
+      peer.removeEventListener("message", receive);
+      resolve(inUse);
+    }
+    function receive({ data }: MessageEvent): void {
+      if (data === "in use") finish(true);
+    }
+    const timer = setTimeout(() => finish(false), 100);
+    peer.addEventListener("message", receive);
+    peer.postMessage("check");
+  });
 }
 
 // Saving on every keystroke would copy all the SQL each time, so it waits for a pause in typing.
 const SAVE_DELAY_MS = 300;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
-function save(): void {
+function save(onlyIfReplaced = false): void {
   clearTimeout(saveTimer);
   saveTimer = undefined;
+  if (!sessionId) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    // Storage full or blocked: the tabs still work until the page closes.
+    let key = `${PREFIX}${sessionId}`;
+    const current = localStorage.getItem(key);
+    const replaced = current !== null && current !== savedValue;
+    if (onlyIfReplaced && !replaced) return;
+    // A suspended window may miss the startup check. Keep our in-memory work in a new
+    // set if the previously seen value has been replaced while we still own this page.
+    if (replaced) {
+      const id = crypto.randomUUID();
+      sessionStorage.setItem(SESSION_KEY, id);
+      watchSession(id);
+      key = `${PREFIX}${id}`;
+    }
+    const value = JSON.stringify({ ...state, savedAt: Date.now() });
+    localStorage.setItem(key, value);
+    savedValue = value;
+    if (legacyValue !== null && localStorage.getItem(KEY) === legacyValue) {
+      localStorage.removeItem(KEY);
+    }
+    legacyValue = null;
+
+    const keys = storedKeys();
+    if (keys.length > SAVED_SETS) {
+      for (const { key, value } of newestFirst(keys).slice(SAVED_SETS)) {
+        if (localStorage.getItem(key) === value) localStorage.removeItem(key);
+      }
+    }
+  } catch (error) {
+    // Unavailable storage still permits editing in this visit.
+    if (!storageUnavailable(error)) throw error;
   }
 }
 
-/** Saves now if a save is waiting, such as when the page is closed or hidden. */
+/** Flushes a pending edit and gives a stale suspended page a chance to keep its own set. */
 function saveNow(): void {
-  if (saveTimer !== undefined) save();
+  if (saveTimer !== undefined || savedValue !== null) save(saveTimer === undefined);
 }
 
 function set(next: Tabs): void {
@@ -82,18 +176,50 @@ function update(id: string, change: Partial<QueryTab>): void {
   set({ ...state, tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, ...change } : tab)) });
 }
 
-/** Reads the tabs from storage; called once at startup. */
-export function loadTabs(): void {
-  state = read();
+/** Claims this window's id and restores its tabs before the workbench starts. */
+export async function loadTabs(): Promise<void> {
+  let restored: Tabs | undefined;
+  let copy = false;
+  try {
+    const inherited = sessionStorage.getItem(SESSION_KEY);
+    let id = inherited || crypto.randomUUID();
+    if (id !== sessionId) {
+      watchSession(id);
+      if (inherited && (!channel || (await sessionInUse(channel)))) {
+        id = crypto.randomUUID();
+        watchSession(id);
+      }
+      if (id !== inherited) sessionStorage.setItem(SESSION_KEY, id);
+    }
+    const inheritedValue = inherited ? localStorage.getItem(`${PREFIX}${inherited}`) : null;
+    const own = read(inheritedValue);
+    const newSession = id !== inherited;
+    savedValue = newSession ? null : inheritedValue;
+
+    restored = own?.state;
+    if (!restored && newSession) restored = newestFirst(storedKeys())[0]?.snapshot?.state;
+    const value = restored ? null : localStorage.getItem(KEY);
+    const legacy = read(value);
+    legacyValue = legacy ? value : null;
+    restored ??= legacy?.state;
+    copy = restored !== undefined && (newSession || !own);
+  } catch (error) {
+    if (!storageUnavailable(error)) throw error;
+  }
+  state = restored ?? fresh();
+  if (copy) save();
   for (const listener of listeners) listener();
 }
 
-/** Back to one empty tab, with nothing stored. For tests. */
+/** Back to one empty tab and remove all saved sets, including the old shared set. */
 export function resetTabs(): void {
   clearTimeout(saveTimer);
   saveTimer = undefined;
-  localStorage.removeItem(KEY);
-  loadTabs();
+  savedValue = null;
+  legacyValue = null;
+  state = fresh();
+  for (const listener of listeners) listener();
+  for (const key of [KEY, ...storedKeys()]) localStorage.removeItem(key);
 }
 
 /** The tabs. Returns the same object until they change. */
@@ -154,8 +280,10 @@ export function setTabParam(id: string, name: string, value: string): void {
   if (tab) update(id, { params: { ...tab.params, [name]: value } });
 }
 
-loadTabs();
-window.addEventListener("pagehide", saveNow);
+window.addEventListener("pagehide", (event) => {
+  saveNow();
+  if (!event.persisted) channel?.close();
+});
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") saveNow();
 });

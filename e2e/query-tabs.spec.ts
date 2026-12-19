@@ -3,6 +3,7 @@ import { expect, test } from "./fixtures";
 
 // Loading the engine means fetching and compiling ~35 MB of WebAssembly.
 const ENGINE_TIMEOUT = 60_000;
+const TAB_SESSION_KEY = "blinkql-tabs-session";
 
 const editor = (page: Page) => page.getByRole("textbox", { name: "SQL editor" });
 const summary = (page: Page) => page.getByRole("region", { name: "Query" }).getByText(/ in \d/);
@@ -46,6 +47,64 @@ test.describe("query tabs, parameters and formatting", () => {
     await page.keyboard.press("Delete");
     await expect(page.getByRole("tab")).toHaveCount(1);
     await expect(editor(page)).toHaveText("SELECT 1 AS first");
+  });
+
+  test("copies recent work into a new window and keeps both windows' edits", async ({
+    page,
+    context,
+  }) => {
+    await page.goto("/app/");
+    await editor(page).fill("SELECT 1");
+    await page.reload();
+    await expect(editor(page)).toHaveText("SELECT 1");
+
+    const second = await context.newPage();
+    await second.goto("/app/");
+    await expect(editor(second)).toHaveText("SELECT 1");
+    await editor(second).fill("SELECT 2");
+    await second.reload();
+    await expect(editor(second)).toHaveText("SELECT 2");
+
+    await page.reload();
+    await expect(editor(page)).toHaveText("SELECT 1");
+  });
+
+  test("gives a duplicate its own id and preserves the original's saved query", async ({
+    page,
+    context,
+  }) => {
+    await page.goto("/app/");
+    await editor(page).fill("SELECT 'original'");
+    await page.reload();
+    await expect(editor(page)).toHaveText("SELECT 'original'");
+    const originalId = await page.evaluate((key) => sessionStorage.getItem(key), TAB_SESSION_KEY);
+    if (!originalId) throw new Error("The original window has no query-tab id");
+
+    const duplicate = await context.newPage();
+    // Duplicating a browser tab copies sessionStorage. Recreate that starting state in Playwright.
+    await duplicate.addInitScript(
+      ({ key, id }) => {
+        if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, id);
+      },
+      { key: TAB_SESSION_KEY, id: originalId },
+    );
+    await duplicate.goto("/app/");
+    await expect(editor(duplicate)).toHaveText("SELECT 'original'");
+    const duplicateId = await duplicate.evaluate(
+      (key) => sessionStorage.getItem(key),
+      TAB_SESSION_KEY,
+    );
+    expect(duplicateId).toEqual(expect.any(String));
+    expect(duplicateId).not.toBe(originalId);
+    await editor(duplicate).fill("SELECT 'duplicate'");
+    await duplicate.reload();
+    await expect(editor(duplicate)).toHaveText("SELECT 'duplicate'");
+
+    await page.reload();
+    await expect(editor(page)).toHaveText("SELECT 'original'");
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), TAB_SESSION_KEY)).toBe(
+      originalId,
+    );
   });
 
   test("runs a query with parameter values as literals", async ({ page }) => {
