@@ -1,6 +1,6 @@
 # Checks every pull request and every push to main.
 #
-#   checks          typecheck, Biome, unit tests, production build
+#   checks          typecheck, Biome, unit tests and coverage, production build
 #   e2e (browser)   Playwright on Chromium, Firefox and WebKit, in parallel
 #   size            initial JavaScript of each page against its budget (.size-limit.ts)
 #   lighthouse      LCP and CLS of / and /app/ (lighthouserc.json)
@@ -61,8 +61,27 @@ jobs:
       - name: Lint and format (Biome)
         run: pnpm exec biome ci
 
-      - name: Unit tests
-        run: pnpm test
+      - name: Unit tests with coverage
+        id: unit-tests
+        run: pnpm test:coverage
+
+      - name: Summarise unit test coverage
+        id: coverage-summary
+        if: ${{ !cancelled() && (steps.unit-tests.outcome == 'success' || hashFiles('coverage/summary.txt') != '') }}
+        run: |
+          test -s coverage/index.html
+          printf '## Unit test coverage\n\n```text\n' >> "$GITHUB_STEP_SUMMARY"
+          tee -a "$GITHUB_STEP_SUMMARY" < coverage/summary.txt
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload unit test coverage
+        if: ${{ !cancelled() && steps.coverage-summary.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-test-coverage
+          path: coverage/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Build
         run: pnpm build

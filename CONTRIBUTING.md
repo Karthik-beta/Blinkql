@@ -45,6 +45,7 @@ The dev server starts at http://localhost:5173. `pnpm install` also installs the
 | `pnpm format` | Format every file in place (Biome) |
 | `pnpm check` | Biome lint, formatting and import order (`pnpm check:fix` applies fixes) |
 | `pnpm test` | Unit and integration tests (Vitest) |
+| `pnpm test:coverage` | Unit and integration tests with V8 coverage |
 | `pnpm test:watch` | Unit and integration tests, rerun as you save (Vitest watch mode) |
 | `pnpm test:e2e` | End-to-end tests on Chromium, Firefox and WebKit (Playwright) |
 | `pnpm build` | Production build |
@@ -59,6 +60,19 @@ The dev server starts at http://localhost:5173. `pnpm install` also installs the
 
 Before your first `pnpm test:e2e`, download Playwright's browsers with `pnpm exec playwright install`. End-to-end tests run against the production build, which Playwright starts for you.
 
+### Unit test coverage
+
+Run `pnpm test:coverage` and open `coverage/index.html` for per-file results or read `coverage/summary.txt` for the totals. The CI run's Summary page shows the totals, and its `unit-test-coverage` artifact contains the HTML report for 14 days.
+
+Coverage measures `.ts` and `.tsx` source under `src/`, including files that no test imports. Test files, test setup and test-only helpers are excluded. The command runs the full Vitest suite, including tests under `bench/` and `scripts/`.
+
+| Measure | What counts as covered |
+|---|---|
+| Statements | Executable statements that ran |
+| Branches | Alternatives in decisions, such as the two sides of an `if`, that ran |
+| Functions | Functions that were called |
+| Lines | Source lines with an executed statement |
+
 ## Workflow
 
 1. **Discuss big changes first.** For anything beyond a small fix, open an issue or a discussion so no effort is wasted.
@@ -66,7 +80,7 @@ Before your first `pnpm test:e2e`, download Playwright's browsers with `pnpm exe
 3. **Commit with [Conventional Commits](https://www.conventionalcommits.org/)**, for example `feat(editor): add schema-aware autocomplete`. The git hooks (Lefthook) reject other commit messages, and messages that credit an AI tool (such as a `Co-authored-by: Claude …` trailer, because AI use is disclosed in the pull request instead; see [Using AI tools](#using-ai-tools)), and run `biome check` on staged files. CI checks every commit in a pull request for AI attribution too.
 4. **Sign off every commit** with `git commit -s`. This adds a `Signed-off-by: Your Name <email>` line certifying the [Developer Certificate of Origin](https://developercertificate.org): that you wrote the change or otherwise have the right to submit it under the project's licence. The git hooks and CI check for it. Forgot? Run `git rebase --signoff origin/main`, then `git push --force-with-lease`.
 5. **Open a pull request** and fill in the template. Pull requests are squash-merged, so the PR title must be a Conventional Commit too; CI checks it.
-6. **CI must pass**: typecheck, Biome, unit tests, build, end-to-end tests in all three browsers, and the performance budgets (bundle size, Lighthouse and the benchmark smoke test). `main` is protected, so every change lands through a pull request.
+6. **CI must pass**: typecheck, Biome, unit tests and coverage, build, end-to-end tests in all three browsers, and the performance budgets (bundle size, Lighthouse and the benchmark smoke test). `main` is protected, so every change lands through a pull request.
 
 Releases are automated. [release-please](https://github.com/googleapis/release-please) reads the commit messages on `main` and keeps a release PR open with the next version and its `CHANGELOG.md` entry: `feat` raises the minor version, and `fix` and `perf` raise the patch version. So pick the commit type that describes the change for users, and don't edit `CHANGELOG.md` by hand.
 

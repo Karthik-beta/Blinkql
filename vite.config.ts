@@ -64,5 +64,12 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}", "bench/**/*.test.ts", "scripts/**/*.test.ts"],
     setupFiles: ["./src/test/setup.ts"],
     restoreMocks: true,
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/test/**", "src/**/test-utils.ts"],
+      reporter: [["text-summary", { file: "summary.txt" }], "html"],
+      reportOnFailure: true,
+    },
   },
 });
