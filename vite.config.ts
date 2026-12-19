@@ -70,6 +70,13 @@ export default defineConfig({
       exclude: ["src/test/**", "src/**/test-utils.ts"],
       reporter: [["text-summary", { file: "summary.txt" }], "html"],
       reportOnFailure: true,
+      // Baseline measured at b2ae48f. See CONTRIBUTING.md.
+      thresholds: {
+        statements: 89.26,
+        branches: 84.53,
+        functions: 85.23,
+        lines: 90.59,
+      },
     },
   },
 });

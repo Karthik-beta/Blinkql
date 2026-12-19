@@ -66,12 +66,14 @@ Run `pnpm test:coverage` and open `coverage/index.html` for per-file results or 
 
 Coverage measures `.ts` and `.tsx` source under `src/`, including files that no test imports. Test files, test setup and test-only helpers are excluded. The command runs the full Vitest suite, including tests under `bench/` and `scripts/`.
 
-| Measure | What counts as covered |
-|---|---|
-| Statements | Executable statements that ran |
-| Branches | Alternatives in decisions, such as the two sides of an `if`, that ran |
-| Functions | Functions that were called |
-| Lines | Source lines with an executed statement |
+A full `pnpm test:coverage` run at `b2ae48f` measured this baseline on Linux with Node.js 26.15.1 and pnpm 12.11.2. CI enforces each percentage as a global floor. Raise the floors in `vite.config.ts` as tests increase coverage.
+
+| Measure | Baseline and CI floor | Covered / total | What counts as covered |
+|---|---:|---:|---|
+| Statements | 89.26% | 3,792 / 4,248 | Executable statements that ran |
+| Branches | 84.53% | 2,231 / 2,639 | Alternatives in decisions, such as the two sides of an `if`, that ran |
+| Functions | 85.23% | 1,068 / 1,253 | Functions that were called |
+| Lines | 90.59% | 3,275 / 3,615 | Source lines with an executed statement |
 
 ## Workflow
 
