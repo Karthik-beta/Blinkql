@@ -8,6 +8,7 @@ import {
   type MouseEvent,
   memo,
   type PointerEvent as ReactPointerEvent,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -110,10 +111,9 @@ function fittedWidth(
  * How far the rows move per pixel scrolled: 1, unless the result is taller than
  * MAX_SCROLL_HEIGHT. The ratio makes the bottom of the scrolling area show the last row.
  */
-export function scrollScale(element: Element | null, rowCount: number): number {
+export function scrollScale(viewport: number, rowCount: number): number {
   const rowsHeight = rowCount * ROW_HEIGHT;
-  if (!element || rowsHeight <= MAX_SCROLL_HEIGHT) return 1;
-  const viewport = element.clientHeight;
+  if (rowsHeight <= MAX_SCROLL_HEIGHT) return 1;
   return (ROW_HEIGHT + rowsHeight - viewport) / (ROW_HEIGHT + MAX_SCROLL_HEIGHT - viewport);
 }
 
@@ -288,11 +288,12 @@ function rowsInView(offset: number, height: number, rowCount: number): number[] 
 
 /** Scrolls `grid` up or down, if needed, so the whole of `row` is in view below the header. */
 export function revealRow(grid: HTMLElement, row: number, rowCount: number): void {
-  const scale = scrollScale(grid, rowCount);
+  const viewport = grid.clientHeight;
+  const scale = scrollScale(viewport, rowCount);
   // In unscaled px, as the rows are placed: the scrolled offset and the row's top.
   const offset = grid.scrollTop * scale;
   const top = row * ROW_HEIGHT;
-  const below = grid.clientHeight - ROW_HEIGHT;
+  const below = viewport - ROW_HEIGHT;
   // Scaled, a row's position is rounded to whole pixels, so allow one more.
   const slack = scale > 1 ? 1 : 0;
   if (top < offset) grid.scrollTop = Math.floor(top / scale) - slack;
@@ -362,12 +363,27 @@ function move(
  * Columns resize by dragging or double-clicking a header's edge, or with Alt+Left and Alt+Right.
  */
 export const ResultsTable = memo(function ResultsTable() {
-  const results = useSyncExternalStore(subscribeToResult, getResult);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const subscribeToGridResult = useCallback((listener: () => void) => {
+    let id = getResult()?.id;
+    return subscribeToResult(() => {
+      const nextId = getResult()?.id;
+      const grid = gridRef.current;
+      if (grid && nextId !== undefined && id !== nextId) {
+        // Reset against the current grid before React commits new rows. Reading or writing the
+        // offsets just after that commit makes the browser lay out the new grid synchronously.
+        if (grid.scrollTop !== 0) grid.scrollTop = 0;
+        if (grid.scrollLeft !== 0) grid.scrollLeft = 0;
+      }
+      id = nextId;
+      listener();
+    });
+  }, []);
+  const results = useSyncExternalStore(subscribeToGridResult, getResult);
   const failed = useSyncExternalStore(subscribeToQueryRun, lastRunFailed);
   const sort = useSyncExternalStore(subscribeToGridView, gridSort);
   // The column whose menu (sort, filter, statistics) is open.
   const [menuColumn, setMenuColumn] = useState<number | null>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
   const gridId = useId();
   const [stored, setActive] = useState<Active | null>(null);
   // The active cell belongs to the result it was chosen in; a new result starts without one, unless
@@ -381,11 +397,12 @@ export const ResultsTable = memo(function ResultsTable() {
 
   // Where the grid is scrolled to and how tall it is, read on every scroll and resize. Read before
   // the first paint, so the first result shows in one render.
-  const [view, setView] = useState({ scrollTop: 0, height: 0 });
+  const [view, setView] = useState(() => ({ resultId: getResult()?.id, scrollTop: 0, height: 0 }));
   useLayoutEffect(() => {
     const grid = gridRef.current;
     if (!grid) return;
-    const read = () => setView({ scrollTop: grid.scrollTop, height: grid.clientHeight });
+    const read = () =>
+      setView({ resultId: getResult()?.id, scrollTop: grid.scrollTop, height: grid.clientHeight });
     read();
     grid.addEventListener("scroll", read, { passive: true });
     const resize = new ResizeObserver(read);
@@ -408,17 +425,6 @@ export const ResultsTable = memo(function ResultsTable() {
     [columns, displays, sampled],
   );
 
-  const id = results?.id;
-  useEffect(() => {
-    if (id === undefined) return;
-    // A new result starts at its first row and column; rows arriving later leave it where it is.
-    const grid = gridRef.current;
-    if (grid) {
-      grid.scrollTop = 0;
-      grid.scrollLeft = 0;
-    }
-  }, [id]);
-
   // Timed for the benchmark: each result's first rows on screen, then all of them.
   const { startedAt, firstRowsAt, finishedAt } = results ?? {};
   useEffect(() => {
@@ -435,8 +441,9 @@ export const ResultsTable = memo(function ResultsTable() {
 
   // Rows are placed in unscaled px, as if every row took ROW_HEIGHT, then moved by how far the area
   // has really scrolled. The two are the same unless the result is over MAX_SCROLL_HEIGHT.
-  const scrolled = view.scrollTop;
-  const offset = scrolled * scrollScale(gridRef.current, rowCount);
+  // The scroll event for the reset may come after the new result's first render.
+  const scrolled = view.resultId === results?.id ? view.scrollTop : 0;
+  const offset = scrolled * scrollScale(view.height, rowCount);
   const rows = rowsInView(offset, view.height, rowCount);
   const bodyHeight = Math.min(rowCount * ROW_HEIGHT, MAX_SCROLL_HEIGHT);
   const activeInPage = active && (active.row < 0 || rows.includes(active.row));

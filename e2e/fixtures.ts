@@ -7,12 +7,12 @@ const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag2
 // Main-thread work longer than this delays the response to input noticeably.
 const LONG_WORK_MS = 50;
 
-type LongWork = { type: string; startTime: number; duration: number };
+type LongWork = Pick<PerformanceEntry, "entryType" | "startTime" | "duration">;
 
 declare global {
   interface Window {
     /** Main-thread work over 50 ms, collected by the `longWorkDuringQueries` fixture. */
-    blinkqlLongWork?: LongWork[];
+    blinkqlLongWork?: PerformanceEntry[];
   }
 }
 
@@ -33,14 +33,12 @@ export const test = base.extend<Fixtures>({
   },
   longWorkDuringQueries: async ({ page }, use) => {
     await page.addInitScript(() => {
-      const seen: LongWork[] = [];
+      const seen: PerformanceEntry[] = [];
       window.blinkqlLongWork = seen;
       for (const type of ["longtask", "long-animation-frame"]) {
         if (!PerformanceObserver.supportedEntryTypes.includes(type)) continue;
         new PerformanceObserver((list) => {
-          for (const { startTime, duration } of list.getEntries()) {
-            seen.push({ type, startTime, duration });
-          }
+          seen.push(...list.getEntries());
         }).observe({ type, buffered: true });
       }
     });
@@ -57,15 +55,17 @@ function longWorkDuringQueries(page: Page): Promise<LongWork[]> {
       performance.getEntriesByName(name, "measure"),
     );
     if (spans.length === 0) throw new Error("No query has finished on this page.");
-    return (window.blinkqlLongWork ?? []).filter(
-      (work) =>
-        work.duration > budget &&
-        spans.some(
-          (span) =>
-            work.startTime < span.startTime + span.duration &&
-            work.startTime + work.duration > span.startTime,
-        ),
-    );
+    return (window.blinkqlLongWork ?? [])
+      .filter(
+        (work) =>
+          work.duration > budget &&
+          spans.some(
+            (span) =>
+              work.startTime < span.startTime + span.duration &&
+              work.startTime + work.duration > span.startTime,
+          ),
+      )
+      .map((work) => work.toJSON());
   }, LONG_WORK_MS);
 }
 
