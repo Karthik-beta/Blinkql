@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
-import { streamModuleFromFetch } from "./vite-plugin";
+import { streamModuleFromFetch, transferFileBuffer } from "./vite-plugin";
 
 const require = createRequire(import.meta.url);
 const worker = (name: string) =>
@@ -28,5 +28,19 @@ describe("streamModuleFromFetch", () => {
 
   it("fails the build when the worker no longer matches", () => {
     expect(() => streamModuleFromFetch("return fetch(url)")).toThrow(/found 0/);
+  });
+});
+
+describe("transferFileBuffer", () => {
+  it.each(["eh", "mvp"])("transfers the file buffer in the pinned %s worker", (name) => {
+    expect(transferFileBuffer(worker(name))).toMatch(
+      /type:"FILE_BUFFER",data:(\w+)\},\[\1\.buffer\]/,
+    );
+  });
+
+  it("fails the build if the pinned response has changed", () => {
+    expect(() => transferFileBuffer('type:"FILE_BUFFER",data:bytes},[bytes.buffer]')).toThrow(
+      /found 0/,
+    );
   });
 });

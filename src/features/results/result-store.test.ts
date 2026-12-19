@@ -12,6 +12,7 @@ import {
   subscribeToResult,
 } from "./result-store";
 
+const SQL = "SELECT * FROM machines";
 const machines = new Table({
   id: vectorFromArray([1, 2, 3], new Int32()),
   machine: vectorFromArray(["press", null, "lathe"], new Utf8()),
@@ -27,7 +28,7 @@ function batch(from: number, rows: number): RecordBatch {
 
 /** Receives the whole of `table`: its query sent at `startedAt`, its last rows at `finishedAt`. */
 function show(table: Table, startedAt = 0, finishedAt = 0): void {
-  startResult(table.schema, startedAt);
+  startResult(table.schema, startedAt, SQL);
   for (const rows of table.batches) appendRows(rows);
   finishResult(finishedAt);
 }
@@ -49,6 +50,7 @@ describe("result store", () => {
     const result = getResult();
     expect(result).toEqual({
       id: expect.any(Number),
+      sql: SQL,
       rowCount: 3,
       columns: [
         { name: "id", type: expect.any(Int32) },
@@ -118,18 +120,18 @@ describe("result store", () => {
       show(machines);
       const previous = getResult();
 
-      startResult(batch(0, 1).schema, 0);
+      startResult(batch(0, 1).schema, 0, "SELECT 0 AS n");
       // An empty batch has no rows to show.
       appendRows(batch(0, 1).slice(0, 0));
       expect(getResult()).toBe(previous);
 
       appendRows(batch(0, 2048));
-      expect(getResult()).toMatchObject({ rowCount: 2048, finishedAt: null });
+      expect(getResult()).toMatchObject({ sql: "SELECT 0 AS n", rowCount: 2048, finishedAt: null });
     });
 
     it("shows the first rows at once and adds later ones every REFRESH_MS", () => {
       vi.useFakeTimers();
-      startResult(batch(0, 1).schema, 0);
+      startResult(batch(0, 1).schema, 0, SQL);
       appendRows(batch(0, 2048));
       const first = getResult();
 
@@ -152,7 +154,7 @@ describe("result store", () => {
     });
 
     it("shows a result with no rows once it finishes", () => {
-      startResult(batch(0, 1).schema, 0);
+      startResult(batch(0, 1).schema, 0, SQL);
       expect(getResult()).toBeNull();
 
       finishResult(10);
@@ -162,7 +164,7 @@ describe("result store", () => {
     it("drops the rows still to be shown when cleared", () => {
       vi.useFakeTimers();
       const listener = vi.fn();
-      startResult(batch(0, 1).schema, 0);
+      startResult(batch(0, 1).schema, 0, SQL);
       appendRows(batch(0, 2048));
       appendRows(batch(2048, 2048));
       clearResult();

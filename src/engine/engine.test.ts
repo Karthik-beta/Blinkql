@@ -20,6 +20,7 @@ import { EngineCrashedError } from "./errors";
 // the lifecycle around it; e2e/engine.spec.ts runs the real engine in real browsers.
 const duckdb = vi.hoisted(() => {
   const answer = { getChild: () => ({ get: () => 42 }) };
+  const exportedBytes = new Uint8Array([1, 2, 3]);
   /** An Arrow stream reader of `batches`, each a promise so a test can hold one back. */
   const reader = (batches: Promise<unknown>[]) => ({
     schema: { fields: [] },
@@ -46,11 +47,12 @@ const duckdb = vi.hoisted(() => {
     terminate: vi.fn(async () => {}),
     registerFileHandle: vi.fn(async () => {}),
     registerFileURL: vi.fn(async () => {}),
+    copyFileToBuffer: vi.fn(async (_name: string) => exportedBytes),
     dropFile: vi.fn(async (_name: string) => null),
-    copyFileToBuffer: vi.fn(async (_name: string) => new Uint8Array()),
   };
   return {
     answer,
+    exportedBytes,
     reader,
     connection,
     db,
@@ -307,14 +309,12 @@ describe("engine", () => {
   });
 
   it("exports a result by writing it to a file in the engine and reading the file back", async () => {
-    const bytes = new Uint8Array([1, 2, 3]);
-    duckdb.db.copyFileToBuffer.mockResolvedValueOnce(bytes);
-
-    await expect(exportQuery("SELECT 1 AS a", "parquet")).resolves.toBe(bytes);
-    const copy = duckdb.connection.query.mock.lastCall?.[0] ?? "";
-    const file = /TO '([^']+)' \(FORMAT parquet\)$/.exec(copy)?.[1];
-    expect(copy).toMatch(/^COPY \(\nSELECT 1 AS a\n\) TO '/);
-    expect(duckdb.db.copyFileToBuffer).toHaveBeenCalledWith(file);
+    await expect(exportQuery("SELECT 1 AS a", "parquet")).resolves.toBe(duckdb.exportedBytes);
+    const file = duckdb.db.copyFileToBuffer.mock.lastCall?.[0];
+    expect(file).toMatch(/^blinkql-export-\d+\.parquet$/);
+    expect(duckdb.connection.query).toHaveBeenLastCalledWith(
+      `COPY (\nSELECT 1 AS a\n) TO '${file}' (FORMAT parquet)`,
+    );
     expect(duckdb.db.dropFile).toHaveBeenCalledWith(file);
   });
 
@@ -337,9 +337,20 @@ describe("engine", () => {
     duckdb.connection.query.mockRejectedValueOnce(new Error("Binder Error: no such table"));
 
     await expect(exportQuery("SELECT * FROM nope", "csv")).rejects.toThrow("no such table");
+    expect(duckdb.connection.query.mock.lastCall?.[0]).toMatch(/^COPY \(/);
     expect(duckdb.db.copyFileToBuffer).not.toHaveBeenCalled();
     expect(duckdb.db.dropFile).toHaveBeenCalled();
     expect(getEngineStatus()).toMatchObject({ state: "ready" });
+  });
+
+  it("preserves the engine's memory error from reading the export and drops the file", async () => {
+    const error = new Error("Out of Memory Error: could not allocate the file buffer");
+    duckdb.db.copyFileToBuffer.mockRejectedValueOnce(error);
+
+    await expect(exportQuery("SELECT 1 AS a", "csv")).rejects.toBe(error);
+    expect(duckdb.db.copyFileToBuffer).toHaveBeenCalledTimes(1);
+    expect(duckdb.db.dropFile).toHaveBeenCalledWith(duckdb.db.copyFileToBuffer.mock.lastCall?.[0]);
+    expect(duckdb.connection.query.mock.lastCall?.[0]).toMatch(/^COPY \(/);
   });
 
   it("doesn't wait for a crashed worker to close the connection", async () => {
@@ -363,6 +374,16 @@ describe("engine", () => {
     it("streams a result's batches as the engine produces them", async () => {
       await expect(readAll("SELECT * FROM big")).resolves.toEqual(["batch 1", "batch 2"]);
       expect(duckdb.connection.send).toHaveBeenCalledWith("SELECT * FROM big", true);
+    });
+
+    it("removes the worker crash listeners for completed stream operations", async () => {
+      await query("SELECT 1");
+      const add = vi.spyOn(AbortSignal.prototype, "addEventListener");
+      const remove = vi.spyOn(AbortSignal.prototype, "removeEventListener");
+
+      await expect(readAll("SELECT * FROM big")).resolves.toEqual(["batch 1", "batch 2"]);
+      expect(add).toHaveBeenCalled();
+      expect(remove.mock.calls).toEqual(add.mock.calls.map(([type, listener]) => [type, listener]));
     });
 
     it("keeps other queries waiting until the stream's last batch has been read", async () => {
