@@ -506,6 +506,31 @@ describe("ResultsTable", () => {
       expect(activeCell()).toMatchObject({ row: 1, column: 2 });
     });
 
+    it("keeps the filter when sorting and clearing a sort from the column menu", async () => {
+      setGridView({
+        sql: "SELECT * FROM machines",
+        sort: null,
+        filters: [{ column: "machine", kind: "blank" }],
+        search: "",
+      });
+      render(<ResultsTable />);
+      await run(machines);
+      const filteredSql = lastSql();
+      expect(filteredSql).toMatch(/WHERE \("machine" IS NULL/);
+
+      fireEvent.contextMenu(header("id"));
+      const descending = await screen.findByRole("menuitem", { name: "Sort descending" });
+      await act(async () => fireEvent.click(descending));
+      expect(lastSql()).toBe(`${filteredSql}\nORDER BY "id" DESC`);
+      expect(header("id")).toHaveAttribute("aria-sort", "descending");
+
+      fireEvent.contextMenu(header("id"));
+      const clearSort = await screen.findByRole("menuitem", { name: "Clear sort" });
+      await act(async () => fireEvent.click(clearSort));
+      expect(lastSql()).toBe(filteredSql);
+      expect(header("id")).not.toHaveAttribute("aria-sort");
+    });
+
     it("filters a column from its menu", async () => {
       render(<ResultsTable />);
       await run(machines);
