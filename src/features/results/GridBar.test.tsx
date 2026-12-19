@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { editorContents, replaceEditorContents } from "@/features/editor/insert";
 import { GridBar, SEARCH_DELAY_MS } from "./GridBar";
 import { getGridView, setGridView } from "./grid-view";
-import { resetQueryRun, runGridView, runQuery } from "./query-run";
+import { getGridToolTarget, resetQueryRun, runGridView, runQuery } from "./query-run";
 import { streamOf } from "./test-utils";
 
 const engine = vi.hoisted(() => ({ streamQuery: vi.fn() }));
@@ -32,11 +32,11 @@ describe("GridBar", () => {
   it("shows the sort and filters as chips, each removable, and clears them all", async () => {
     expect(screen.queryByRole("list", { name: "Sort and filters" })).not.toBeInTheDocument();
     await act(async () =>
-      runGridView({
-        ...getGridView(),
+      runGridView(getGridToolTarget(), (view) => ({
+        ...view,
         sort: { column: "id", direction: "desc" },
         filters: [{ column: "id", kind: "blank" }],
-      }),
+      })),
     );
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Sorted by id, descending",
@@ -76,6 +76,20 @@ describe("GridBar", () => {
     expect(screen.getByRole("searchbox", { name: "Search the results" })).toHaveValue("");
   });
 
+  it("can clear a failed sort after its result is gone", async () => {
+    engine.streamQuery.mockRejectedValueOnce(new Error("column not found"));
+    await act(async () =>
+      runGridView(getGridToolTarget(), (view) => ({
+        ...view,
+        sort: { column: "missing", direction: "asc" },
+      })),
+    );
+    expect(screen.getByRole("listitem")).toHaveTextContent("Sorted by missing, ascending");
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Clear all" })));
+    expect(lastSql()).toBe(SQL);
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+  });
+
   it("offers no search for a result it would have to run a write again for", async () => {
     await act(() => runQuery("INSERT INTO machines VALUES (3); SELECT * FROM machines"));
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
@@ -83,7 +97,10 @@ describe("GridBar", () => {
 
   it("puts the query as the grid runs it in the editor", async () => {
     await act(async () =>
-      runGridView({ ...getGridView(), sort: { column: "id", direction: "asc" } }),
+      runGridView(getGridToolTarget(), (view) => ({
+        ...view,
+        sort: { column: "id", direction: "asc" },
+      })),
     );
     fireEvent.click(screen.getByRole("button", { name: "Copy as SQL" }));
     expect(editorContents()).toBe(lastSql());
