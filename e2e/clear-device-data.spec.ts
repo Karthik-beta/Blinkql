@@ -181,7 +181,6 @@ test("confirms and removes persisted data, then restarts with nothing loaded", a
 
 test("reports a blocked IndexedDB deletion and can retry after the connection closes", async ({
   page,
-  context,
   browserName,
 }) => {
   test.slow();
@@ -195,9 +194,7 @@ test("reports a blocked IndexedDB deletion and can retry after the connection cl
       await datasets.getFileHandle("partial-copy", { create: true });
     });
   }
-  const blocker = await context.newPage();
-  await blocker.goto("/docs/privacy-and-storage/");
-  await blocker.evaluate(
+  await page.evaluate(
     () =>
       new Promise<void>((resolve, reject) => {
         const open = indexedDB.open("blinkql", 1);
@@ -205,7 +202,7 @@ test("reports a blocked IndexedDB deletion and can retry after the connection cl
         open.onsuccess = () => {
           // Behaves like an older build that has a connection without a versionchange handler.
           const db = open.result;
-          window.addEventListener("pagehide", () => db.close(), { once: true });
+          window.addEventListener("close-test-connection", () => db.close(), { once: true });
           resolve();
         };
       }),
@@ -216,7 +213,7 @@ test("reports a blocked IndexedDB deletion and can retry after the connection cl
   await expect(dialog(page).getByRole("button", { name: "Try again" })).toBeFocused();
   if (browserName !== "webkit") expect(await hasStoredFiles(page)).toBe(false);
 
-  await blocker.close();
+  await page.evaluate(() => window.dispatchEvent(new Event("close-test-connection")));
   // The browser's first deletion stays queued until the blocker goes away.
   await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).length)).toBe(0);
   await dialog(page).getByRole("button", { name: "Try again" }).click();
