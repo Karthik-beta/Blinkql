@@ -61,7 +61,6 @@ import { startTour } from "@/features/tour/tour-step";
 import { afterNextPaint, markOnce, marks, recordCommit } from "@/lib/user-timing";
 import wordmarkDark from "../../brand/logo/blinkql-wordmark-dark.svg";
 import wordmarkLight from "../../brand/logo/blinkql-wordmark-light.svg";
-import { ClearDeviceDataDialog } from "./ClearDeviceDataDialog";
 import { OfflineIndicator } from "./OfflineIndicator";
 import { restart } from "./restart";
 import { UpdatePrompt } from "./UpdatePrompt";
@@ -223,6 +222,9 @@ export function App() {
   const narrow = useSyncExternalStore(subscribeToScreenWidth, isNarrowScreen);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [clearDataOpen, setClearDataOpen] = useState(false);
+  const [clearDataDialog, setClearDataDialog] = useState<
+    typeof import("./ClearDeviceDataDialog") | { error: string }
+  >();
   const tablesButton = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLElement>(null);
 
@@ -276,12 +278,21 @@ export function App() {
     };
   }, []);
 
+  async function openClearDataDialog() {
+    try {
+      setClearDataDialog(await import("./ClearDeviceDataDialog"));
+      setClearDataOpen(true);
+    } catch (error) {
+      setClearDataDialog({ error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
   const sidebar = (
     <>
       <CatalogPanel
         ref={handles.catalogPanel}
         onSummarise={(table) => handles.summarise.current?.open(table)}
-        onClearDeviceData={() => setClearDataOpen(true)}
+        onClearDeviceData={openClearDataDialog}
       />
       <HistoryPanel />
     </>
@@ -322,7 +333,7 @@ export function App() {
           <Commands
             handles={handles}
             onShowChart={setShowChart}
-            onClearDeviceData={() => setClearDataOpen(true)}
+            onClearDeviceData={openClearDataDialog}
             disabled={clearDataOpen}
           />
           <SummariseDialog ref={handles.summarise} />
@@ -423,7 +434,17 @@ export function App() {
       </footer>
       <FileDropOverlay />
       <Tour />
-      <ClearDeviceDataDialog open={clearDataOpen} onOpenChange={setClearDataOpen} />
+      {clearDataDialog &&
+        ("error" in clearDataDialog ? (
+          <p role="alert" className="border-t px-4 py-2 text-xs text-destructive">
+            Couldn't open the device reset dialog. {clearDataDialog.error}
+          </p>
+        ) : (
+          <clearDataDialog.ClearDeviceDataDialog
+            open={clearDataOpen}
+            onOpenChange={setClearDataOpen}
+          />
+        ))}
     </div>
   );
 }
