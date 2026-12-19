@@ -16,11 +16,16 @@ const PREFIX = `${KEY}:`;
 const SESSION_KEY = `${KEY}-session`;
 const SAVED_SETS = 10;
 
+type Session = {
+  id: string;
+  channel?: BroadcastChannel;
+  release?: () => void;
+  ready: boolean;
+};
+
 let state: Tabs = fresh();
 const listeners = new Set<() => void>();
-let sessionId: string | undefined;
-let channel: BroadcastChannel | undefined;
-let savedValue: string | null = null;
+let session: Session | undefined;
 let legacyValue: string | null = null;
 
 function newTab(name: string, sql = ""): QueryTab {
@@ -89,16 +94,23 @@ function storageUnavailable(error: unknown): boolean {
   );
 }
 
-function watchSession(id: string): void {
-  channel?.close();
-  sessionId = id;
-  channel = undefined;
-  if (typeof window.BroadcastChannel !== "function") return;
-  const peer = new window.BroadcastChannel(`${PREFIX}${id}`);
-  peer.onmessage = ({ data }) => {
-    if (data === "check") peer.postMessage("in use");
-  };
-  channel = peer;
+function watchSession(id: string): Session {
+  const channel =
+    typeof window.BroadcastChannel === "function"
+      ? new window.BroadcastChannel(`${PREFIX}${id}`)
+      : undefined;
+  if (channel) {
+    channel.onmessage = ({ data }) => {
+      if (data === "check") channel.postMessage("in use");
+    };
+  }
+  return { id, channel, ready: false };
+}
+
+function leaveSession(): void {
+  session?.channel?.close();
+  session?.release?.();
+  session = undefined;
 }
 
 // A duplicated window can inherit the id. Start listening before checking so two windows
@@ -119,30 +131,64 @@ function sessionInUse(peer: BroadcastChannel): Promise<boolean> {
   });
 }
 
+// A suspended window may miss a broadcast. Reserve each snapshot id independently,
+// so a duplicate can move on to a fresh id as soon as it finds its inherited id in use.
+function reserveSession(candidate: Session, inherited: boolean): Promise<boolean> {
+  const locks = navigator.locks;
+  if (!locks) return Promise.resolve(!inherited);
+  return new Promise((resolve, reject) => {
+    void locks
+      .request(`${PREFIX}${candidate.id}`, { ifAvailable: inherited }, (lock) => {
+        resolve(lock !== null);
+        if (lock && session === candidate) {
+          return new Promise<void>((release) => {
+            candidate.release = release;
+          });
+        }
+      })
+      .catch(reject);
+  });
+}
+
+async function claimSession(inherited: string | null): Promise<string | undefined> {
+  leaveSession();
+  let candidate = watchSession(inherited || crypto.randomUUID());
+  session = candidate;
+  try {
+    const [reserved, peerAnswered] = await Promise.all([
+      reserveSession(candidate, Boolean(inherited)),
+      inherited && candidate.channel ? sessionInUse(candidate.channel) : false,
+    ]);
+    if (session !== candidate) return;
+    if (!reserved || peerAnswered) {
+      leaveSession();
+      candidate = watchSession(crypto.randomUUID());
+      session = candidate;
+      await reserveSession(candidate, false);
+      if (session !== candidate) return;
+    }
+    if (candidate.id !== inherited) sessionStorage.setItem(SESSION_KEY, candidate.id);
+    candidate.ready = true;
+    return candidate.id;
+  } catch (error) {
+    if (session === candidate) leaveSession();
+    throw error;
+  }
+}
+
 // Saving on every keystroke would copy all the SQL each time, so it waits for a pause in typing.
 const SAVE_DELAY_MS = 300;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
-function save(onlyIfReplaced = false): void {
+function save(): void {
   clearTimeout(saveTimer);
   saveTimer = undefined;
-  if (!sessionId) return;
+  if (!session?.ready) return;
   try {
-    let key = `${PREFIX}${sessionId}`;
-    const current = localStorage.getItem(key);
-    const replaced = current !== null && current !== savedValue;
-    if (onlyIfReplaced && !replaced) return;
-    // A suspended window may miss the startup check. Keep our in-memory work in a new
-    // set if the previously seen value has been replaced while we still own this page.
-    if (replaced) {
-      const id = crypto.randomUUID();
-      sessionStorage.setItem(SESSION_KEY, id);
-      watchSession(id);
-      key = `${PREFIX}${id}`;
-    }
-    const value = JSON.stringify({ ...state, savedAt: Date.now() });
-    localStorage.setItem(key, value);
-    savedValue = value;
+    localStorage.setItem(
+      `${PREFIX}${session.id}`,
+      JSON.stringify({ ...state, savedAt: Date.now() }),
+    );
     if (legacyValue !== null && localStorage.getItem(KEY) === legacyValue) {
       localStorage.removeItem(KEY);
     }
@@ -160,9 +206,9 @@ function save(onlyIfReplaced = false): void {
   }
 }
 
-/** Flushes a pending edit and gives a stale suspended page a chance to keep its own set. */
+/** Flushes a pending edit, such as when the page is closed or hidden. */
 function saveNow(): void {
-  if (saveTimer !== undefined || savedValue !== null) save(saveTimer === undefined);
+  if (saveTimer !== undefined) save();
 }
 
 function set(next: Tabs): void {
@@ -182,20 +228,11 @@ export async function loadTabs(): Promise<void> {
   let copy = false;
   try {
     const inherited = sessionStorage.getItem(SESSION_KEY);
-    let id = inherited || crypto.randomUUID();
-    if (id !== sessionId) {
-      watchSession(id);
-      if (inherited && (!channel || (await sessionInUse(channel)))) {
-        id = crypto.randomUUID();
-        watchSession(id);
-      }
-      if (id !== inherited) sessionStorage.setItem(SESSION_KEY, id);
-    }
-    const inheritedValue = inherited ? localStorage.getItem(`${PREFIX}${inherited}`) : null;
-    const own = read(inheritedValue);
+    const id =
+      session?.ready && inherited === session.id ? session.id : await claimSession(inherited);
+    if (!id) return;
+    const own = read(inherited ? localStorage.getItem(`${PREFIX}${inherited}`) : null);
     const newSession = id !== inherited;
-    savedValue = newSession ? null : inheritedValue;
-
     restored = own?.state;
     if (!restored && newSession) restored = newestFirst(storedKeys())[0]?.snapshot?.state;
     const value = restored ? null : localStorage.getItem(KEY);
@@ -215,7 +252,6 @@ export async function loadTabs(): Promise<void> {
 export function resetTabs(): void {
   clearTimeout(saveTimer);
   saveTimer = undefined;
-  savedValue = null;
   legacyValue = null;
   state = fresh();
   for (const listener of listeners) listener();
@@ -280,9 +316,22 @@ export function setTabParam(id: string, name: string, value: string): void {
   if (tab) update(id, { params: { ...tab.params, [name]: value } });
 }
 
-window.addEventListener("pagehide", (event) => {
+window.addEventListener("pagehide", () => {
   saveNow();
-  if (!event.persisted) channel?.close();
+  leaveSession();
+});
+// A page restored from the back/forward cache still has its in-memory tabs. Reclaim a
+// fresh id because another page could have used the released id while this one was cached.
+window.addEventListener("pageshow", ({ persisted }) => {
+  if (persisted) {
+    void claimSession(null)
+      .then((id) => {
+        if (id) save();
+      })
+      .catch((error) => {
+        if (!storageUnavailable(error)) throw error;
+      });
+  }
 });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") saveNow();

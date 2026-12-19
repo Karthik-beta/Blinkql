@@ -223,22 +223,19 @@ describe("query tabs", () => {
     );
   });
 
-  it("keeps both sets when another window has written to a suspended window's key", async () => {
-    vi.useFakeTimers();
-    setTabSql(activeTab().id, "SELECT 'suspended'");
-    vi.advanceTimersByTime(300);
-    const previousKey = currentKey();
-    const otherSet = JSON.stringify({
-      ...getTabs(),
-      tabs: [{ ...activeTab(), sql: "SELECT 'other'" }],
-      savedAt: Date.now() + 1,
-    });
-    localStorage.setItem(previousKey, otherSet);
+  it("keeps in-memory work when a cached page comes back after releasing its id", async () => {
+    setTabSql(activeTab().id, "SELECT 'cached'");
+    const oldKey = currentKey();
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    const oldValue = localStorage.getItem(oldKey);
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
 
-    window.dispatchEvent(new Event("pagehide"));
-    expect(currentKey()).not.toBe(previousKey);
-    expect(localStorage.getItem(previousKey)).toBe(otherSet);
-    expect(localStorage.getItem(currentKey())).toContain("SELECT 'suspended'");
+    await vi.waitFor(() => {
+      expect(currentKey()).not.toBe(oldKey);
+      expect(localStorage.getItem(currentKey())).toContain("SELECT 'cached'");
+    });
+    expect(localStorage.getItem(oldKey)).toBe(oldValue);
+    expect(activeTab().sql).toBe("SELECT 'cached'");
   });
 
   it("removes all tab snapshots and cancels a pending save on reset", () => {

@@ -29,6 +29,12 @@ async function editAndWaitForSave(page: Page, sql: string) {
     .toContain(sql);
 }
 
+async function expectRestoredSql(page: Page, sql: string) {
+  const input = editor(page);
+  await input.waitFor();
+  await expect(input).toHaveText(sql);
+}
+
 test.describe("query tabs, parameters and formatting", () => {
   test("keeps each tab's query across a reload and switches with the keyboard", async ({
     page,
@@ -73,19 +79,23 @@ test.describe("query tabs, parameters and formatting", () => {
 
     const second = await context.newPage();
     await second.goto("/app/");
-    await expect(editor(second)).toHaveText("SELECT 1");
+    await expectRestoredSql(second, "SELECT 1");
     await editAndWaitForSave(second, "SELECT 2");
     await second.reload();
-    await expect(editor(second)).toHaveText("SELECT 2");
+    await expectRestoredSql(second, "SELECT 2");
 
     await page.reload();
-    await expect(editor(page)).toHaveText("SELECT 1");
+    await expectRestoredSql(page, "SELECT 1");
   });
 
-  test("gives a duplicate its own id and preserves the original's saved query", async ({
+  test("gives a duplicate its own id even when the original cannot answer", async ({
     page,
     context,
   }) => {
+    // A backgrounded original may miss the BroadcastChannel probe.
+    await page.addInitScript(() =>
+      Object.defineProperty(window, "BroadcastChannel", { value: undefined }),
+    );
     await page.goto("/app/");
     await editAndWaitForSave(page, "SELECT 'original'");
     const originalId = await page.evaluate((key) => sessionStorage.getItem(key), TAB_SESSION_KEY);
@@ -100,7 +110,7 @@ test.describe("query tabs, parameters and formatting", () => {
       { key: TAB_SESSION_KEY, id: originalId },
     );
     await duplicate.goto("/app/");
-    await expect(editor(duplicate)).toHaveText("SELECT 'original'");
+    await expectRestoredSql(duplicate, "SELECT 'original'");
     const duplicateId = await duplicate.evaluate(
       (key) => sessionStorage.getItem(key),
       TAB_SESSION_KEY,
@@ -109,10 +119,10 @@ test.describe("query tabs, parameters and formatting", () => {
     expect(duplicateId).not.toBe(originalId);
     await editAndWaitForSave(duplicate, "SELECT 'duplicate'");
     await duplicate.reload();
-    await expect(editor(duplicate)).toHaveText("SELECT 'duplicate'");
+    await expectRestoredSql(duplicate, "SELECT 'duplicate'");
 
     await page.reload();
-    await expect(editor(page)).toHaveText("SELECT 'original'");
+    await expectRestoredSql(page, "SELECT 'original'");
     expect(await page.evaluate((key) => sessionStorage.getItem(key), TAB_SESSION_KEY)).toBe(
       originalId,
     );
