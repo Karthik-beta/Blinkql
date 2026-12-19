@@ -4,25 +4,15 @@ import { Search, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { focusEditor, replaceEditorContents } from "@/features/editor/insert";
-import {
-  canRewrite,
-  filterLabel,
-  getGridView,
-  isFiltered,
-  subscribeToGridView,
-  viewSql,
-} from "./grid-view";
-import { runGridView } from "./query-run";
-import { getResult, subscribeToResult } from "./result-store";
+import { canRewrite, filterLabel, getGridView, subscribeToGridView, viewSql } from "./grid-view";
+import { getGridToolTarget, runGridView, subscribeToGridResult } from "./query-run";
 
 /** How long typing pauses before the search runs, in ms. */
 export const SEARCH_DELAY_MS = 300;
 
-const hasResult = () => getResult() !== null;
-
 export function GridBar() {
   const view = useSyncExternalStore(subscribeToGridView, getGridView);
-  const shown = useSyncExternalStore(subscribeToResult, hasResult);
+  const toolTarget = useSyncExternalStore(subscribeToGridResult, getGridToolTarget);
   const [search, setSearch] = useState(view.search);
 
   // Cleared or replaced from elsewhere, such as Clear all or a new query.
@@ -30,12 +20,15 @@ export function GridBar() {
   useEffect(() => setSearch(view.search), [view.search, view.sql]);
 
   useEffect(() => {
-    if (search === getGridView().search) return;
-    const timer = setTimeout(() => runGridView({ ...getGridView(), search }), SEARCH_DELAY_MS);
+    if (toolTarget === null || search === getGridView().search) return;
+    const timer = setTimeout(
+      () => runGridView(toolTarget, (view) => ({ ...view, search })),
+      SEARCH_DELAY_MS,
+    );
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [toolTarget, search]);
 
-  if (!canRewrite(view) || (!shown && !isFiltered(view))) return null;
+  if (toolTarget === null || !canRewrite(view)) return null;
 
   const chips = [
     ...(view.sort
@@ -43,7 +36,7 @@ export function GridBar() {
           {
             key: "sort",
             label: `Sorted by ${view.sort.column}, ${view.sort.direction === "asc" ? "ascending" : "descending"}`,
-            remove: () => runGridView({ ...view, sort: null }),
+            remove: () => runGridView(toolTarget, (view) => ({ ...view, sort: null })),
           },
         ]
       : []),
@@ -51,14 +44,17 @@ export function GridBar() {
       key: `filter-${filter.column}`,
       label: filterLabel(filter),
       remove: () =>
-        runGridView({ ...view, filters: view.filters.filter((other) => other !== filter) }),
+        runGridView(toolTarget, (view) => ({
+          ...view,
+          filters: view.filters.filter((other) => other !== filter),
+        })),
     })),
     ...(view.search
       ? [
           {
             key: "search",
             label: `Search “${view.search}”`,
-            remove: () => runGridView({ ...view, search: "" }),
+            remove: () => runGridView(toolTarget, (view) => ({ ...view, search: "" })),
           },
         ]
       : []),
@@ -102,7 +98,9 @@ export function GridBar() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => runGridView({ ...view, sort: null, filters: [], search: "" })}
+            onClick={() =>
+              runGridView(toolTarget, (view) => ({ ...view, sort: null, filters: [], search: "" }))
+            }
           >
             Clear all
           </Button>

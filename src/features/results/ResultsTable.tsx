@@ -21,14 +21,20 @@ import { afterNextPaint, measureSince, measures } from "@/lib/user-timing";
 import { ColumnTools } from "./ColumnTools";
 import { displayFor, isNumeric } from "./cells";
 import {
-  canRewrite,
   getGridView,
   nextSort,
   type Sort,
   type SortDirection,
   subscribeToGridView,
 } from "./grid-view";
-import { getQueryRun, runGridView, subscribeToQueryRun } from "./query-run";
+import {
+  canUseGridTools,
+  getGridToolTarget,
+  getQueryRun,
+  runGridView,
+  subscribeToGridResult,
+  subscribeToQueryRun,
+} from "./query-run";
 import { getResult, type Result, readCell, subscribeToResult } from "./result-store";
 import { type Cell, selectionBounds, selectionText } from "./selection";
 
@@ -59,16 +65,15 @@ const MIN_COLUMN_PX = 32;
 /** How far Alt+Left and Alt+Right resize a column, in px. */
 const RESIZE_STEP_PX = 16;
 
-/** Whether the last query failed: the one thing about the query run the table depends on. */
+/** Whether the last query failed. */
 const lastRunFailed = () => getQueryRun().state === "failed";
 
 /** The grid's sort: the one thing about the grid's view the table shows. */
 const gridSort = () => getGridView().sort;
 
 /** Sorts by `column` as clicking its header does: ascending, descending, then not at all. */
-function toggleSort(column: string): void {
-  const view = getGridView();
-  if (canRewrite(view)) runGridView({ ...view, sort: nextSort(view.sort, column) });
+function toggleSort(resultId: number, column: string): void {
+  runGridView(resultId, (view) => ({ ...view, sort: nextSort(view.sort, column) }));
 }
 
 function alignment(type: DataType): string {
@@ -351,10 +356,10 @@ function move(
  * The result on screen as a virtualized grid: only the rows in view, plus a few either side, are
  * in the page, so showing and scrolling a result costs about the same at any size (P-04).
  *
- * The grid renders when the result changes, including as its rows arrive (P-05), when the last
- * run starts or stops failing, and as it scrolls. It subscribes to the result's shape and to that one flag, not to the whole query run,
- * and it's memoized, so neither a query starting nor its parent rendering renders it (P-03). Cells
- * are read from the Arrow result as their rows come into view; nothing is copied (P-02).
+ * The grid renders when the result changes, including as its rows arrive (P-05), when its tools
+ * become available or unavailable, when the last run starts or stops failing, and as it scrolls.
+ * It's memoized so its parent rendering doesn't render it (P-03). Cells are read from the Arrow
+ * result as their rows come into view; nothing is copied (P-02).
  *
  * It's an ARIA grid: the focus stays on the grid, and the active cell, moved with the keyboard or
  * by clicking, is its `aria-activedescendant`. Rows and cells carry their position in the whole
@@ -364,7 +369,7 @@ function move(
  */
 export const ResultsTable = memo(function ResultsTable() {
   const gridRef = useRef<HTMLDivElement>(null);
-  const subscribeToGridResult = useCallback((listener: () => void) => {
+  const subscribeToResultWithScrollReset = useCallback((listener: () => void) => {
     let id = getResult()?.id;
     return subscribeToResult(() => {
       const nextId = getResult()?.id;
@@ -379,11 +384,13 @@ export const ResultsTable = memo(function ResultsTable() {
       listener();
     });
   }, []);
-  const results = useSyncExternalStore(subscribeToGridResult, getResult);
+  const results = useSyncExternalStore(subscribeToResultWithScrollReset, getResult);
   const failed = useSyncExternalStore(subscribeToQueryRun, lastRunFailed);
+  const toolTarget = useSyncExternalStore(subscribeToGridResult, getGridToolTarget);
+  const toolResult = results?.id === toolTarget ? results : null;
   const sort = useSyncExternalStore(subscribeToGridView, gridSort);
   // The column whose menu (sort, filter, statistics) is open.
-  const [menuColumn, setMenuColumn] = useState<number | null>(null);
+  const [menu, setMenu] = useState<{ column: number; resultId: number } | null>(null);
   const gridId = useId();
   const [stored, setActive] = useState<Active | null>(null);
   // The active cell belongs to the result it was chosen in; a new result starts without one, unless
@@ -525,16 +532,16 @@ export const ResultsTable = memo(function ResultsTable() {
     if (!results || !active) return;
     if (
       ((event.altKey && event.key === "ArrowDown") || (event.shiftKey && event.key === "F10")) &&
-      canRewrite(getGridView())
+      canUseGridTools(results.id)
     ) {
       event.preventDefault();
-      setMenuColumn(active.column);
+      setMenu({ column: active.column, resultId: results.id });
       return;
     }
     const name = results.columns[active.column]?.name;
     if (event.key === "Enter" && active.row === -1 && name !== undefined) {
       event.preventDefault();
-      toggleSort(name);
+      toggleSort(results.id, name);
       return;
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c") {
@@ -559,24 +566,26 @@ export const ResultsTable = memo(function ResultsTable() {
   const onClick = (event: MouseEvent) => {
     const target = event.target as Element;
     const cell = target.closest<HTMLElement>("[data-column]");
-    if (!cell) return;
+    if (!cell || !results) return;
     const column = Number(cell.dataset.column);
     activate(Number(cell.dataset.row), column, event.shiftKey);
-    const name = results?.columns[column]?.name;
-    if (name !== undefined && !event.shiftKey && target.closest("[data-sort]")) toggleSort(name);
+    const name = results.columns[column]?.name;
+    if (name !== undefined && !event.shiftKey && target.closest("[data-sort]")) {
+      toggleSort(results.id, name);
+    }
   };
 
   /** Opens a column's menu from its header. */
   const onContextMenu = (event: MouseEvent) => {
     const header = (event.target as Element).closest<HTMLElement>('[role="columnheader"]');
-    if (!header || !canRewrite(getGridView())) return;
+    if (!header || !results || !canUseGridTools(results.id)) return;
     event.preventDefault();
     const column = Number(header.dataset.column);
     activate(-1, column, false);
-    setMenuColumn(column);
+    setMenu({ column, resultId: results.id });
   };
 
-  const menuFor = menuColumn === null ? undefined : results?.columns[menuColumn];
+  const menuFor = menu && toolResult?.id === menu.resultId ? toolResult.columns[menu.column] : null;
 
   // The same element with or without a result, so the viewport's size is known by the time the
   // first result arrives, and it shows in one render.
@@ -643,15 +652,16 @@ export const ResultsTable = memo(function ResultsTable() {
       </div>
       {/* Outside the grid: its menu and dialogs put elements of their own beside it. */}
       <ColumnTools
+        result={toolResult}
         menu={
-          menuFor && menuColumn !== null
+          menuFor && menu
             ? {
                 column: menuFor,
-                anchor: () => document.getElementById(cellId(gridId, -1, menuColumn)),
+                anchor: () => document.getElementById(cellId(gridId, -1, menu.column)),
               }
             : null
         }
-        onMenuClose={() => setMenuColumn(null)}
+        onMenuClose={() => setMenu(null)}
         returnFocus={gridRef}
       />
     </>

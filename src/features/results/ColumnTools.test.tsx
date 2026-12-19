@@ -4,7 +4,8 @@ import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ColumnTools } from "./ColumnTools";
 import { getGridView, setGridView } from "./grid-view";
-import { resetQueryRun } from "./query-run";
+import { resetQueryRun, runQuery } from "./query-run";
+import { getResult } from "./result-store";
 import { streamOf } from "./test-utils";
 
 const engine = vi.hoisted(() => ({ streamQuery: vi.fn(), query: vi.fn() }));
@@ -14,10 +15,14 @@ const SQL = "SELECT * FROM machines";
 
 /** Opens the menu of `column`, of `type`, and picks `item`. */
 async function pick(column: string, type: Utf8 | Float64, item: string) {
+  engine.streamQuery.mockResolvedValueOnce(streamOf(tableFromArrays({ [column]: [] })));
+  await runQuery(SQL);
+  const result = getResult();
   const anchor = document.createElement("div");
   document.body.append(anchor);
   render(
     <ColumnTools
+      result={result}
       menu={{ column: { name: column, type }, anchor: () => anchor }}
       onMenuClose={() => {}}
       returnFocus={createRef()}
