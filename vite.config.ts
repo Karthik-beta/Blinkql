@@ -64,5 +64,19 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}", "bench/**/*.test.ts", "scripts/**/*.test.ts"],
     setupFiles: ["./src/test/setup.ts"],
     restoreMocks: true,
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/test/**", "src/**/test-utils.ts"],
+      reporter: [["text-summary", { file: "summary.txt" }], "html"],
+      reportOnFailure: true,
+      // Baseline measured at b2ae48f. See CONTRIBUTING.md.
+      thresholds: {
+        statements: 89.26,
+        branches: 84.53,
+        functions: 85.23,
+        lines: 90.59,
+      },
+    },
   },
 });
