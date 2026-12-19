@@ -16,6 +16,8 @@ export const REFRESH_MS = 100;
 export type Result = {
   /** Tells results apart: it stays the same while the result's rows arrive. */
   id: number;
+  /** The SQL that produced this result, including its sort, filters and search. */
+  sql: string;
   rowCount: number;
   /** The same array while the result's rows arrive. */
   columns: readonly { name: string; type: DataType }[];
@@ -30,6 +32,7 @@ export type Result = {
 /** A result whose rows are arriving. It's shown, as `result`, from its first rows on. */
 type Incoming = {
   id: number;
+  sql: string;
   schema: Schema;
   batches: RecordBatch[];
   startedAt: number;
@@ -71,6 +74,7 @@ function show(arriving: Incoming, finishedAt: number | null): void {
   if (finishedAt !== null) measureSince(measures.resultsConvert, preparing);
   result = {
     id: arriving.id,
+    sql: arriving.sql,
     rowCount: table.numRows,
     // Kept while rows arrive, so rows already on screen don't read their cells again.
     columns:
@@ -90,10 +94,11 @@ function show(arriving: Incoming, finishedAt: number | null): void {
  * current result stays on screen until the new one's first rows arrive (appendRows), or until it
  * finishes without any (finishResult).
  */
-export function startResult(schema: Schema, startedAt: number): void {
+export function startResult(schema: Schema, startedAt: number, sql: string): void {
   if (incoming) clearTimeout(incoming.refresh);
   incoming = {
     id: ++lastId,
+    sql,
     schema,
     batches: [],
     startedAt,

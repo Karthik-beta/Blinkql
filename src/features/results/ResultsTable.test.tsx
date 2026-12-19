@@ -14,7 +14,7 @@ import {
 import { readCell } from "./result-store";
 import { streamOf } from "./test-utils";
 
-const engine = vi.hoisted(() => ({ streamQuery: vi.fn() }));
+const engine = vi.hoisted(() => ({ streamQuery: vi.fn(), query: vi.fn() }));
 vi.mock("@/engine/engine", () => engine);
 
 // The real store, with cell reads counted.
@@ -181,7 +181,7 @@ describe("ResultsTable", () => {
     expect(readCell).not.toHaveBeenCalledWith(500, 0);
   });
 
-  it("renders for each result, not when the next query starts or while it runs", async () => {
+  it("updates tool availability without reading cells again when the next query starts", async () => {
     const onRender = vi.fn();
     render(
       <Profiler id="results" onRender={onRender}>
@@ -190,6 +190,7 @@ describe("ResultsTable", () => {
     );
     await run(machines);
     onRender.mockClear();
+    vi.mocked(readCell).mockClear();
 
     let finish!: (stream: ReturnType<typeof streamOf>) => void;
     engine.streamQuery.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
@@ -197,9 +198,11 @@ describe("ResultsTable", () => {
     act(() => {
       next = runQuery("SELECT 7 AS n");
     });
-    // The previous result stays on screen, untouched.
-    expect(onRender).not.toHaveBeenCalled();
+    // Tool availability changes once while the previous result stays on screen.
+    expect(onRender).toHaveBeenCalledTimes(1);
+    expect(readCell).not.toHaveBeenCalled();
     expect(screen.getAllByRole("row")).toHaveLength(4);
+    onRender.mockClear();
 
     await act(async () => {
       finish(streamOf(new Table({ n: vectorFromArray([7], new Int32()) })));
@@ -310,6 +313,27 @@ describe("ResultsTable", () => {
       ]);
     });
 
+    it("resets scrolling for a new result only when the grid has moved", async () => {
+      render(<ResultsTable />);
+      await run(counting(100));
+
+      const table = grid();
+      const scrollTop = vi.spyOn(table, "scrollTop", "set");
+      const scrollLeft = vi.spyOn(table, "scrollLeft", "set");
+      await run(counting(120));
+      expect(scrollTop).not.toHaveBeenCalled();
+      expect(scrollLeft).not.toHaveBeenCalled();
+
+      table.scrollTop = ROW_HEIGHT * 60;
+      table.scrollLeft = 20;
+      fireEvent.scroll(table);
+      expect(screen.queryByRole("gridcell", { name: "row 0" })).not.toBeInTheDocument();
+      await run(machines);
+      expect(table.scrollTop).toBe(0);
+      expect(table.scrollLeft).toBe(0);
+      expect(screen.getByRole("gridcell", { name: "press" })).toBeInTheDocument();
+    });
+
     it("moves a screenful with Page Up and Page Down, and to the ends with Ctrl+Home and Ctrl+End", async () => {
       render(<ResultsTable />);
       await run(counting(1_000));
@@ -414,6 +438,17 @@ describe("ResultsTable", () => {
   describe("sorting and the column menu", () => {
     const header = (name: string) => screen.getByRole("columnheader", { name });
     const lastSql = () => engine.streamQuery.mock.lastCall?.[0];
+    const drills = new Table({ machine: vectorFromArray(["drill"], new Utf8()) });
+
+    function holdQuery(sql: string) {
+      let release!: (stream: ReturnType<typeof streamOf>) => void;
+      engine.streamQuery.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
+      const done = runQuery(sql);
+      return (table: Table) => {
+        release(streamOf(table));
+        return done;
+      };
+    }
 
     beforeEach(() => {
       engine.streamQuery.mockImplementation(async () => streamOf(machines));
@@ -471,6 +506,31 @@ describe("ResultsTable", () => {
       expect(activeCell()).toMatchObject({ row: 1, column: 2 });
     });
 
+    it("keeps the filter when sorting and clearing a sort from the column menu", async () => {
+      setGridView({
+        sql: "SELECT * FROM machines",
+        sort: null,
+        filters: [{ column: "machine", kind: "blank" }],
+        search: "",
+      });
+      render(<ResultsTable />);
+      await run(machines);
+      const filteredSql = lastSql();
+      expect(filteredSql).toMatch(/WHERE \("machine" IS NULL/);
+
+      fireEvent.contextMenu(header("id"));
+      const descending = await screen.findByRole("menuitem", { name: "Sort descending" });
+      await act(async () => fireEvent.click(descending));
+      expect(lastSql()).toBe(`${filteredSql}\nORDER BY "id" DESC`);
+      expect(header("id")).toHaveAttribute("aria-sort", "descending");
+
+      fireEvent.contextMenu(header("id"));
+      const clearSort = await screen.findByRole("menuitem", { name: "Clear sort" });
+      await act(async () => fireEvent.click(clearSort));
+      expect(lastSql()).toBe(filteredSql);
+      expect(header("id")).not.toHaveAttribute("aria-sort");
+    });
+
     it("filters a column from its menu", async () => {
       render(<ResultsTable />);
       await run(machines);
@@ -483,6 +543,71 @@ describe("ResultsTable", () => {
       });
       await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Apply" })));
       expect(lastSql()).toContain(`contains(lower(CAST("machine" AS VARCHAR)), lower('pre'))`);
+    });
+
+    it("ignores sort and menu actions on the previous result until the next one arrives", async () => {
+      render(<ResultsTable />);
+      await run(machines);
+      const sql = "SELECT 7 AS n";
+      let finish!: ReturnType<typeof holdQuery>;
+      act(() => {
+        finish = holdQuery(sql);
+      });
+
+      // The old result is still visible and selectable.
+      fireEvent.click(within(header("machine")).getByText("machine"));
+      expect(activeCell()).toMatchObject({ row: 1, column: 2 });
+      fireEvent.keyDown(grid(), { key: "Enter" });
+      fireEvent.keyDown(grid(), { key: "ArrowDown", altKey: true });
+      fireEvent.keyDown(grid(), { key: "F10", shiftKey: true });
+      fireEvent.contextMenu(header("machine"));
+      expect(engine.streamQuery).toHaveBeenCalledTimes(2);
+      expect(lastSql()).toBe(sql);
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+      await act(() => finish(new Table({ n: vectorFromArray([7], new Int32()) })));
+      await act(async () => fireEvent.click(within(header("n")).getByText("n")));
+      expect(lastSql()).toMatch(/ORDER BY "n" ASC$/);
+    });
+
+    it("closes a previous result's menu and does not read its statistics against the new query", async () => {
+      render(<ResultsTable />);
+      await run(machines);
+      fireEvent.contextMenu(header("machine"));
+      const statistics = await screen.findByRole("menuitem", { name: "Column statistics" });
+      const sql = "SELECT 'drill' AS machine";
+
+      await act(async () => {
+        const finish = holdQuery(sql);
+        fireEvent.click(statistics);
+        await finish(drills);
+      });
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(engine.query).not.toHaveBeenCalled();
+      expect(lastSql()).toBe(sql);
+    });
+
+    it("discards an open filter when another query with the same column name starts", async () => {
+      render(<ResultsTable />);
+      await run(machines);
+      fireEvent.contextMenu(header("machine"));
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Filter…" }));
+      const dialog = screen.getByRole("dialog", { name: "Filter machine" });
+      fireEvent.change(within(dialog).getByRole("textbox", { name: "Value" }), {
+        target: { value: "press" },
+      });
+      const apply = within(dialog).getByRole("button", { name: "Apply" });
+      const sql = "SELECT 'drill' AS machine";
+
+      await act(async () => {
+        const finish = holdQuery(sql);
+        fireEvent.click(apply);
+        await finish(drills);
+      });
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(engine.streamQuery).toHaveBeenCalledTimes(2);
+      expect(lastSql()).toBe(sql);
     });
 
     it("doesn't sort or filter a result it would have to run a write again for", async () => {
@@ -576,12 +701,12 @@ describe("scrolling a result taller than the scrolling area can be", () => {
 
   it("moves the rows a pixel per pixel scrolled while they fit", () => {
     const rows = Math.floor(MAX_SCROLL_HEIGHT / ROW_HEIGHT);
-    expect(scrollScale(fakeGrid(), rows)).toBe(1);
+    expect(scrollScale(viewport, rows)).toBe(1);
   });
 
   it("moves them further per pixel when they don't, so the end of the area shows the last row", () => {
     const rows = 1_000_000;
-    const scale = scrollScale(fakeGrid(), rows);
+    const scale = scrollScale(viewport, rows);
     expect(scale).toBeGreaterThan(1);
     // Scrolled to the end, the rows are scrolled to theirs.
     const end = ROW_HEIGHT + MAX_SCROLL_HEIGHT - viewport;
@@ -590,7 +715,7 @@ describe("scrolling a result taller than the scrolling area can be", () => {
 
   it("scrolls a row into view below the header, from above or below", () => {
     const rows = 1_000_000;
-    const scale = scrollScale(fakeGrid(), rows);
+    const scale = scrollScale(viewport, rows);
     const below = viewport - ROW_HEIGHT;
     for (const [from, row] of [
       [0, 500_000],

@@ -17,8 +17,9 @@ import {
   statsKind,
 } from "@/features/catalog/column-stats";
 import { formatValue } from "@/features/charts/chart-summary";
-import { type Filter, getGridView, type SortDirection, viewSql, withFilter } from "./grid-view";
-import { runGridView } from "./query-run";
+import { type Filter, getGridView, type SortDirection, withFilter } from "./grid-view";
+import { canUseGridTools, getGridToolTarget, runGridView } from "./query-run";
+import type { Result } from "./result-store";
 
 type Column = { name: string; type: DataType };
 
@@ -29,22 +30,24 @@ const itemClass =
 
 const count = new Intl.NumberFormat();
 
-/** Sorts the last query by `column`, or stops sorting it with null. */
-export function sortBy(column: string, direction: SortDirection | null): void {
-  const view = getGridView();
-  runGridView({ ...view, sort: direction ? { column, direction } : null });
+/** Sorts the result's query by `column`, or stops sorting it with null. */
+function sortBy(resultId: number, column: string, direction: SortDirection | null): void {
+  runGridView(resultId, (view) => ({ ...view, sort: direction ? { column, direction } : null }));
 }
 
-function applyFilter(filter: Filter): void {
-  runGridView(withFilter(getGridView(), filter));
+function applyFilter(resultId: number, filter: Filter): void {
+  runGridView(resultId, (view) => withFilter(view, filter));
 }
 
-function removeFilter(column: string): void {
-  const view = getGridView();
-  runGridView({ ...view, filters: view.filters.filter((filter) => filter.column !== column) });
+function removeFilter(resultId: number, column: string): void {
+  runGridView(resultId, (view) => ({
+    ...view,
+    filters: view.filters.filter((filter) => filter.column !== column),
+  }));
 }
 
 type Props = {
+  result: Result | null;
   /** The column whose menu is open and the header it opens from, or null. */
   menu: { column: Column; anchor: () => Element | null } | null;
   onMenuClose: () => void;
@@ -52,10 +55,18 @@ type Props = {
   returnFocus: RefObject<HTMLElement | null>;
 };
 
-export function ColumnTools({ menu, onMenuClose, returnFocus }: Props) {
-  const [dialog, setDialog] = useState<{ kind: "filter" | "stats"; column: Column } | null>(null);
+export function ColumnTools({ result, menu, onMenuClose, returnFocus }: Props) {
+  const [dialog, setDialog] = useState<{
+    kind: "filter" | "stats";
+    column: Column;
+    result: Result;
+  } | null>(null);
+  const shownDialog = dialog?.result.id === result?.id ? dialog : null;
   const sorted = menu && getGridView().sort?.column === menu.column.name;
-  const open = (kind: "filter" | "stats") => menu && setDialog({ kind, column: menu.column });
+  const open = (kind: "filter" | "stats") => {
+    if (result && menu && canUseGridTools(result.id))
+      setDialog({ kind, column: menu.column, result });
+  };
   const close = () => setDialog(null);
   return (
     <>
@@ -67,16 +78,25 @@ export function ColumnTools({ menu, onMenuClose, returnFocus }: Props) {
               finalFocus={returnFocus}
               className="min-w-40 rounded-md border bg-popover p-1 text-popover-foreground shadow-md outline-none"
             >
-              {menu && (
+              {menu && result && (
                 <>
-                  <Menu.Item className={itemClass} onClick={() => sortBy(menu.column.name, "asc")}>
+                  <Menu.Item
+                    className={itemClass}
+                    onClick={() => sortBy(result.id, menu.column.name, "asc")}
+                  >
                     Sort ascending
                   </Menu.Item>
-                  <Menu.Item className={itemClass} onClick={() => sortBy(menu.column.name, "desc")}>
+                  <Menu.Item
+                    className={itemClass}
+                    onClick={() => sortBy(result.id, menu.column.name, "desc")}
+                  >
                     Sort descending
                   </Menu.Item>
                   {sorted && (
-                    <Menu.Item className={itemClass} onClick={() => sortBy(menu.column.name, null)}>
+                    <Menu.Item
+                      className={itemClass}
+                      onClick={() => sortBy(result.id, menu.column.name, null)}
+                    >
                       Clear sort
                     </Menu.Item>
                   )}
@@ -93,10 +113,18 @@ export function ColumnTools({ menu, onMenuClose, returnFocus }: Props) {
           </Menu.Positioner>
         </Menu.Portal>
       </Menu.Root>
-      <Dialog open={dialog !== null} onOpenChange={(next) => next || close()}>
+      <Dialog open={shownDialog !== null} onOpenChange={(next) => next || close()}>
         <DialogContent finalFocus={returnFocus}>
-          {dialog?.kind === "filter" && <FilterForm column={dialog.column} onDone={close} />}
-          {dialog?.kind === "stats" && <ColumnStats column={dialog.column} onDone={close} />}
+          {shownDialog?.kind === "filter" && (
+            <FilterForm
+              column={shownDialog.column}
+              resultId={shownDialog.result.id}
+              onDone={close}
+            />
+          )}
+          {shownDialog?.kind === "stats" && (
+            <ColumnStats column={shownDialog.column} result={shownDialog.result} onDone={close} />
+          )}
         </DialogContent>
       </Dialog>
     </>
@@ -105,7 +133,15 @@ export function ColumnTools({ menu, onMenuClose, returnFocus }: Props) {
 
 type TextKind = "contains" | "equals" | "blank";
 
-function FilterForm({ column, onDone }: { column: Column; onDone: () => void }) {
+function FilterForm({
+  column,
+  resultId,
+  onDone,
+}: {
+  column: Column;
+  resultId: number;
+  onDone: () => void;
+}) {
   const id = useId();
   const kind = statsKind(column.type);
   const ranged = kind === "number" || kind === "temporal";
@@ -122,15 +158,17 @@ function FilterForm({ column, onDone }: { column: Column; onDone: () => void }) 
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (ranged && mode === "range" && !from && !to) removeFilter(column.name);
+    if (ranged && mode === "range" && !from && !to) removeFilter(resultId, column.name);
     else if (ranged) {
       applyFilter(
+        resultId,
         mode === "blank"
           ? { column: column.name, kind: "blank" }
           : { column: column.name, kind: "range", from, to, temporal: kind === "temporal" },
       );
     } else {
       applyFilter(
+        resultId,
         textKind === "blank"
           ? { column: column.name, kind: "blank" }
           : { column: column.name, kind: textKind, value },
@@ -208,7 +246,7 @@ function FilterForm({ column, onDone }: { column: Column; onDone: () => void }) 
             variant="ghost"
             className="mr-auto"
             onClick={() => {
-              removeFilter(column.name);
+              removeFilter(resultId, column.name);
               onDone();
             }}
           >
@@ -222,20 +260,29 @@ function FilterForm({ column, onDone }: { column: Column; onDone: () => void }) 
   );
 }
 
-function ColumnStats({ column, onDone }: { column: Column; onDone: () => void }) {
+function ColumnStats({
+  column,
+  result,
+  onDone,
+}: {
+  column: Column;
+  result: Result;
+  onDone: () => void;
+}) {
   const [state, setState] = useState<{ stats: ResultColumnStats } | { error: string } | "loading">(
     "loading",
   );
   useEffect(() => {
+    if (getGridToolTarget() !== result.id) return;
     let current = true;
-    loadResultColumnStats(viewSql(getGridView()), column.name, column.type).then(
+    loadResultColumnStats(result.sql, column.name, column.type).then(
       (stats) => current && setState({ stats }),
       (error: unknown) => current && setState({ error: String(error) }),
     );
     return () => {
       current = false;
     };
-  }, [column]);
+  }, [column, result]);
 
   return (
     <>
@@ -247,7 +294,7 @@ function ColumnStats({ column, onDone }: { column: Column; onDone: () => void })
           `Couldn't work out statistics: ${state.error.split("\n")[0]}`}
       </p>
       {typeof state === "object" && "stats" in state && (
-        <StatsView column={column.name} stats={state.stats} onDone={onDone} />
+        <StatsView column={column.name} resultId={result.id} stats={state.stats} onDone={onDone} />
       )}
       <div className="flex justify-end">
         <DialogClose render={<Button variant="outline" />}>Close</DialogClose>
@@ -258,10 +305,12 @@ function ColumnStats({ column, onDone }: { column: Column; onDone: () => void })
 
 function StatsView({
   column,
+  resultId,
   stats,
   onDone,
 }: {
   column: string;
+  resultId: number;
   stats: ResultColumnStats;
   onDone: () => void;
 }) {
@@ -275,7 +324,10 @@ function StatsView({
   if (stats.max !== null) facts.push(["Largest", stats.max]);
   const highest = Math.max(1, ...stats.histogram.map((bin) => bin.count));
   const filterOn = (value: string | null) => {
-    applyFilter(value === null ? { column, kind: "blank" } : { column, kind: "equals", value });
+    applyFilter(
+      resultId,
+      value === null ? { column, kind: "blank" } : { column, kind: "equals", value },
+    );
     onDone();
   };
   return (
