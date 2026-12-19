@@ -63,7 +63,7 @@ test.describe("Sorting, filtering and searching results", () => {
       `ORDER BY "id" DESC`,
     );
 
-    await page.getByRole("button", { name: "Clear all" }).click();
+    await page.getByRole("button", { name: "Clear all", exact: true }).click();
     await expect(grid(page)).toHaveAttribute("aria-rowcount", "21");
     await expect(chips(page)).toHaveCount(0);
     await expect(header(page, "id")).not.toHaveAttribute("aria-sort");
