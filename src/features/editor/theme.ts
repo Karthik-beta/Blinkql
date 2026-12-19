@@ -39,6 +39,13 @@ const chrome = EditorView.theme({
     backgroundColor: "var(--accent)",
     color: "var(--foreground)",
   },
+  "@media (pointer: coarse)": {
+    '.cm-tooltip-autocomplete [role="option"]': {
+      minWidth: "44px",
+      minHeight: "44px",
+      alignContent: "center",
+    },
+  },
 });
 
 const highlight = HighlightStyle.define([

@@ -14,7 +14,7 @@ function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-lg border bg-popover p-4 text-popover-foreground text-xs shadow-lg outline-none transition-[opacity,scale] duration-(--duration-base) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0",
+          "fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-lg border bg-popover p-4 text-popover-foreground text-xs shadow-lg outline-none transition-[opacity,scale] duration-(--duration-base) data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 pointer-coarse:max-h-[calc(100dvh-2rem)] pointer-coarse:overflow-y-auto",
           className,
         )}
         {...props}

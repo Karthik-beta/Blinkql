@@ -29,6 +29,16 @@ async function expectOnScreen(locator: Locator, width: number) {
   return box;
 }
 
+async function expectTouchTargets(controls: Locator, width: number) {
+  const targets = await controls.all();
+  expect(targets.length, `Touch targets for ${controls}`).toBeGreaterThan(0);
+  for (const target of targets) {
+    const box = await expectOnScreen(target, width);
+    expect(box.width, `${target} width`).toBeGreaterThanOrEqual(44);
+    expect(box.height, `${target} height`).toBeGreaterThanOrEqual(44);
+  }
+}
+
 /**
  * Layout tests for phone and tablet widths, for one system colour scheme. Each
  * `small-screens.<scheme>.spec.ts` file applies `colorSchemeOptions()` at the top level (it sets
@@ -45,6 +55,7 @@ export function smallScreenTests(colorScheme: "light" | "dark") {
       }) => {
         test.setTimeout(60_000);
         await page.goto("/app/");
+        expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
 
         // The sidebar waits behind the Tables button, so the workspace has the whole width.
         await expect(page.getByRole("complementary", { name: "Tables" })).toBeHidden();
@@ -65,9 +76,34 @@ export function smallScreenTests(colorScheme: "light" | "dark") {
         await expectOnScreen(page.getByRole("button", { name: "Export as HTML report" }), width);
         await expectOnScreen(page.getByRole("button", { name: "Share" }), width);
         await expectOnScreen(page.getByRole("textbox", { name: "SQL editor" }), width);
+        const workspace = page.getByRole("main", { name: "Workspace" });
+        await expectTouchTargets(banner.getByRole("button"), width);
+        await expectTouchTargets(workspace.getByRole("button"), width);
+        await expectTouchTargets(workspace.getByRole("tab"), width);
         await expectNoSidewaysScroll(page);
         const { violations } = await makeAxeBuilder().analyze();
         expect(violations).toEqual([]);
+
+        await banner.getByRole("button", { name: /^Commands/ }).tap();
+        const commands = page.getByRole("dialog", { name: "Commands" });
+        await expect(commands).toBeVisible();
+        await animationsFinished(page);
+        await expectTouchTargets(commands.getByRole("combobox"), width);
+        await expectTouchTargets(commands.getByRole("option", { name: "New query tab" }), width);
+        await page.keyboard.press("Escape");
+        await expect(commands).toBeHidden();
+
+        await workspace
+          .getByRole("button", { name: "New tab" })
+          .tap({ position: { x: 36, y: 36 } });
+        const tab = workspace.getByRole("tab", { name: "Query 2" });
+        const close = tab.getByTitle("Close tab");
+        const tabBox = await expectOnScreen(tab, width);
+        const closeBox = await expectOnScreen(close, width);
+        expect(closeBox.x - tabBox.x).toBeGreaterThanOrEqual(44);
+        await expectTouchTargets(close, width);
+        await close.tap({ position: { x: 36, y: 36 } });
+        await expect(tab).toBeHidden();
       });
 
       test("opens the sheet by touch and restores focus when it closes", async ({
@@ -79,7 +115,8 @@ export function smallScreenTests(colorScheme: "light" | "dark") {
         await page.goto("/app/");
 
         const open = page.getByRole("button", { name: "Tables" });
-        await open.tap();
+        await expectTouchTargets(open, width);
+        await open.tap({ position: { x: 20, y: 36 } });
         const sheet = page.getByRole("dialog", { name: "Tables and queries" });
         await expect(sheet).toBeVisible();
         await expect(sheet.getByRole("complementary", { name: "Tables" })).toBeVisible();
@@ -90,14 +127,16 @@ export function smallScreenTests(colorScheme: "light" | "dark") {
         if (!box) throw new Error("Sheet not shown");
         expect(box.x).toBe(0);
         expect(box.width).toBeLessThanOrEqual(width - 48);
+        await expectTouchTargets(sheet.getByRole("button"), width);
+        await expectTouchTargets(sheet.getByRole("searchbox", { name: "Search history" }), width);
         const { violations } = await makeAxeBuilder().analyze();
         expect(violations).toEqual([]);
 
-        await sheet.getByRole("button", { name: "Close" }).tap();
+        await sheet.getByRole("button", { name: "Close" }).tap({ position: { x: 20, y: 36 } });
         await expect(sheet).toBeHidden();
         await expect(open).toBeFocused();
 
-        await open.tap();
+        await open.press("Enter");
         await expect(sheet).toBeVisible();
         await page.keyboard.press("Escape");
         await expect(sheet).toBeHidden();
@@ -124,10 +163,21 @@ export function smallScreenTests(colorScheme: "light" | "dark") {
         const sheet = page.getByRole("dialog", { name: "Tables and queries" });
         await sheet.getByRole("button", { name: "Load sample data" }).click();
         const samples = page.getByRole("dialog", { name: "Load sample data" });
+        await expect(samples).toBeVisible();
+        await animationsFinished(page);
         await expectOnScreen(samples, width);
+        await expectTouchTargets(samples.getByRole("button"), width);
         await samples.getByRole("button", { name: /^Quality checks/ }).click();
         await expect(samples).toBeHidden({ timeout: SAMPLE_TIMEOUT });
-        await expect(sheet.getByRole("treeitem", { name: /^quality_checks/ })).toBeVisible();
+        const table = sheet.getByRole("treeitem", { name: /^quality_checks/ });
+        await expect(table).toBeVisible();
+        await animationsFinished(page);
+        const showColumns = table.getByTitle("Show columns and their statistics");
+        await expectTouchTargets(showColumns, width);
+        await expectTouchTargets(table.getByRole("button"), width);
+        await showColumns.tap({ position: { x: 36, y: 36 } });
+        await expect(table).toHaveAttribute("aria-expanded", "true");
+        await expectTouchTargets(table.getByRole("treeitem").first(), width);
         await sheet.getByRole("button", { name: "Close" }).click();
         await expect(sheet).toBeHidden();
 
@@ -143,6 +193,10 @@ export function smallScreenTests(colorScheme: "light" | "dark") {
         const queryBox = await expectOnScreen(page.getByRole("region", { name: "Query" }), width);
         const gridBox = await expectOnScreen(grid, width);
         expect(gridBox.y).toBeGreaterThanOrEqual(queryBox.y + queryBox.height);
+        await expectTouchTargets(
+          page.getByRole("searchbox", { name: "Search the results" }),
+          width,
+        );
         await expectNoSidewaysScroll(page);
 
         await page.getByRole("button", { name: "Chart", exact: true }).click();
@@ -151,7 +205,9 @@ export function smallScreenTests(colorScheme: "light" | "dark") {
         });
         await expect(chart).toBeVisible({ timeout: SAMPLE_TIMEOUT });
         await expectOnScreen(chart, width);
-        await expectOnScreen(page.getByLabel("Chart type"), width);
+        const chartPanel = page.getByRole("region", { name: "Chart" });
+        await expectTouchTargets(chartPanel.getByRole("combobox"), width);
+        await expectTouchTargets(chartPanel.getByRole("button"), width);
         await expectNoSidewaysScroll(page);
       });
 
@@ -167,17 +223,32 @@ export function smallScreenTests(colorScheme: "light" | "dark") {
         const tables = page.getByRole("button", { name: "Tables" });
         await tables.click();
         const sheet = page.getByRole("dialog", { name: "Tables and queries" });
-        await sheet.getByRole("button", { name: "Load sample data" }).click();
-        const samples = page.getByRole("dialog", { name: "Load sample data" });
-        await samples.getByRole("button", { name: /^Plants/ }).click();
-        await expect(samples).toBeHidden({ timeout: SAMPLE_TIMEOUT });
-        await sheet.getByRole("button", { name: "Show rows of plants" }).click();
+        const [chooser] = await Promise.all([
+          page.waitForEvent("filechooser"),
+          sheet.getByRole("button", { name: "Import files" }).tap({ position: { x: 36, y: 36 } }),
+        ]);
+        await chooser.setFiles({
+          name: "readings.csv",
+          mimeType: "text/csv",
+          buffer: Buffer.from("id,reading\n1,10\n2,12\n"),
+        });
+        const table = sheet.getByRole("treeitem", { name: /^readings/ });
+        await expect(table).toBeVisible({ timeout: SAMPLE_TIMEOUT });
+        await expect(
+          table.getByRole("button", { name: "Convert readings to Parquet" }),
+        ).toBeVisible();
+        await expectTouchTargets(table.getByRole("button"), width);
+        await table
+          .getByRole("button", { name: "Show rows of readings" })
+          .tap({ position: { x: 36, y: 36 } });
 
         await expect(sheet).toBeHidden();
         await expect(tables).toBeFocused();
-        await expect(page.getByRole("grid", { name: "Results" })).toBeVisible({
-          timeout: SAMPLE_TIMEOUT,
-        });
+        await expect(page.getByRole("grid", { name: "Results" })).toHaveAttribute(
+          "aria-rowcount",
+          "3",
+          { timeout: SAMPLE_TIMEOUT },
+        );
       });
     });
   }
@@ -200,6 +271,10 @@ export function smallScreenTests(colorScheme: "light" | "dark") {
       await expect(sheet).toBeHidden();
       await expect(sidebar).toBeVisible();
       await expect(workspace).toBeFocused();
+      await expect(workspace.getByRole("button", { name: "Run", exact: true })).toHaveCSS(
+        "height",
+        "28px",
+      );
 
       await page.setViewportSize(tablet);
       await expect(tables).toHaveAttribute("aria-expanded", "false");
