@@ -44,7 +44,7 @@ export const defectPareto: Template = {
     count(*) AS checks,
     count(DISTINCT ${t.col("checks", "machine")}) AS machines
   FROM ${t.table("checks")}
-  WHERE NULLIF(trim(${defect}), '') IS NOT NULL AND ${rejected} > 0
+  WHERE NULLIF(trim(CAST(${defect} AS VARCHAR), E' \\t\\n\\r'), '') IS NOT NULL AND ${rejected} > 0
   GROUP BY 1
 )
 SELECT
