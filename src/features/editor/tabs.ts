@@ -1,6 +1,6 @@
 // The query tabs: each has its own SQL and parameter values. The editor shows the active one.
 // Each browser tab keeps its own set in local storage across reloads.
-import { writeDeviceStorage } from "@/lib/device-storage";
+import { TAB_SNAPSHOT_PREFIX, writeDeviceStorage } from "@/lib/device-storage";
 
 export type QueryTab = {
   id: string;
@@ -13,7 +13,7 @@ export type QueryTab = {
 export type Tabs = { tabs: QueryTab[]; activeId: string };
 
 const KEY = "blinkql-tabs";
-const PREFIX = `${KEY}:`;
+const PREFIX = TAB_SNAPSHOT_PREFIX;
 const SESSION_KEY = `${KEY}-session`;
 const SAVED_SETS = 10;
 

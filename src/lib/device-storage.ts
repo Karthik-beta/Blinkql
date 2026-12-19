@@ -1,6 +1,7 @@
 // A workbench holds a shared lock until it stops writing. Clearing data takes the exclusive
 // lock, so it can drain writes in open tabs and keep new tabs from reading a half-cleared store.
 const LOCK = "blinkql-device-storage";
+export const TAB_SNAPSHOT_PREFIX = "blinkql-tabs:";
 const GENERATION = "blinkql-device-storage-generation";
 const RESET_WAIT_MS = 30_000;
 
@@ -210,7 +211,19 @@ export async function withDeviceStorageReset(clear: () => Promise<void>): Promis
   pause("clearing");
   let marked = false;
   const clearing = locks.request(LOCK, { signal }, async () => {
-    await prepared;
+    const previous = await prepared;
+    const { held = [], pending = [] } = await locks.query();
+    const participants = [...previous, ...held, ...pending].filter(({ name }) => name === LOCK);
+    // Older editors reserve their snapshot but never pause for a device reset.
+    if (
+      held.some(
+        ({ name, clientId }) =>
+          name?.startsWith(TAB_SNAPSHOT_PREFIX) &&
+          !participants.some((request) => request.clientId === clientId),
+      )
+    ) {
+      throw new Error("Close any older Blinkql tabs or windows and try again.");
+    }
     // This changes only under the exclusive lock, before any store is cleared.
     localStorage.setItem(GENERATION, crypto.randomUUID());
     marked = true;
@@ -220,8 +233,9 @@ export async function withDeviceStorageReset(clear: () => Promise<void>): Promis
   // can then tell whether clearing began or the waiting request was aborted.
   const prepared = locks
     .query()
-    .then(() => {
+    .then(({ held = [] }) => {
       if (!signal.aborted) storage.bus.postMessage("clear");
+      return held;
     })
     .finally(storage.drain);
   try {

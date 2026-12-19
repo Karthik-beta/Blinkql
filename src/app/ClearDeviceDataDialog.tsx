@@ -53,7 +53,8 @@ export function ClearDeviceDataDialog({
         <DialogDescription>
           This permanently deletes Blinkql's kept file copies, query history, saved queries, query
           tabs and parameters, chart presets, and preferences in this browser profile. Open tabs
-          running this version of Blinkql restart with nothing loaded.
+          running this version of Blinkql restart with nothing loaded. Close windows running an
+          older version before clearing.
           {confirmingRetry && " This also clears any work saved since the last attempt."}
         </DialogDescription>
         {failure && !confirmingRetry && (

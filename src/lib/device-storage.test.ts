@@ -53,7 +53,7 @@ function deviceLocks() {
       return promise;
     },
   );
-  return { request, query: vi.fn(async () => ({})) };
+  return { request, query: vi.fn<() => Promise<LockManagerSnapshot>>(async () => ({})) };
 }
 
 async function setup() {
@@ -190,6 +190,26 @@ describe("device storage coordination", () => {
     await Promise.all([resetting, waiting]);
     expect(clear).toHaveBeenCalledOnce();
     expect(deferredWrite).not.toHaveBeenCalled();
+  });
+
+  it("leaves storage intact until a non-participating editor closes", async () => {
+    const { device, locks, local, open } = await setup();
+    open();
+    await setImmediate();
+    const snapshot = { name: "blinkql-tabs:older-editor", clientId: "legacy" };
+    locks.query.mockResolvedValueOnce({}).mockResolvedValueOnce({ held: [snapshot] });
+    const clear = vi.fn(async () => {});
+
+    await expect(device.withDeviceStorageReset(clear)).rejects.toThrow("Close any older Blinkql");
+    expect(local.getItem(GENERATION)).toBe("original-generation");
+    expect(clear).not.toHaveBeenCalled();
+    await setImmediate();
+
+    const cooperating = { name: LOCK, clientId: snapshot.clientId };
+    locks.query.mockResolvedValueOnce({ held: [cooperating] });
+    locks.query.mockResolvedValueOnce({ held: [snapshot] });
+    await device.withDeviceStorageReset(clear);
+    expect(clear).toHaveBeenCalledOnce();
   });
 
   it("keeps queued writes when a peer holding shared access causes the reset to time out", async () => {
