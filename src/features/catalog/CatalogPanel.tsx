@@ -568,10 +568,12 @@ export type CatalogHandle = {
 export function CatalogPanel({
   ref,
   onSummarise,
+  onClearDeviceData,
 }: {
   ref?: Ref<CatalogHandle>;
   /** Opens "Group and summarise" for a table, from its button or the S key. */
   onSummarise?: (table: string) => void;
+  onClearDeviceData?: () => void;
 }) {
   const catalog = useSyncExternalStore(subscribeToCatalog, getCatalog);
   const input = useRef<HTMLInputElement>(null);
@@ -756,6 +758,11 @@ export function CatalogPanel({
           <p>This browser can't keep these files, so their tables will be gone after a reload.</p>
         )}
       </div>
+      {onClearDeviceData && (
+        <Button variant="link" size="sm" className="self-start px-0" onClick={onClearDeviceData}>
+          Clear all data on this device
+        </Button>
+      )}
 
       {catalog.failures.length > 0 && (
         <ul role="alert" className="flex flex-col gap-1 text-destructive text-xs">

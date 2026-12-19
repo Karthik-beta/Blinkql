@@ -61,6 +61,19 @@ function tables(page: Page) {
   return page.getByRole("tree", { name: "Tables" }).getByRole("treeitem");
 }
 
+function storedManifest(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    try {
+      const datasets = await root.getDirectoryHandle("datasets");
+      return (await (await datasets.getFileHandle("manifest.json")).getFile()).text();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "NotFoundError") return "";
+      throw error;
+    }
+  });
+}
+
 async function runSql(page: Page, sql: string) {
   await page.getByRole("textbox", { name: "SQL editor" }).click();
   await page.keyboard.press("ControlOrMeta+a");
@@ -110,15 +123,7 @@ test.describe("database files", () => {
     await page.getByLabel("Import files").setInputFiles(shopDatabase);
     await expect(tables(page).filter({ hasText: /^customers_2 DuckDB/ })).toBeVisible();
     // The copy is kept in the background.
-    const manifest = () =>
-      page.evaluate(async () => {
-        const root = await navigator.storage.getDirectory();
-        const datasets = await root.getDirectoryHandle("datasets", { create: true });
-        return datasets.getFileHandle("manifest.json").then(
-          async (handle) => (await handle.getFile()).text(),
-          () => "",
-        );
-      });
+    const manifest = () => storedManifest(page);
     await expect.poll(manifest).toContain('"name":"shop.duckdb"');
     await page.getByRole("button", { name: "Forget order_items" }).click();
     await expect.poll(manifest).not.toContain('"name":"order_items"');
@@ -129,6 +134,55 @@ test.describe("database files", () => {
     });
     await runSql(page, "SELECT name FROM customers_2 ORDER BY id");
     await expect(cells(page)).toHaveText(["Asha", "Ben"]);
+  });
+
+  test("waits for a DuckDB manifest update to finish before clearing device data", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName === "webkit", "Playwright's WebKit cannot write kept files in OPFS.");
+    await openWorkbench(page);
+    await page.getByLabel("Import files").setInputFiles(shopDatabase);
+    await expect.poll(() => storedManifest(page)).toContain('"name":"shop.duckdb"');
+
+    await page.evaluate(() => {
+      const close = FileSystemWritableFileStream.prototype.close;
+      FileSystemWritableFileStream.prototype.close = async function () {
+        await new Promise<void>((release) => {
+          window.addEventListener("finish-test-manifest", () => release(), { once: true });
+          document.documentElement.dataset.manifestClose = "waiting";
+        });
+        await close.call(this);
+      };
+    });
+    await page.getByRole("button", { name: "Forget order_items" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-manifest-close", "waiting");
+
+    await page.getByRole("button", { name: "Clear all data on this device" }).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Clear all data", exact: true })
+      .click();
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const { pending } = await navigator.locks.query();
+          return pending?.some(
+            ({ name, mode }) => name === "blinkql-device-storage" && mode === "exclusive",
+          );
+        }),
+      )
+      .toBe(true);
+    expect(
+      await page.evaluate(() => localStorage.getItem("blinkql-device-storage-generation")),
+    ).toBeNull();
+
+    await Promise.all([
+      page.waitForEvent("framenavigated", { predicate: (frame) => frame === page.mainFrame() }),
+      page.evaluate(() => window.dispatchEvent(new Event("finish-test-manifest"))),
+    ]);
+    await expect(page.getByText(/^No tables yet/)).toBeVisible();
+    expect(await storedManifest(page)).toBe("");
   });
 
   test("imports a DuckDB database named .db", async ({ page }) => {

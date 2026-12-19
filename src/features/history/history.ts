@@ -3,6 +3,7 @@
 // is recorded. Components read this with useSyncExternalStore.
 import { parseEngineError } from "@/features/results/engine-error";
 import { getQueryRun, type QueryRun, subscribeToQueryRun } from "@/features/results/query-run";
+import { writeDeviceStorage } from "@/lib/device-storage";
 import { indexedDbStore, type KeyValueStore, memoryStore } from "./storage";
 
 export const HISTORY_LIMIT = 500;
@@ -94,7 +95,7 @@ function record(run: QueryRun): void {
  * until resetHistory().
  */
 export function startHistory(into?: KeyValueStore): Promise<void> {
-  started ??= (async () => {
+  started ??= writeDeviceStorage(async () => {
     const opened =
       into ??
       (typeof indexedDB === "undefined"
@@ -123,7 +124,7 @@ export function startHistory(into?: KeyValueStore): Promise<void> {
       last = run;
       record(run);
     });
-  })();
+  });
   return started;
 }
 
