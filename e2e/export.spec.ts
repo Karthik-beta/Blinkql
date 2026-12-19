@@ -22,8 +22,9 @@ async function runSql(page: Page, sql: string, rowCount: number) {
   await page.goto("/app/");
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
   const editor = page.getByRole("textbox", { name: "SQL editor" });
+  // A click puts the caret inside the shadow-root editor in WebKit.
   await editor.click();
-  await editor.pressSequentially(sql);
+  await page.keyboard.insertText(sql);
   await expect(editor).toHaveText(sql);
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(results(page)).toHaveAttribute("aria-rowcount", String(rowCount + 1), {
@@ -324,9 +325,15 @@ test.describe("Export", () => {
 /** The top-left pixel of `image` and the page's background, as [r, g, b, a]. */
 async function chartCorner(image: HTMLImageElement) {
   await image.decode();
-  // Sample an explicitly decoded bitmap. WebKit CI sometimes read a blank pixel when cropping
-  // directly from the image element, even though the report's PNG had the correct opaque pixel.
-  const bitmap = await createImageBitmap(image);
+  const prefix = "data:image/png;base64,";
+  if (!image.currentSrc.startsWith(prefix))
+    throw new Error("The report chart must be an embedded PNG");
+  // WebKit can return a transparent bitmap from the image element after switching color schemes.
+  // Decode the displayed chart's PNG bytes independently of that image element's backing store.
+  const bytes = Uint8Array.from(atob(image.currentSrc.slice(prefix.length)), (c) =>
+    c.charCodeAt(0),
+  );
+  const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
   const canvas = document.createElement("canvas");
   canvas.width = 1;
   canvas.height = 1;
