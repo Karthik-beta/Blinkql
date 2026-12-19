@@ -1,7 +1,8 @@
 // biome-ignore-all lint/a11y/useSemanticElements: a virtualized grid can't be a <table>; it positions its rows itself, so it uses ARIA grid roles
 // biome-ignore-all lint/a11y/useFocusableInteractive: the grid keeps the focus and points at the active cell with aria-activedescendant, so rows and cells take none
+import { Menu } from "@base-ui/react/menu";
 import type { DataType } from "apache-arrow";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -38,7 +39,7 @@ import {
 import { getResult, type Result, readCell, subscribeToResult } from "./result-store";
 import { type Cell, selectionBounds, selectionText } from "./selection";
 
-/** The height of the header row and of every row, its bottom border included, in px. */
+/** The height of each data row, its bottom border included, in px. */
 export const ROW_HEIGHT = 24;
 
 /**
@@ -57,10 +58,21 @@ const MAX_COLUMN_CHARS = 50;
 
 /** A cell's horizontal padding and right border, in px: `px-2` and `border-r`. */
 const CELL_CHROME_PX = 17;
+const COLUMN_MENU_PX = 24;
+const TOUCH_COLUMN_MENU_PX = 44;
+const coarsePointer = "(any-pointer: coarse)";
+
+function subscribeToCoarsePointer(listener: () => void): () => void {
+  const query = matchMedia(coarsePointer);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+}
+
+const hasCoarsePointer = () => matchMedia(coarsePointer).matches;
 
 /** The widest a column is fitted to its content, in characters, and the narrowest it's resized to. */
 const MAX_FIT_CHARS = 200;
-const MIN_COLUMN_PX = 32;
+const MIN_COLUMN_WITHOUT_MENU_PX = 32;
 
 /** How far Alt+Left and Alt+Right resize a column, in px. */
 const RESIZE_STEP_PX = 16;
@@ -109,17 +121,17 @@ function fittedWidth(
     const text = readCell(row, column);
     chars = Math.max(chars, text === null ? "NULL".length : display(text).length);
   }
-  return `calc(${Math.min(chars, maxChars)}ch + ${CELL_CHROME_PX}px)`;
+  return `calc(${Math.min(chars, maxChars)}ch + ${CELL_CHROME_PX}px + var(--column-menu-size))`;
 }
 
 /**
  * How far the rows move per pixel scrolled: 1, unless the result is taller than
  * MAX_SCROLL_HEIGHT. The ratio makes the bottom of the scrolling area show the last row.
  */
-export function scrollScale(viewport: number, rowCount: number): number {
+export function scrollScale(viewport: number, rowCount: number, headerHeight = ROW_HEIGHT): number {
   const rowsHeight = rowCount * ROW_HEIGHT;
   if (rowsHeight <= MAX_SCROLL_HEIGHT) return 1;
-  return (ROW_HEIGHT + rowsHeight - viewport) / (ROW_HEIGHT + MAX_SCROLL_HEIGHT - viewport);
+  return (headerHeight + rowsHeight - viewport) / (headerHeight + MAX_SCROLL_HEIGHT - viewport);
 }
 
 /** The active cell, and the cell the selection runs from to it: itself unless Shift extended it. */
@@ -130,6 +142,7 @@ type Resized = { resultId: number; widths: Record<number, string> };
 
 const cellId = (gridId: string, row: number, column: number) =>
   `${gridId}-${row < 0 ? "h" : row}-${column}`;
+const columnMenuId = (gridId: string, column: number) => `${gridId}-menu-${column}`;
 
 /** Outlines the active cell while the grid has focus, and shades the selected cells. */
 const activeCell =
@@ -139,7 +152,7 @@ const activeCell =
  * Every row takes its columns' widths from the grid's `--columns` property, so resizing a column
  * sets that one property rather than rendering every row again.
  */
-const rowGrid = "grid h-6 grid-cols-(--columns) border-b";
+const rowGrid = "grid grid-cols-(--columns) border-b";
 
 /** Whether `column` is within the selected columns of a row, if any of that row is selected. */
 const isSelected = (column: number, from: number | undefined, to: number | undefined) =>
@@ -200,7 +213,7 @@ const Row = memo(function Row({ top, ...props }: RowProps & { top: number }) {
       role="row"
       // The header is row 1.
       aria-rowindex={props.index + 2}
-      className={`absolute left-0 ${rowGrid}`}
+      className={`absolute left-0 h-6 ${rowGrid}`}
       style={{ top }}
     >
       <RowCells {...props} />
@@ -209,7 +222,9 @@ const Row = memo(function Row({ top, ...props }: RowProps & { top: number }) {
 });
 
 type HeaderRowProps = Omit<RowProps, "index" | "displays"> & {
+  height: number;
   sort: Sort | null;
+  toolsEnabled: boolean;
   /** The id of the text that tells screen readers how to sort, filter and resize a column. */
   resizeHintId: string;
   onResizeStart: (event: ReactPointerEvent, column: number) => void;
@@ -225,7 +240,9 @@ function SortArrow({ direction }: { direction: SortDirection }) {
 
 function HeaderRow({
   columns,
+  height,
   sort,
+  toolsEnabled,
   gridId,
   activeColumn,
   selectedFrom,
@@ -236,13 +253,14 @@ function HeaderRow({
 }: HeaderRowProps) {
   return (
     <div role="rowgroup" className="sticky top-0 z-10">
-      <div role="row" aria-rowindex={1} className={`${rowGrid} bg-chrome`}>
+      <div role="row" aria-rowindex={1} className={`${rowGrid} bg-chrome`} style={{ height }}>
         {columns.map((column, columnIndex) => (
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: see RowCells
             key={columnIndex}
             id={cellId(gridId, -1, columnIndex)}
             role="columnheader"
+            aria-label={column.name}
             aria-colindex={columnIndex + 1}
             aria-selected={isSelected(columnIndex, selectedFrom, selectedTo)}
             aria-sort={sort?.column === column.name ? ariaSort[sort.direction] : undefined}
@@ -251,24 +269,35 @@ function HeaderRow({
             data-row={-1}
             data-column={columnIndex}
             data-active={activeColumn === columnIndex || undefined}
-            className={`relative truncate border-r px-2 font-medium leading-[23px] outline-ring ${alignment(column.type)} ${activeCell}`}
+            className={`group/header relative flex border-r pr-1.5 pl-2 font-medium leading-[23px] outline-ring any-pointer-coarse:pr-2 ${alignment(column.type)} ${activeCell}`}
           >
-            {/* For the mouse, as is right-clicking for the menu; the keyboard uses the hint's keys. */}
-            <span
-              data-sort
-              title="Click to sort, right-click for more"
-              className="cursor-pointer hover:underline"
-            >
-              {column.name}
+            <span className="min-w-0 flex-1 self-center truncate">
+              <span
+                data-sort={toolsEnabled || undefined}
+                title={toolsEnabled ? "Click to sort, right-click for more" : column.name}
+                className={toolsEnabled ? "cursor-pointer hover:underline" : undefined}
+              >
+                {column.name}
+              </span>
+              {sort?.column === column.name && <SortArrow direction={sort.direction} />}
             </span>
-            {sort?.column === column.name && <SortArrow direction={sort.direction} />}
-            {/* For the mouse; the keyboard resizes with Alt+arrows, as the hint says. */}
+            <Menu.Trigger
+              id={columnMenuId(gridId, columnIndex)}
+              data-menu-column={columnIndex}
+              aria-label={`Column options for ${column.name}`}
+              disabled={!toolsEnabled}
+              tabIndex={-1}
+              className="grid size-(--column-menu-size) shrink-0 place-items-center rounded-sm outline-ring group-hover/header:opacity-100 group-focus-within/header:opacity-100 group-focus:group-data-active/header:opacity-100 hover:bg-accent focus-visible:-outline-offset-2 focus-visible:outline-2 disabled:text-muted-foreground aria-expanded:opacity-100 any-pointer-coarse:rounded-none [@media(hover:hover)_and_(not_(any-pointer:coarse))]:opacity-0"
+            >
+              <ChevronDown aria-hidden className="size-3.5" />
+            </Menu.Trigger>
+            {/* Drag this edge with a pointer or use Alt+arrows from the grid. */}
             <div
               aria-hidden
               title="Drag to resize, double-click to fit"
               onPointerDown={(event) => onResizeStart(event, columnIndex)}
               onDoubleClick={() => onFit(columnIndex)}
-              className="absolute inset-y-0 right-0 w-1.5 cursor-col-resize hover:bg-ring"
+              className="absolute inset-y-0 right-0 w-1.5 touch-none cursor-col-resize hover:bg-ring"
             />
           </div>
         ))}
@@ -279,26 +308,33 @@ function HeaderRow({
 
 /**
  * The rows in view, plus OVERSCAN either side, for a grid scrolled to `offset` unscaled px with a
- * viewport `height` px tall. Every row is ROW_HEIGHT tall, so this is arithmetic: it costs the same
- * at any row count, where a general virtualizer walks every row each time the count changes.
+ * viewport extending `visibleHeight` px below the sticky header. Every data row is ROW_HEIGHT tall,
+ * so the calculation costs the same at any row count.
  */
-function rowsInView(offset: number, height: number, rowCount: number): number[] {
+function rowsInView(offset: number, visibleHeight: number, rowCount: number): number[] {
   if (rowCount === 0) return [];
-  // Row i spans [(i + 1), (i + 2)) * ROW_HEIGHT: the rows start below the header, which stays over
-  // the top row of the viewport. A row is in view if any of it is within [offset, offset + height).
+  // The visible portion of the body spans [offset, offset + visibleHeight).
   const first = Math.max(0, Math.floor(offset / ROW_HEIGHT) - 1 - OVERSCAN);
-  const last = Math.min(rowCount - 1, Math.ceil((offset + height) / ROW_HEIGHT) - 2 + OVERSCAN);
+  const last = Math.min(
+    rowCount - 1,
+    Math.ceil((offset + visibleHeight) / ROW_HEIGHT) - 1 + OVERSCAN,
+  );
   return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => first + i);
 }
 
 /** Scrolls `grid` up or down, if needed, so the whole of `row` is in view below the header. */
-export function revealRow(grid: HTMLElement, row: number, rowCount: number): void {
+export function revealRow(
+  grid: HTMLElement,
+  row: number,
+  rowCount: number,
+  headerHeight = ROW_HEIGHT,
+): void {
   const viewport = grid.clientHeight;
-  const scale = scrollScale(viewport, rowCount);
+  const scale = scrollScale(viewport, rowCount, headerHeight);
   // In unscaled px, as the rows are placed: the scrolled offset and the row's top.
   const offset = grid.scrollTop * scale;
   const top = row * ROW_HEIGHT;
-  const below = viewport - ROW_HEIGHT;
+  const below = viewport - headerHeight;
   // Scaled, a row's position is rounded to whole pixels, so allow one more.
   const slack = scale > 1 ? 1 : 0;
   if (top < offset) grid.scrollTop = Math.floor(top / scale) - slack;
@@ -361,8 +397,9 @@ function move(
  * It's memoized so its parent rendering doesn't render it (P-03). Cells are read from the Arrow
  * result as their rows come into view; nothing is copied (P-02).
  *
- * It's an ARIA grid: the focus stays on the grid, and the active cell, moved with the keyboard or
- * by clicking, is its `aria-activedescendant`. Rows and cells carry their position in the whole
+ * It's an ARIA grid: while navigating cells, focus stays on the grid and its `aria-activedescendant`
+ * points to the active cell. F2 on a header moves focus to its menu button. Rows and cells carry
+ * their position in the whole
  * result, so screen readers announce it even though most rows aren't in the page. Shift extends
  * the selection from the active cell to a block, which Ctrl+C (⌘C) copies as tab-separated text.
  * Columns resize by dragging or double-clicking a header's edge, or with Alt+Left and Alt+Right.
@@ -388,9 +425,16 @@ export const ResultsTable = memo(function ResultsTable() {
   const failed = useSyncExternalStore(subscribeToQueryRun, lastRunFailed);
   const toolTarget = useSyncExternalStore(subscribeToGridResult, getGridToolTarget);
   const toolResult = results?.id === toolTarget ? results : null;
+  const toolResultId = toolResult?.id ?? null;
+  const toolsEnabled = useMemo(() => canUseGridTools(toolResultId), [toolResultId]);
   const sort = useSyncExternalStore(subscribeToGridView, gridSort);
+  const touch = useSyncExternalStore(subscribeToCoarsePointer, hasCoarsePointer);
+  const menuSize = touch ? TOUCH_COLUMN_MENU_PX : COLUMN_MENU_PX;
+  // The touch header has room for the full button and its bottom border.
+  const headerHeight = touch ? menuSize + 1 : ROW_HEIGHT;
   // The column whose menu (sort, filter, statistics) is open.
   const [menu, setMenu] = useState<{ column: number; resultId: number } | null>(null);
+  const menuOpener = useRef<HTMLElement | null>(null);
   const gridId = useId();
   const [stored, setActive] = useState<Active | null>(null);
   // The active cell belongs to the result it was chosen in; a new result starts without one, unless
@@ -450,8 +494,8 @@ export const ResultsTable = memo(function ResultsTable() {
   // has really scrolled. The two are the same unless the result is over MAX_SCROLL_HEIGHT.
   // The scroll event for the reset may come after the new result's first render.
   const scrolled = view.resultId === results?.id ? view.scrollTop : 0;
-  const offset = scrolled * scrollScale(view.height, rowCount);
-  const rows = rowsInView(offset, view.height, rowCount);
+  const offset = scrolled * scrollScale(view.height, rowCount, headerHeight);
+  const rows = rowsInView(offset, view.height - headerHeight, rowCount);
   const bodyHeight = Math.min(rowCount * ROW_HEIGHT, MAX_SCROLL_HEIGHT);
   const activeInPage = active && (active.row < 0 || rows.includes(active.row));
 
@@ -469,7 +513,7 @@ export const ResultsTable = memo(function ResultsTable() {
     setActive({ resultId: results.id, row, column, anchor });
     const grid = gridRef.current;
     if (!grid) return;
-    if (row >= 0) revealRow(grid, row, rowCount);
+    if (row >= 0) revealRow(grid, row, rowCount, headerHeight);
     revealColumn(grid, gridId, column);
   };
 
@@ -494,8 +538,10 @@ export const ResultsTable = memo(function ResultsTable() {
       widths: { ...(previous?.resultId === id && previous.widths), [column]: width },
     }));
   };
-  const resizeTo = (column: number, px: number) =>
-    resize(column, `${Math.max(MIN_COLUMN_PX, Math.round(px))}px`);
+  const resizeTo = (column: number, px: number) => {
+    const width = Math.max(MIN_COLUMN_WITHOUT_MENU_PX, Math.round(px) - menuSize);
+    resize(column, `calc(${width}px + var(--column-menu-size))`);
+  };
   const headerWidth = (column: number) =>
     document.getElementById(cellId(gridId, -1, column))?.offsetWidth ?? 0;
 
@@ -506,12 +552,14 @@ export const ResultsTable = memo(function ResultsTable() {
     const startX = event.clientX;
     const startWidth = headerWidth(column);
     const onMove = (moved: PointerEvent) => resizeTo(column, startWidth + moved.clientX - startX);
-    const onUp = () => {
+    const onEnd = () => {
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
     };
     window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
   };
 
   /** Fits a column to its name and the values of the rows in the page. */
@@ -528,14 +576,33 @@ export const ResultsTable = memo(function ResultsTable() {
     void navigator.clipboard.writeText(selectionText(selection, read));
   };
 
+  const openColumnMenu = (column: number, opener: HTMLElement | null = null) => {
+    if (!results || !canUseGridTools(results.id)) return false;
+    menuOpener.current = opener;
+    setMenu({ column, resultId: results.id });
+    return true;
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
+    // Focus is inside the active header while the user operates its menu button.
+    if (event.target !== event.currentTarget) {
+      if (event.key === "Escape" || event.key === "F2") {
+        event.preventDefault();
+        gridRef.current?.focus();
+      }
+      return;
+    }
     if (!results || !active) return;
     if (
       ((event.altKey && event.key === "ArrowDown") || (event.shiftKey && event.key === "F10")) &&
-      canUseGridTools(results.id)
+      openColumnMenu(active.column)
     ) {
       event.preventDefault();
-      setMenu({ column: active.column, resultId: results.id });
+      return;
+    }
+    if (event.key === "F2" && active.row === -1 && toolsEnabled) {
+      event.preventDefault();
+      document.getElementById(columnMenuId(gridId, active.column))?.focus();
       return;
     }
     const name = results.columns[active.column]?.name;
@@ -556,7 +623,7 @@ export const ResultsTable = memo(function ResultsTable() {
       return;
     }
     const grid = gridRef.current;
-    const page = Math.max(1, Math.floor(((grid?.clientHeight ?? 0) - ROW_HEIGHT) / ROW_HEIGHT));
+    const page = Math.max(1, Math.floor(((grid?.clientHeight ?? 0) - headerHeight) / ROW_HEIGHT));
     const next = move(event, active, { rows: rowCount, columns: results.columns.length, page });
     if (!next) return;
     event.preventDefault();
@@ -566,7 +633,7 @@ export const ResultsTable = memo(function ResultsTable() {
   const onClick = (event: MouseEvent) => {
     const target = event.target as Element;
     const cell = target.closest<HTMLElement>("[data-column]");
-    if (!cell || !results) return;
+    if (!cell || !results || target.closest("[data-menu-column]")) return;
     const column = Number(cell.dataset.column);
     activate(Number(cell.dataset.row), column, event.shiftKey);
     const name = results.columns[column]?.name;
@@ -578,25 +645,49 @@ export const ResultsTable = memo(function ResultsTable() {
   /** Opens a column's menu from its header. */
   const onContextMenu = (event: MouseEvent) => {
     const header = (event.target as Element).closest<HTMLElement>('[role="columnheader"]');
-    if (!header || !results || !canUseGridTools(results.id)) return;
-    event.preventDefault();
+    if (!header) return;
     const column = Number(header.dataset.column);
+    if (!openColumnMenu(column)) return;
+    event.preventDefault();
     activate(-1, column, false);
-    setMenu({ column, resultId: results.id });
   };
 
   const menuFor = menu && toolResult?.id === menu.resultId ? toolResult.columns[menu.column] : null;
+  const onMenuOpenChange = (next: boolean, details: Menu.Root.ChangeEventDetails) => {
+    if (!next) {
+      setMenu(null);
+      return;
+    }
+    const trigger = details.trigger;
+    const column = Number(trigger?.getAttribute("data-menu-column"));
+    if (trigger instanceof HTMLButtonElement && openColumnMenu(column, trigger)) {
+      activate(-1, column, false);
+    } else details.cancel();
+  };
+  const returnFocus = () => {
+    const opener = menuOpener.current;
+    return opener?.isConnected && !opener.matches(":disabled") ? opener : gridRef.current;
+  };
 
   // The same element with or without a result, so the viewport's size is known by the time the
   // first result arrives, and it shows in one render.
   return (
-    <>
+    <Menu.Root
+      open={Boolean(menuFor)}
+      triggerId={menuFor && menu ? columnMenuId(gridId, menu.column) : null}
+      onOpenChange={onMenuOpenChange}
+    >
+      <span id={`${gridId}-options`} hidden>
+        On a column header, F2 focuses its column options button.
+      </span>
       <div
         ref={gridRef}
+        style={{ "--column-menu-size": `${menuSize}px` } as CSSProperties}
         // The grid scrolls itself and keeps the focus; its cells are reached with the arrow keys.
         {...(results && {
           role: "grid",
           "aria-label": "Results",
+          "aria-describedby": toolsEnabled ? `${gridId}-options` : undefined,
           "aria-rowcount": rowCount + 1,
           "aria-colcount": results.columns.length,
           "aria-multiselectable": true,
@@ -620,7 +711,9 @@ export const ResultsTable = memo(function ResultsTable() {
             </span>
             <HeaderRow
               columns={results.columns}
+              height={headerHeight}
               sort={sort}
+              toolsEnabled={toolsEnabled}
               gridId={gridId}
               activeColumn={active?.row === -1 ? active.column : undefined}
               {...selectedIn(-1)}
@@ -651,19 +744,7 @@ export const ResultsTable = memo(function ResultsTable() {
         )}
       </div>
       {/* Outside the grid: its menu and dialogs put elements of their own beside it. */}
-      <ColumnTools
-        result={toolResult}
-        menu={
-          menuFor && menu
-            ? {
-                column: menuFor,
-                anchor: () => document.getElementById(cellId(gridId, -1, menu.column)),
-              }
-            : null
-        }
-        onMenuClose={() => setMenu(null)}
-        returnFocus={gridRef}
-      />
-    </>
+      <ColumnTools result={toolResult} column={menuFor ?? null} returnFocus={returnFocus} />
+    </Menu.Root>
   );
 });
