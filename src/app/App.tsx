@@ -219,13 +219,13 @@ export function App() {
   const tablesButton = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLElement>(null);
 
-  // The sidebar is back beside the workspace, as when a tablet turns sideways, so the sheet is
-  // closed for when the screen narrows again. If the focus was on something that went with the
-  // narrow layout, such as Tables or the sheet, it's put in the workspace instead of being lost.
+  // Close the sheet on widening so it stays closed if the screen narrows again. If resizing
+  // removed the focused control, move focus to Tables or the workspace in the new layout.
   useEffect(() => {
-    if (narrow) return;
-    setSidebarOpen(false);
-    if (focusedAtWidthChange?.isConnected === false) workspace.current?.focus();
+    if (!narrow) setSidebarOpen(false);
+    if (focusedAtWidthChange?.isConnected === false) {
+      (narrow ? tablesButton : workspace).current?.focus();
+    }
     focusedAtWidthChange = null;
   }, [narrow]);
 
@@ -294,7 +294,7 @@ export function App() {
       >
         Skip to the workspace
       </a>
-      <header className="flex h-11 shrink-0 items-center border-b bg-chrome px-4">
+      <header className="flex h-11 shrink-0 items-center border-b bg-chrome px-4 pointer-coarse:h-auto pointer-coarse:py-0.5">
         {narrow && (
           <Button
             ref={tablesButton}
@@ -323,7 +323,7 @@ export function App() {
             {/* Named, because Safari doesn't focus a tapped button for the sheet to go back to. */}
             <SheetContent finalFocus={tablesButton}>
               {/* Lines up with the top bar, so Close is where Tables was. */}
-              <div className="flex h-11 shrink-0 items-center border-b px-4">
+              <div className="flex h-11 shrink-0 items-center border-b px-4 pointer-coarse:h-auto pointer-coarse:py-0.5">
                 <SheetClose render={<Button variant="outline" size="sm" />}>
                   <X data-icon="inline-start" aria-hidden />
                   Close
@@ -386,7 +386,7 @@ export function App() {
           )}
         </main>
       </div>
-      <footer className="flex h-7 shrink-0 items-center gap-2 border-t bg-chrome px-4">
+      <footer className="flex h-7 shrink-0 items-center gap-2 border-t bg-chrome px-4 pointer-coarse:h-auto pointer-coarse:min-h-7 pointer-coarse:flex-wrap pointer-coarse:py-0.5">
         <p
           role="status"
           className={`min-w-0 truncate text-xs ${

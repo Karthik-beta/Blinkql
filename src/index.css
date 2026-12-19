@@ -4,3 +4,18 @@
 @import "@fontsource-variable/atkinson-hyperlegible-next";
 @import "@fontsource-variable/atkinson-hyperlegible-mono";
 @import "./styles/tokens.css";
+
+@media (pointer: coarse) {
+  /* The results grid manages its own row and column sizes. */
+  :where(
+    button,
+    input:not([type="hidden"], [type="file"]),
+    select,
+    textarea,
+    [role="option"],
+    [role="treeitem"]
+  ):not(:where([role="grid"] *)) {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}

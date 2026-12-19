@@ -142,7 +142,7 @@ export function QueryTabs({ ref, panelId }: { ref?: Ref<QueryTabsHandle>; panelI
               aria-keyshortcuts={tabs.length > 1 ? "F2 Delete" : "F2"}
               tabIndex={selected ? 0 : -1}
               title={`${tab.name}. Double-click to rename.`}
-              className={`group flex h-7 max-w-48 shrink-0 items-center gap-1 rounded-t-md border border-b-0 px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/30 ${
+              className={`group flex h-7 max-w-48 shrink-0 items-center gap-1 rounded-t-md border border-b-0 px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/30 pointer-coarse:h-auto ${
                 selected
                   ? "border-border bg-background font-medium"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -151,13 +151,13 @@ export function QueryTabs({ ref, panelId }: { ref?: Ref<QueryTabsHandle>; panelI
               onDoubleClick={() => setRenaming(tab)}
               onKeyDown={(event) => onKeyDown(event, tab, index)}
             >
-              <span className="truncate">{tab.name}</span>
+              <span className="truncate pointer-coarse:min-w-[44px]">{tab.name}</span>
               {tabs.length > 1 && (
                 // Pointer only; from the keyboard, Delete closes the focused tab.
                 <span
                   aria-hidden
                   title="Close tab"
-                  className="rounded-sm p-0.5 opacity-60 hover:bg-muted hover:opacity-100"
+                  className="rounded-sm p-0.5 opacity-60 hover:bg-muted hover:opacity-100 pointer-coarse:grid pointer-coarse:size-[44px] pointer-coarse:shrink-0 pointer-coarse:place-items-center"
                   onClick={(event) => {
                     event.stopPropagation();
                     closeTab(tab.id);

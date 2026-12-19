@@ -143,7 +143,7 @@ export function QueryPanel({ ref, onRestart }: Props) {
 
   return (
     <section aria-label="Query" className="flex min-h-0 flex-col">
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b bg-chrome pr-2">
+      <div className="flex h-9 shrink-0 items-center gap-2 border-b bg-chrome pr-2 pointer-coarse:h-auto pointer-coarse:py-0.5">
         <QueryTabs ref={tabs} panelId={panelId} />
         {running && (
           <Button variant="outline" aria-keyshortcuts="Escape" onClick={cancelQuery}>
