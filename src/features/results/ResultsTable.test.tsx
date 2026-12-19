@@ -321,11 +321,14 @@ describe("ResultsTable", () => {
       expect(scrollTop).not.toHaveBeenCalled();
       expect(scrollLeft).not.toHaveBeenCalled();
 
-      table.scrollTop = ROW_HEIGHT;
+      table.scrollTop = ROW_HEIGHT * 60;
       table.scrollLeft = 20;
+      fireEvent.scroll(table);
+      expect(screen.queryByRole("gridcell", { name: "row 0" })).not.toBeInTheDocument();
       await run(machines);
       expect(table.scrollTop).toBe(0);
       expect(table.scrollLeft).toBe(0);
+      expect(screen.getByRole("gridcell", { name: "press" })).toBeInTheDocument();
     });
 
     it("moves a screenful with Page Up and Page Down, and to the ends with Ctrl+Home and Ctrl+End", async () => {

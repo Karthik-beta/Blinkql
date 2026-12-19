@@ -21,8 +21,11 @@ const results = (page: Page) => page.getByRole("grid", { name: "Results" });
 async function runSql(page: Page, sql: string, rowCount: number) {
   await page.goto("/app/");
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
-  await page.getByRole("textbox", { name: "SQL editor" }).fill(sql);
-  await page.keyboard.press("ControlOrMeta+Enter");
+  const editor = page.getByRole("textbox", { name: "SQL editor" });
+  await editor.click();
+  await editor.pressSequentially(sql);
+  await expect(editor).toHaveText(sql);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(results(page)).toHaveAttribute("aria-rowcount", String(rowCount + 1), {
     timeout: MILLION_ROWS_TIMEOUT,
   });

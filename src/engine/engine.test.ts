@@ -21,7 +21,6 @@ import { EngineCrashedError } from "./errors";
 const duckdb = vi.hoisted(() => {
   const answer = { getChild: () => ({ get: () => 42 }) };
   const exportedBytes = new Uint8Array([1, 2, 3]);
-  const exportedFile = { getChild: () => ({ get: () => exportedBytes }) };
   /** An Arrow stream reader of `batches`, each a promise so a test can hold one back. */
   const reader = (batches: Promise<unknown>[]) => ({
     schema: { fields: [] },
@@ -32,10 +31,7 @@ const duckdb = vi.hoisted(() => {
     }),
   });
   const connection = {
-    query: vi.fn(
-      async (sql: string): Promise<unknown> =>
-        sql.startsWith("SELECT content FROM read_blob(") ? exportedFile : answer,
-    ),
+    query: vi.fn(async (_sql: string): Promise<unknown> => answer),
     send: vi.fn(
       async (_sql: string, _allowStreamResult?: boolean): Promise<unknown> =>
         reader([Promise.resolve("batch 1"), Promise.resolve("batch 2")]),
@@ -51,6 +47,7 @@ const duckdb = vi.hoisted(() => {
     terminate: vi.fn(async () => {}),
     registerFileHandle: vi.fn(async () => {}),
     registerFileURL: vi.fn(async () => {}),
+    copyFileToBuffer: vi.fn(async (_name: string) => exportedBytes),
     dropFile: vi.fn(async (_name: string) => null),
   };
   return {
@@ -313,27 +310,26 @@ describe("engine", () => {
 
   it("exports a result by writing it to a file in the engine and reading the file back", async () => {
     await expect(exportQuery("SELECT 1 AS a", "parquet")).resolves.toBe(duckdb.exportedBytes);
-    const copy = duckdb.connection.query.mock.calls.at(-2)?.[0] ?? "";
-    const file = /TO '([^']+)' \(FORMAT parquet\)$/.exec(copy)?.[1];
-    expect(copy).toMatch(/^COPY \(\nSELECT 1 AS a\n\) TO '/);
+    const file = duckdb.db.copyFileToBuffer.mock.lastCall?.[0];
+    expect(file).toMatch(/^blinkql-export-\d+\.parquet$/);
     expect(duckdb.connection.query).toHaveBeenLastCalledWith(
-      `SELECT content FROM read_blob('${file}')`,
+      `COPY (\nSELECT 1 AS a\n) TO '${file}' (FORMAT parquet)`,
     );
     expect(duckdb.db.dropFile).toHaveBeenCalledWith(file);
   });
 
   it("writes Excel with a header row, JSON as an array and NDJSON one object per line", async () => {
     await exportQuery("SELECT 1 AS a", "xlsx");
-    expect(duckdb.connection.query.mock.calls.at(-3)?.[0]).toBe("LOAD excel");
-    expect(duckdb.connection.query.mock.calls.at(-2)?.[0]).toMatch(
+    expect(duckdb.connection.query.mock.calls.at(-2)?.[0]).toBe("LOAD excel");
+    expect(duckdb.connection.query.mock.lastCall?.[0]).toMatch(
       /\.xlsx' \(FORMAT xlsx, HEADER true\)$/,
     );
     await exportQuery("SELECT 1 AS a", "json");
-    expect(duckdb.connection.query.mock.calls.at(-2)?.[0]).toMatch(
+    expect(duckdb.connection.query.mock.lastCall?.[0]).toMatch(
       /\.json' \(FORMAT json, ARRAY true\)$/,
     );
     await exportQuery("SELECT 1 AS a", "ndjson");
-    expect(duckdb.connection.query.mock.calls.at(-2)?.[0]).toMatch(/\.ndjson' \(FORMAT json\)$/);
+    expect(duckdb.connection.query.mock.lastCall?.[0]).toMatch(/\.ndjson' \(FORMAT json\)$/);
   });
 
   it("drops the export file even when the export fails", async () => {
@@ -342,8 +338,19 @@ describe("engine", () => {
 
     await expect(exportQuery("SELECT * FROM nope", "csv")).rejects.toThrow("no such table");
     expect(duckdb.connection.query.mock.lastCall?.[0]).toMatch(/^COPY \(/);
+    expect(duckdb.db.copyFileToBuffer).not.toHaveBeenCalled();
     expect(duckdb.db.dropFile).toHaveBeenCalled();
     expect(getEngineStatus()).toMatchObject({ state: "ready" });
+  });
+
+  it("preserves the engine's memory error from reading the export and drops the file", async () => {
+    const error = new Error("Out of Memory Error: could not allocate the file buffer");
+    duckdb.db.copyFileToBuffer.mockRejectedValueOnce(error);
+
+    await expect(exportQuery("SELECT 1 AS a", "csv")).rejects.toBe(error);
+    expect(duckdb.db.copyFileToBuffer).toHaveBeenCalledTimes(1);
+    expect(duckdb.db.dropFile).toHaveBeenCalledWith(duckdb.db.copyFileToBuffer.mock.lastCall?.[0]);
+    expect(duckdb.connection.query.mock.lastCall?.[0]).toMatch(/^COPY \(/);
   });
 
   it("doesn't wait for a crashed worker to close the connection", async () => {

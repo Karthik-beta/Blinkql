@@ -8,14 +8,7 @@ import {
   selectBundle,
   VoidLogger,
 } from "@duckdb/duckdb-wasm";
-import {
-  type Binary,
-  DataType,
-  type Field,
-  type RecordBatch,
-  type Schema,
-  type Table,
-} from "apache-arrow";
+import { DataType, type Field, type RecordBatch, type Schema, type Table } from "apache-arrow";
 import { markOnce, marks } from "@/lib/user-timing";
 import { bundles } from "./bundles";
 import { EngineCrashedError } from "./errors";
@@ -409,14 +402,8 @@ export async function exportQuery(
     await unlessCrashed(
       connection.query(`COPY (\n${sql}\n) TO '${name}' (${copyOptions[format]})`),
     );
-    // DuckDB-wasm transfers Arrow query buffers. copyFileToBuffer clones the file into the page,
-    // which makes the main thread copy the entire export before it can start the download.
-    const file = await unlessCrashed(
-      connection.query<{ content: Binary }>(`SELECT content FROM read_blob('${name}')`),
-    );
-    const bytes = file.getChild("content")?.get(0);
-    if (!bytes) throw new Error("DuckDB did not return the exported file.");
-    return bytes as Uint8Array<ArrayBuffer>;
+    // The worker sends a standalone ArrayBuffer. Production builds transfer it (vite-plugin.ts).
+    return (await unlessCrashed(db.copyFileToBuffer(name))) as Uint8Array<ArrayBuffer>;
   } catch (error) {
     throw isCrash(error) ? crash(error) : error;
   } finally {

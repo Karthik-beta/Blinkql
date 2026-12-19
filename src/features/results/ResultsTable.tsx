@@ -397,11 +397,12 @@ export const ResultsTable = memo(function ResultsTable() {
 
   // Where the grid is scrolled to and how tall it is, read on every scroll and resize. Read before
   // the first paint, so the first result shows in one render.
-  const [view, setView] = useState({ scrollTop: 0, height: 0 });
+  const [view, setView] = useState(() => ({ resultId: getResult()?.id, scrollTop: 0, height: 0 }));
   useLayoutEffect(() => {
     const grid = gridRef.current;
     if (!grid) return;
-    const read = () => setView({ scrollTop: grid.scrollTop, height: grid.clientHeight });
+    const read = () =>
+      setView({ resultId: getResult()?.id, scrollTop: grid.scrollTop, height: grid.clientHeight });
     read();
     grid.addEventListener("scroll", read, { passive: true });
     const resize = new ResizeObserver(read);
@@ -440,7 +441,8 @@ export const ResultsTable = memo(function ResultsTable() {
 
   // Rows are placed in unscaled px, as if every row took ROW_HEIGHT, then moved by how far the area
   // has really scrolled. The two are the same unless the result is over MAX_SCROLL_HEIGHT.
-  const scrolled = view.scrollTop;
+  // The scroll event for the reset may come after the new result's first render.
+  const scrolled = view.resultId === results?.id ? view.scrollTop : 0;
   const offset = scrolled * scrollScale(view.height, rowCount);
   const rows = rowsInView(offset, view.height, rowCount);
   const bodyHeight = Math.min(rowCount * ROW_HEIGHT, MAX_SCROLL_HEIGHT);
