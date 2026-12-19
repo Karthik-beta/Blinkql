@@ -164,6 +164,7 @@ describe("App shell", () => {
       "Load sample data: Shipments",
       "Take the tour",
       "Restart engine",
+      "Clear all data on this device",
       "Show keyboard shortcuts",
     ]);
     // Nothing is running and there's no result yet.
