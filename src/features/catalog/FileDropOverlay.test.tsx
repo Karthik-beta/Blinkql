@@ -82,6 +82,26 @@ describe("FileDropOverlay", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it("leaves a table pasted while a dialog is open alone", () => {
+    render(
+      <>
+        <FileDropOverlay />
+        <div role="dialog" aria-label="Keyboard shortcuts" data-open="" />
+      </>,
+    );
+
+    const dialog = screen.getByLabelText("Keyboard shortcuts");
+    const text = "id\tname\n1\tpress\n";
+    expect(paste(dialog, text).defaultPrevented).toBe(false);
+    expect(paste(document.body, text).defaultPrevented).toBe(false);
+    expect(importPastedTable).not.toHaveBeenCalled();
+
+    dialog.removeAttribute("data-open");
+    dialog.hidden = true;
+    expect(paste(document.body, text).defaultPrevented).toBe(true);
+    expect(importPastedTable).toHaveBeenCalledWith(text);
+  });
+
   it("leaves pastes into the editor or a field, and text that isn't a table, alone", () => {
     render(
       <>
