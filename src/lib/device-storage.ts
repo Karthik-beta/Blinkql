@@ -4,20 +4,42 @@ const LOCK = "blinkql-device-storage";
 const GENERATION = "blinkql-device-storage-generation";
 const RESET_WAIT_MS = 30_000;
 
-let phase: "active" | "clearing" | "peer-clearing" | "suspended" | "resuming" = "active";
-let channel: BroadcastChannel | undefined;
+type Phase = "active" | "clearing" | "peer-clearing" | "suspended" | "resuming" | "stale";
+
+let phase: Phase = "active";
+let coordinator:
+  | { bus: BroadcastChannel; drain: () => Promise<void>; resume: () => Promise<void> }
+  | undefined;
 let release: (() => void) | undefined;
+let writesResumed: Promise<boolean> | undefined;
+let finishWrites: ((keep: boolean) => void) | undefined;
 const writes = new Set<Promise<void>>();
 
-/** True from the start of a reset until this document is replaced. */
+/** True while this workbench is waiting for storage access or has been cleared. */
 export function isDeviceStoragePaused(): boolean {
   return phase !== "active";
 }
 
-/** Lets in-flight writes finish before clearing and drops new writes from the old workbench. */
-export async function writeDeviceStorage(write: () => Promise<void>): Promise<void> {
-  if (isDeviceStoragePaused()) return;
-  const pending = write();
+function pause(next: Phase): void {
+  phase = next;
+  writesResumed ??= new Promise<boolean>((resolve) => {
+    finishWrites = resolve;
+  });
+}
+
+function finishPause(next: "active" | "stale"): void {
+  phase = next;
+  finishWrites?.(next === "active");
+  writesResumed = undefined;
+  finishWrites = undefined;
+}
+
+/** Waits for storage access and drops writes from a workbench whose data was cleared. */
+export async function writeDeviceStorage(write: () => void | Promise<void>): Promise<void> {
+  while (isDeviceStoragePaused()) {
+    if (!(await writesResumed)) return;
+  }
+  const pending = Promise.resolve(write());
   writes.add(pending);
   try {
     await pending;
@@ -26,11 +48,18 @@ export async function writeDeviceStorage(write: () => Promise<void>): Promise<vo
   }
 }
 
-/** Removes Blinkql's keys from local or session storage. */
-export function removeBlinkqlKeys(storage: Storage): void {
+function removeBlinkqlKeys(storage: Storage, preserve?: string): void {
   for (const key of Object.keys(storage)) {
-    if (key.startsWith("blinkql-")) storage.removeItem(key);
+    if (key.startsWith("blinkql-") && key !== preserve) storage.removeItem(key);
   }
+}
+
+export function clearDeviceLocalStorage(): void {
+  removeBlinkqlKeys(localStorage, GENERATION);
+}
+
+export function clearDeviceSessionStorage(): void {
+  removeBlinkqlKeys(sessionStorage);
 }
 
 /** Reopens the workbench with a new engine and without a share fragment to import. */
@@ -39,71 +68,48 @@ export function reloadClearedWorkbench(): void {
   location.reload();
 }
 
-async function followReset(locks: LockManager): Promise<void> {
-  phase = "peer-clearing";
-  await Promise.allSettled(writes);
-  // Session storage belongs to this tab, including its query tab set's identifier.
-  removeBlinkqlKeys(sessionStorage);
-  release?.();
-  await locks.request(LOCK, { mode: "shared" }, reloadClearedWorkbench);
+async function drainStorage(closeDatabase: () => Promise<void>): Promise<void> {
+  const unlock = release;
+  try {
+    await Promise.allSettled(writes);
+    await closeDatabase();
+  } finally {
+    unlock?.();
+  }
 }
 
 function holdStorageLock(locks: LockManager, acquired: () => void): Promise<void> {
+  let released = false;
   const held = new Promise<void>((resolve) => {
-    release = resolve;
+    release = () => {
+      released = true;
+      resolve();
+    };
   });
   return locks.request(LOCK, { mode: "shared" }, () => {
-    if (phase === "active" || phase === "resuming") acquired();
+    // A pause can release the lease before the browser grants this request.
+    if (!released && phase === "resuming") acquired();
     return held;
   });
 }
 
-function followPageCache(locks: LockManager, closeDatabase: () => Promise<void>): void {
-  let generation: string | null = null;
+function followPageCache(drain: () => Promise<void>, resume: () => Promise<void>): void {
   let suspended = Promise.resolve();
 
   window.addEventListener("pagehide", ({ persisted }) => {
     if (!persisted || phase !== "active") return;
-    phase = "suspended";
-    try {
-      // Keep one marker while a document may be cached. A reset deletes it with the other keys.
-      const stored = localStorage.getItem(GENERATION);
-      generation = stored ?? crypto.randomUUID();
-      if (!stored) localStorage.setItem(GENERATION, generation);
-    } catch (error) {
-      generation = null;
-      console.error("Blinkql couldn't record its storage before navigating away.", error);
-    }
-
+    pause("suspended");
     // A frozen document cannot answer versionchange or release a lock in response to a message.
-    const unlock = release;
-    suspended = Promise.allSettled(writes)
-      .then(closeDatabase)
-      .finally(() => unlock?.());
-    void suspended.catch((error: unknown) => {
+    suspended = drain().catch((error: unknown) => {
       console.error("Blinkql couldn't close its database before navigating away.", error);
     });
   });
 
   window.addEventListener("pageshow", ({ persisted }) => {
     if (!persisted || phase !== "suspended") return;
-    phase = "resuming";
-    void suspended
-      .then(async () => {
-        if (phase !== "resuming") return;
-        await holdStorageLock(locks, () => {
-          if (generation !== null && generation === localStorage.getItem(GENERATION)) {
-            phase = "active";
-          } else {
-            removeBlinkqlKeys(sessionStorage);
-            reloadClearedWorkbench();
-          }
-        });
-      })
-      .catch((error: unknown) => {
-        console.error("Blinkql couldn't verify its storage after navigating back.", error);
-        reloadClearedWorkbench();
-      });
+    void suspended.then(() => {
+      if (phase === "suspended") return resume();
+    });
   });
 }
 
@@ -117,50 +123,95 @@ export function openDeviceStorage(start: () => void, closeDatabase: () => Promis
   // Listen before requesting the lock. A tab whose shared request is already queued must
   // hear the reset even if its lock has not been granted yet.
   const bus = new BroadcastChannel(LOCK);
-  channel = bus;
-  bus.onmessage = ({ data }) => {
-    if (data !== "clear" || (phase !== "active" && phase !== "resuming")) return;
-    void followReset(locks).catch((error: unknown) => {
-      console.error("Blinkql couldn't join the device reset.", error);
+  let started = false;
+  let generation: string | null = null;
+  const drain = () => drainStorage(closeDatabase);
+  const resume = () => {
+    pause("resuming");
+    return holdStorageLock(locks, () => {
+      if (!started) {
+        try {
+          generation = localStorage.getItem(GENERATION);
+        } catch (error) {
+          console.error("Blinkql couldn't read its storage generation.", error);
+        }
+        started = true;
+        followPageCache(drain, resume);
+        finishPause("active");
+        start();
+      } else {
+        const current = localStorage.getItem(GENERATION);
+        if (current !== null && current !== generation) {
+          finishPause("stale");
+          try {
+            // This tab's session storage is separate from the tab that cleared the data.
+            clearDeviceSessionStorage();
+          } finally {
+            reloadClearedWorkbench();
+          }
+        } else {
+          finishPause("active");
+        }
+      }
+    }).catch((error: unknown) => {
+      console.error("Blinkql couldn't coordinate browser storage.", error);
+      if (!started && phase === "resuming") {
+        bus.close();
+        coordinator = undefined;
+        finishPause("active");
+        start();
+      }
     });
   };
-  let started = false;
-  void holdStorageLock(locks, () => {
-    started = true;
-    followPageCache(locks, closeDatabase);
-    start();
-  }).catch((error: unknown) => {
-    console.error("Blinkql couldn't coordinate browser storage.", error);
-    bus.close();
-    channel = undefined;
-    if (!started && !isDeviceStoragePaused()) start();
-  });
+  coordinator = { bus, drain, resume };
+  bus.onmessage = ({ data }) => {
+    if (data !== "clear" || (phase !== "active" && phase !== "resuming")) return;
+    pause("peer-clearing");
+    void drain()
+      .catch((error: unknown) => {
+        console.error("Blinkql couldn't close its database for the device reset.", error);
+      })
+      .then(resume);
+  };
+  void resume();
 }
 
 /** Stops this page and its peers from writing, then clears data with exclusive access. */
 export async function withDeviceStorageReset(clear: () => Promise<void>): Promise<void> {
-  const bus = channel;
-  if (!bus) throw new Error("This browser couldn't coordinate access to Blinkql's storage.");
-  if (phase === "peer-clearing") throw new Error("Another Blinkql tab is already clearing data.");
-  phase = "clearing";
-
+  const storage = coordinator;
+  if (!storage) throw new Error("This browser couldn't coordinate access to Blinkql's storage.");
+  if (phase !== "active" && phase !== "stale") {
+    throw new Error("Blinkql is waiting for access to its storage. Try again in a moment.");
+  }
   const locks = navigator.locks;
   const signal = AbortSignal.timeout(RESET_WAIT_MS);
+  const wasActive = phase === "active";
+  pause("clearing");
+  let marked = false;
+  const clearing = locks.request(LOCK, { signal }, async () => {
+    await prepared;
+    // This changes only under the exclusive lock, before any store is cleared.
+    localStorage.setItem(GENERATION, crypto.randomUUID());
+    marked = true;
+    await clear();
+  });
+  // The snapshot is queued behind the exclusive request. Peers rejoin behind it and
+  // can then tell whether clearing began or the waiting request was aborted.
+  const prepared = locks
+    .query()
+    .then(() => {
+      if (!signal.aborted) storage.bus.postMessage("clear");
+    })
+    .finally(storage.drain);
   try {
-    await Promise.all([
-      locks.request(LOCK, { signal }, clear),
-      // The snapshot is queued behind the exclusive request. This puts both new tabs and
-      // peers waiting to reload behind the clear before any tab receives the message.
-      locks.query().then(async () => {
-        if (!signal.aborted) bus.postMessage("clear");
-        await Promise.allSettled(writes);
-        release?.();
-      }),
-    ]);
+    await Promise.all([clearing, prepared]);
   } catch (error) {
     if (signal.aborted && error === signal.reason) {
       throw new Error("Close any other Blinkql tabs or windows and try again.", { cause: error });
     }
     throw error;
+  } finally {
+    if (marked || !wasActive) finishPause("stale");
+    else void prepared.then(storage.resume, storage.resume);
   }
 }

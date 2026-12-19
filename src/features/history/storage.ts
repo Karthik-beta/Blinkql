@@ -88,28 +88,12 @@ export async function indexedDbStore(): Promise<KeyValueStore> {
   };
 }
 
-let deletion: Promise<void> | undefined;
-
 /** Deletes Blinkql's database. A blocked request stays pending until older tabs close. */
-export async function clearHistoryDatabase(): Promise<void> {
+export async function clearHistoryDatabase(onBlocked: () => void): Promise<void> {
   if (typeof indexedDB === "undefined") return;
-  if (!deletion) {
-    const request = indexedDB.deleteDatabase(DATABASE);
-    deletion = new Promise<void>((resolve, reject) => {
-      request.onsuccess = () => {
-        deletion = undefined;
-        resolve();
-      };
-      request.onerror = () => {
-        deletion = undefined;
-        reject(request.error);
-      };
-      request.onblocked = () => {
-        reject(new Error("Close any other Blinkql tabs or windows and try again."));
-      };
-    });
-  }
-  return deletion;
+  const request = indexedDB.deleteDatabase(DATABASE);
+  request.onblocked = onBlocked;
+  await settled(request);
 }
 
 /** A store that lasts as long as the page: for tests, and browsers without IndexedDB. */

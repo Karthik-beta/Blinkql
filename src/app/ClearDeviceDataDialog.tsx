@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { clearDeviceData } from "./clear-device-data";
 
-type State = "confirm" | "clearing" | { error: string };
+type State = "confirm" | "clearing" | "blocked" | { error: string; confirmingRetry?: boolean };
 
 export function ClearDeviceDataDialog({
   open,
@@ -15,15 +15,27 @@ export function ClearDeviceDataDialog({
   const [state, setState] = useState<State>("confirm");
   const cancel = useRef<HTMLButtonElement>(null);
   const confirm = useRef<HTMLButtonElement>(null);
-  const error = typeof state === "object" ? state.error : null;
+  const failure = typeof state === "object" ? state : null;
+  const confirmingRetry = failure?.confirmingRetry;
+  const pending = state === "clearing" || state === "blocked";
   useEffect(() => {
-    if (error) confirm.current?.focus();
-  }, [error]);
+    if (confirmingRetry) cancel.current?.focus();
+    else if (failure) confirm.current?.focus();
+  }, [failure, confirmingRetry]);
+
+  function dismiss() {
+    if (confirmingRetry) setState({ error: failure.error });
+    else if (state === "confirm") onOpenChange(false);
+  }
 
   function clear() {
-    if (state === "clearing") return;
+    if (pending) return;
+    if (failure && !confirmingRetry) {
+      setState({ ...failure, confirmingRetry: true });
+      return;
+    }
     setState("clearing");
-    void clearDeviceData().catch((error: unknown) => {
+    void clearDeviceData(() => setState("blocked")).catch((error: unknown) => {
       setState({ error: error instanceof Error ? error.message : String(error) });
     });
   }
@@ -33,7 +45,7 @@ export function ClearDeviceDataDialog({
       open={open}
       disablePointerDismissal
       onOpenChange={(next) => {
-        if (state === "confirm") onOpenChange(next);
+        if (!next) dismiss();
       }}
     >
       <DialogContent role="alertdialog" initialFocus={cancel}>
@@ -42,35 +54,33 @@ export function ClearDeviceDataDialog({
           This permanently deletes Blinkql's kept file copies, query history, saved queries, query
           tabs and parameters, chart presets, and preferences in this browser profile. Open tabs
           running this version of Blinkql restart with nothing loaded.
+          {confirmingRetry && " This also clears any work saved since the last attempt."}
         </DialogDescription>
-        {error && (
+        {failure && !confirmingRetry && (
           <p role="alert" className="text-destructive">
-            Blinkql couldn't finish clearing its data. Some data may have been removed. {error}
+            Blinkql couldn't finish clearing its data. Some data may have been removed.{" "}
+            {failure.error}
           </p>
         )}
-        {state === "clearing" && <p role="status">Clearing data…</p>}
+        {pending && (
+          <p role="status">
+            {state === "blocked"
+              ? "Close any other Blinkql tabs or windows to finish clearing data."
+              : "Clearing data…"}
+          </p>
+        )}
         <div className="flex flex-wrap justify-end gap-2">
-          {error ? (
+          {failure && !confirmingRetry ? (
             <Button variant="outline" onClick={() => location.reload()}>
               Reload workbench
             </Button>
           ) : (
-            <Button
-              ref={cancel}
-              variant="outline"
-              disabled={state === "clearing"}
-              onClick={() => onOpenChange(false)}
-            >
+            <Button ref={cancel} variant="outline" disabled={pending} onClick={dismiss}>
               Cancel
             </Button>
           )}
-          <Button
-            ref={confirm}
-            variant="destructive"
-            disabled={state === "clearing"}
-            onClick={clear}
-          >
-            {error ? "Try again" : "Clear all data"}
+          <Button ref={confirm} variant="destructive" disabled={pending} onClick={clear}>
+            {failure && !confirmingRetry ? "Try again" : "Clear all data"}
           </Button>
         </div>
       </DialogContent>

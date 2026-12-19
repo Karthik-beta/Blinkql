@@ -1,6 +1,6 @@
 // The query tabs: each has its own SQL and parameter values. The editor shows the active one.
 // They're kept in local storage, so they're still there after a reload.
-import { isDeviceStoragePaused } from "@/lib/device-storage";
+import { writeDeviceStorage } from "@/lib/device-storage";
 
 export type QueryTab = {
   id: string;
@@ -60,12 +60,13 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 function save(): void {
   clearTimeout(saveTimer);
   saveTimer = undefined;
-  if (isDeviceStoragePaused()) return;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    // Storage full or blocked: the tabs still work until the page closes.
-  }
+  void writeDeviceStorage(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch {
+      // Storage full or blocked: the tabs still work until the page closes.
+    }
+  });
 }
 
 /** Saves now if a save is waiting, such as when the page is closed or hidden. */

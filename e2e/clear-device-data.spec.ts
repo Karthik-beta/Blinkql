@@ -3,6 +3,8 @@ import { animationsFinished, expect, test } from "./fixtures";
 
 const ENGINE_TIMEOUT = 60_000;
 const ACTION = "Clear all data on this device";
+const LOCK = "blinkql-device-storage";
+const GENERATION = "blinkql-device-storage-generation";
 const editor = (page: Page) => page.getByRole("textbox", { name: "SQL editor" });
 const dialog = (page: Page) => page.getByRole("alertdialog", { name: ACTION });
 
@@ -14,6 +16,7 @@ async function engineReady(page: Page) {
 
 async function openWorkbench(page: Page) {
   await page.goto("/app/");
+  await page.bringToFront();
   await engineReady(page);
 }
 
@@ -74,6 +77,20 @@ function databaseCounts(page: Page): Promise<number[]> {
   );
 }
 
+function deviceLocks(page: Page, kind: "held" | "pending") {
+  return page.evaluate(
+    async ({ kind, lock }) => {
+      const snapshot = await navigator.locks.query();
+      return snapshot[kind]?.filter(({ name }) => name === lock).map(({ mode }) => mode);
+    },
+    { kind, lock: LOCK },
+  );
+}
+
+function generation(page: Page): Promise<string | null> {
+  return page.evaluate((key) => localStorage.getItem(key), GENERATION);
+}
+
 test("confirms and removes persisted data, then restarts with nothing loaded", async ({
   page,
   browserName,
@@ -93,6 +110,7 @@ test("confirms and removes persisted data, then restarts with nothing loaded", a
     localStorage.setItem("blinkql-tour-seen", "1");
     localStorage.setItem("unrelated-key", "keep");
     sessionStorage.setItem("blinkql-test-tab-id", "old-tab");
+    sessionStorage.setItem("unrelated-session-key", "keep");
 
     const root = await navigator.storage.getDirectory();
     const dir = await root.getDirectoryHandle("datasets", { create: true });
@@ -186,14 +204,16 @@ test("confirms and removes persisted data, then restarts with nothing loaded", a
       const unrelated = await root.getFileHandle("unrelated-file");
       return [
         unrelated.name,
-        Object.keys(localStorage),
+        Object.keys(localStorage).sort(),
         sessionStorage.getItem("blinkql-test-tab-id"),
+        sessionStorage.getItem("unrelated-session-key"),
       ];
     }),
-  ).toEqual(["unrelated-file", ["unrelated-key"], null]);
+  ).toEqual(["unrelated-file", [GENERATION, "unrelated-key"], null, "keep"]);
+  expect(await generation(page)).toBeTruthy();
 });
 
-test("reports a blocked IndexedDB deletion and can retry after the connection closes", async ({
+test("keeps a blocked IndexedDB deletion pending until the connection closes", async ({
   page,
   browserName,
 }) => {
@@ -235,27 +255,171 @@ test("reports a blocked IndexedDB deletion and can retry after the connection cl
         };
       }),
   );
+  expect(await databaseCounts(page)).toEqual([0, 0, 1]);
   await page.getByRole("button", { name: ACTION }).click();
   await dialog(page).getByRole("button", { name: "Clear all data", exact: true }).click();
-  await expect(dialog(page).getByRole("alert")).toContainText("Close any other Blinkql tabs");
-  await expect(dialog(page).getByRole("button", { name: "Try again" })).toBeFocused();
-  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
-  if (!fileStorageUnavailable) expect(await hasStoredFiles(page)).toBe(false);
+  await expect(dialog(page).getByRole("status")).toContainText("Close any other Blinkql tabs");
+  await expect(
+    dialog(page).getByRole("button", { name: "Clear all data", exact: true }),
+  ).toBeDisabled();
+  await expect(dialog(page).getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toBeVisible();
+  expect(await deviceLocks(page, "held")).toEqual(["exclusive"]);
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage))).toEqual([GENERATION]);
+  if (!fileStorageUnavailable) await expect.poll(() => hasStoredFiles(page)).toBe(false);
 
-  await page.evaluate(() => window.dispatchEvent(new Event("close-test-connection")));
-  // The browser's first deletion stays queued until the blocker goes away.
-  await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).length)).toBe(0);
-  const retry = dialog(page).getByRole("button", { name: "Try again" });
+  const closeConnection = () =>
+    page.evaluate(() => window.dispatchEvent(new Event("close-test-connection")));
   if (fileStorageUnavailable) {
-    await retry.click();
+    await closeConnection();
     await expect(dialog(page).getByRole("alert")).toHaveText(
       "Blinkql couldn't finish clearing its data. Some data may have been removed. The browser couldn't remove Blinkql's stored file copies.",
     );
+    await expect(dialog(page).getByRole("button", { name: "Try again" })).toBeFocused();
+    await expect
+      .poll(() => page.evaluate(async () => (await indexedDB.databases()).length))
+      .toBe(0);
     return;
   }
-  await Promise.all([waitForWorkbenchReload(page), retry.click()]);
+  await Promise.all([waitForWorkbenchReload(page), closeConnection()]);
   await expectEmptyWorkbench(page);
   expect(await databaseCounts(page)).toEqual([0, 0, 0]);
+});
+
+test("keeps a peer's work when clearing times out before it gets exclusive access", async ({
+  page,
+  context,
+}) => {
+  test.slow();
+  await openWorkbench(page);
+  const peer = await context.newPage();
+  await openWorkbench(peer);
+  await editor(peer).fill("SELECT 41");
+  const originalPage = await peer.evaluate(() => {
+    history.replaceState(history.state, "", "#synthetic-fragment");
+    sessionStorage.setItem("blinkql-test-tab-id", "peer-tab");
+    return performance.timeOrigin;
+  });
+  const storedTabs = () => peer.evaluate(() => localStorage.getItem("blinkql-tabs"));
+  await expect.poll(storedTabs).toContain("SELECT 41");
+
+  // Hold a real lock without an app listener to release it. Trigger the deadline without a sleep.
+  await page.evaluate((lock) => {
+    const nativeTimeout = AbortSignal.timeout;
+    AbortSignal.timeout = (delay) => {
+      if (delay !== 30_000) return nativeTimeout(delay);
+      const timeout = new AbortController();
+      window.addEventListener(
+        "abort-test-clear",
+        () => timeout.abort(new DOMException("Test deadline reached", "TimeoutError")),
+        { once: true },
+      );
+      return timeout.signal;
+    };
+    return new Promise<void>((acquired, reject) => {
+      void navigator.locks
+        .request(lock, { mode: "shared" }, () => {
+          acquired();
+          return new Promise<void>((release) => {
+            window.addEventListener("release-test-lock", () => release(), { once: true });
+          });
+        })
+        .catch(reject);
+    });
+  }, LOCK);
+  await page.getByRole("button", { name: ACTION }).click();
+  await dialog(page).getByRole("button", { name: "Clear all data", exact: true }).click();
+  await expect.poll(() => deviceLocks(page, "pending")).toEqual(["exclusive", "shared"]);
+  await editor(peer).fill("SELECT 42");
+  // Flush the editor's debounce while the peer is waiting for shared access.
+  await peer.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+  expect(await storedTabs()).toContain("SELECT 41");
+  expect(await storedTabs()).not.toContain("SELECT 42");
+
+  await page.evaluate(() => window.dispatchEvent(new Event("abort-test-clear")));
+  await expect(dialog(page).getByRole("alert")).toContainText("Close any other Blinkql tabs");
+  await page.evaluate(() => window.dispatchEvent(new Event("release-test-lock")));
+  await expect.poll(() => deviceLocks(page, "held")).toEqual(["shared", "shared"]);
+  await expect.poll(storedTabs).toContain("SELECT 42");
+  await expect(editor(peer)).toHaveText("SELECT 42");
+  expect(
+    await peer.evaluate(() => [
+      performance.timeOrigin,
+      location.hash,
+      sessionStorage.getItem("blinkql-test-tab-id"),
+    ]),
+  ).toEqual([originalPage, "#synthetic-fragment", "peer-tab"]);
+  expect(await generation(page)).toBeNull();
+});
+
+test("requires a new confirmation before retrying a partially completed clear", async ({
+  page,
+  context,
+  browserName,
+}) => {
+  test.slow();
+  if (browserName === "webkit") {
+    // The local and session storage behavior can also be tested in a browser without OPFS.
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator.storage, "getDirectory", { value: undefined });
+    });
+  }
+  await openWorkbench(page);
+  await page.evaluate(() => {
+    localStorage.setItem("blinkql-test-local", "synthetic preference");
+    sessionStorage.setItem("blinkql-test-session", "synthetic session");
+    const remove = Storage.prototype.removeItem;
+    let fail = true;
+    window.addEventListener("allow-test-removal", () => {
+      fail = false;
+    });
+    Storage.prototype.removeItem = function (key: string) {
+      if (fail && this === localStorage && key === "blinkql-test-local") {
+        throw new DOMException("Test local storage removal failed", "SecurityError");
+      }
+      return remove.call(this, key);
+    };
+  });
+  const clear = dialog(page).getByRole("button", { name: "Clear all data", exact: true });
+  const retry = dialog(page).getByRole("button", { name: "Try again" });
+  await page.getByRole("button", { name: ACTION }).click();
+  await clear.click();
+  await expect(dialog(page).getByRole("alert")).toContainText("Test local storage removal failed");
+  await expect(retry).toBeFocused();
+  const firstReset = await generation(page);
+  expect(firstReset).toBeTruthy();
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem("blinkql-test-local"),
+      sessionStorage.getItem("blinkql-test-session"),
+    ]),
+  ).toEqual(["synthetic preference", null]);
+
+  const peer = await context.newPage();
+  await openWorkbench(peer);
+  await editor(peer).fill("SELECT 'synthetic new work'");
+  const storedTabs = () => peer.evaluate(() => localStorage.getItem("blinkql-tabs"));
+  await expect.poll(storedTabs).toContain("synthetic new work");
+
+  await retry.click();
+  await expect(dialog(page)).toContainText(
+    "This also clears any work saved since the last attempt.",
+  );
+  const cancel = dialog(page).getByRole("button", { name: "Cancel" });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(retry).toBeFocused();
+  expect(await generation(page)).toBe(firstReset);
+  expect(await storedTabs()).toContain("synthetic new work");
+
+  await page.evaluate(() => window.dispatchEvent(new Event("allow-test-removal")));
+  await retry.click();
+  await Promise.all([waitForWorkbenchReload(page), waitForWorkbenchReload(peer), clear.click()]);
+  await expectEmptyWorkbench(page);
+  await expectEmptyWorkbench(peer);
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([GENERATION]);
+  expect(await generation(page)).not.toBe(firstReset);
 });
 
 test("drains a peer's in-flight file write and reloads both workbenches", async ({
@@ -301,7 +465,7 @@ test("drains a peer's in-flight file write and reloads both workbenches", async 
   await expectEmptyWorkbench(page);
   await expectEmptyWorkbench(peer);
   expect(await peer.evaluate(() => sessionStorage.getItem("blinkql-test-tab-id"))).toBeNull();
-  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([GENERATION]);
   expect(await hasStoredFiles(page)).toBe(false);
 });
 
@@ -324,23 +488,21 @@ test("reopens a cached workbench when another tab cleared its data", async ({
       (event) => window.dispatchEvent(new PageTransitionEvent(event, { persisted: true })),
       type,
     );
-  const heldLocks = () =>
-    page.evaluate(async () => {
-      const { held } = await navigator.locks.query();
-      return held?.filter(({ name }) => name === "blinkql-device-storage").length;
-    });
+  const heldLocks = () => deviceLocks(page, "held");
   const originalPage = await cached.evaluate(() => performance.timeOrigin);
   await transition("pagehide");
-  await expect.poll(heldLocks).toBe(1);
+  await expect.poll(heldLocks).toEqual(["shared"]);
+  expect(await generation(page)).toBeNull();
   await transition("pageshow");
-  await expect.poll(heldLocks).toBe(2);
+  await expect.poll(heldLocks).toEqual(["shared", "shared"]);
   await expect(editor(cached)).toHaveText("SELECT 99 AS old_data");
   expect(await cached.evaluate(() => performance.timeOrigin)).toBe(originalPage);
+  expect(await generation(page)).toBeNull();
   await cached.getByRole("button", { name: "Run", exact: true }).click();
   await expect.poll(() => databaseCounts(cached)).toEqual([1, 0, 0]);
 
   await transition("pagehide");
-  await expect.poll(heldLocks).toBe(1);
+  await expect.poll(heldLocks).toEqual(["shared"]);
   await cached.evaluate(() => sessionStorage.setItem("blinkql-test-tab-id", "cached-tab"));
   await page.getByRole("button", { name: ACTION }).click();
   await Promise.all([
@@ -348,10 +510,11 @@ test("reopens a cached workbench when another tab cleared its data", async ({
     dialog(page).getByRole("button", { name: "Clear all data", exact: true }).click(),
   ]);
   await expectEmptyWorkbench(page);
+  expect(await generation(page)).toBeTruthy();
   await expect(editor(cached)).toHaveText("SELECT 99 AS old_data");
 
   await Promise.all([waitForWorkbenchReload(cached), transition("pageshow")]);
   await expectEmptyWorkbench(cached);
-  expect(await cached.evaluate(() => Object.keys(localStorage))).toEqual([]);
+  expect(await cached.evaluate(() => Object.keys(localStorage))).toEqual([GENERATION]);
   expect(await cached.evaluate(() => sessionStorage.getItem("blinkql-test-tab-id"))).toBeNull();
 });
