@@ -150,6 +150,32 @@ export function smallScreenTests(colorScheme: "light" | "dark") {
         await expect(open).toBeFocused();
       });
 
+      test("dismisses only the nested dialog when pressing its backdrop", async ({ page }) => {
+        await page.goto("/app/");
+
+        const tables = page.getByRole("button", { name: "Tables" });
+        await tables.tap();
+        const sheet = page.getByRole("dialog", { name: "Tables and queries" });
+        await sheet.getByRole("button", { name: "Load sample data" }).tap();
+        const samples = page.getByRole("dialog", { name: "Load sample data" });
+        await expect(samples).toBeVisible();
+        await animationsFinished(page);
+
+        const point = { x: width - 8, y: height / 2 };
+        const backdrop = await page.evaluate(
+          ({ x, y }) => document.elementFromPoint(x, y)?.getAttribute("data-slot"),
+          point,
+        );
+        expect(backdrop).toBe("dialog-backdrop");
+        await page.mouse.click(point.x, point.y);
+        await expect(samples).toBeHidden();
+        await expect(sheet).toBeVisible();
+
+        await page.keyboard.press("Escape");
+        await expect(sheet).toBeHidden();
+        await expect(tables).toBeFocused();
+      });
+
       test("loads sample data, runs a query and shows its result as a table and a chart", async ({
         page,
       }) => {

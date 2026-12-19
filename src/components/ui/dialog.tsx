@@ -7,7 +7,9 @@ const Dialog = DialogPrimitive.Root;
 function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.Props) {
   return (
     <DialogPrimitive.Portal>
+      {/* A dialog inside the Tables sheet needs its own backdrop above the sheet. */}
       <DialogPrimitive.Backdrop
+        forceRender
         data-slot="dialog-backdrop"
         className="fixed inset-0 z-50 bg-black/30 transition-opacity duration-(--duration-base) data-ending-style:opacity-0 data-starting-style:opacity-0"
       />
