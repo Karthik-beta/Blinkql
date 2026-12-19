@@ -7,7 +7,7 @@ function carriesFiles(event: DragEvent): boolean {
 
 /**
  * Makes the whole window a drop target for files and shows a hint while files are dragged over it.
- * Dropped files are imported as tables, and so is a table pasted outside the editor and text fields.
+ * Dropped files are imported as tables. Spreadsheet paste works outside text fields and dialogs.
  */
 export function FileDropOverlay() {
   const [dragging, setDragging] = useState(false);
@@ -43,11 +43,16 @@ export function FileDropOverlay() {
     }
 
     function onPaste(event: ClipboardEvent) {
-      const text = event.clipboardData?.getData("text/plain") ?? "";
       const inField =
         event.target instanceof Element &&
         event.target.closest("input, textarea, [contenteditable]");
-      if (event.defaultPrevented || inField || !isPastedTable(text)) return;
+      if (event.defaultPrevented || inField) return;
+      // The mobile Tables dialog stays mounted when closed.
+      if (document.querySelector('[role="dialog"][data-open], [role="alertdialog"][data-open]')) {
+        return;
+      }
+      const text = event.clipboardData?.getData("text/plain") ?? "";
+      if (!isPastedTable(text)) return;
       event.preventDefault();
       void importPastedTable(text);
     }
