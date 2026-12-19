@@ -4,7 +4,14 @@ const LOCK = "blinkql-device-storage";
 const GENERATION = "blinkql-device-storage-generation";
 const RESET_WAIT_MS = 30_000;
 
-type Phase = "active" | "clearing" | "peer-clearing" | "suspended" | "resuming" | "stale";
+type Phase =
+  | "active"
+  | "clearing"
+  | "peer-clearing"
+  | "suspended"
+  | "resuming"
+  | "unverified"
+  | "stale";
 
 let phase: Phase = "active";
 let coordinator:
@@ -27,7 +34,7 @@ function pause(next: Phase): void {
   });
 }
 
-function finishPause(next: "active" | "stale"): void {
+function finishPause(next: "active" | "unverified" | "stale"): void {
   phase = next;
   finishWrites?.(next === "active");
   writesResumed = undefined;
@@ -36,6 +43,7 @@ function finishPause(next: "active" | "stale"): void {
 
 /** Waits for storage access and drops writes from a workbench whose data was cleared. */
 export async function writeDeviceStorage(write: () => void | Promise<void>): Promise<void> {
+  if (phase === "unverified") void coordinator?.resume();
   while (isDeviceStoragePaused()) {
     if (!(await writesResumed)) return;
   }
@@ -124,7 +132,7 @@ export function openDeviceStorage(start: () => void, closeDatabase: () => Promis
   // hear the reset even if its lock has not been granted yet.
   const bus = new BroadcastChannel(LOCK);
   let started = false;
-  let generation: string | null = null;
+  let generation: string | null | undefined;
   const drain = () => drainStorage(closeDatabase);
   const resume = () => {
     pause("resuming");
@@ -141,7 +149,13 @@ export function openDeviceStorage(start: () => void, closeDatabase: () => Promis
         start();
       } else {
         const current = localStorage.getItem(GENERATION);
-        if (current !== null && current !== generation) {
+        if (current === generation || (generation === undefined && current === null)) {
+          // A reset always leaves a marker, so an absent marker is safe on first use.
+          generation = current;
+          finishPause("active");
+        } else if (generation === undefined || current === null) {
+          throw new Error("Blinkql couldn't verify its storage generation.");
+        } else {
           finishPause("stale");
           try {
             // This tab's session storage is separate from the tab that cleared the data.
@@ -149,18 +163,19 @@ export function openDeviceStorage(start: () => void, closeDatabase: () => Promis
           } finally {
             reloadClearedWorkbench();
           }
-        } else {
-          finishPause("active");
         }
       }
     }).catch((error: unknown) => {
       console.error("Blinkql couldn't coordinate browser storage.", error);
-      if (!started && phase === "resuming") {
-        bus.close();
-        coordinator = undefined;
-        finishPause("active");
-        start();
+      if (phase !== "resuming") return;
+      if (started) {
+        finishPause("unverified");
+        return;
       }
+      bus.close();
+      coordinator = undefined;
+      finishPause("active");
+      start();
     });
   };
   coordinator = { bus, drain, resume };
@@ -180,12 +195,12 @@ export function openDeviceStorage(start: () => void, closeDatabase: () => Promis
 export async function withDeviceStorageReset(clear: () => Promise<void>): Promise<void> {
   const storage = coordinator;
   if (!storage) throw new Error("This browser couldn't coordinate access to Blinkql's storage.");
-  if (phase !== "active" && phase !== "stale") {
+  if (phase !== "active" && phase !== "unverified" && phase !== "stale") {
     throw new Error("Blinkql is waiting for access to its storage. Try again in a moment.");
   }
   const locks = navigator.locks;
   const signal = AbortSignal.timeout(RESET_WAIT_MS);
-  const wasActive = phase === "active";
+  const wasStale = phase === "stale";
   pause("clearing");
   let marked = false;
   const clearing = locks.request(LOCK, { signal }, async () => {
@@ -211,7 +226,7 @@ export async function withDeviceStorageReset(clear: () => Promise<void>): Promis
     }
     throw error;
   } finally {
-    if (marked || !wasActive) finishPause("stale");
+    if (marked || wasStale) finishPause("stale");
     else void prepared.then(storage.resume, storage.resume);
   }
 }

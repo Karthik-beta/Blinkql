@@ -14,9 +14,13 @@ async function engineReady(page: Page) {
   });
 }
 
-async function openWorkbench(page: Page) {
+async function showWorkbench(page: Page) {
   await page.goto("/app/");
   await page.bringToFront();
+}
+
+async function openWorkbench(page: Page) {
+  await showWorkbench(page);
   await engineReady(page);
 }
 
@@ -296,9 +300,9 @@ test("keeps a peer's work when clearing times out before it gets exclusive acces
   context,
 }) => {
   test.slow();
-  await openWorkbench(page);
+  await showWorkbench(page);
   const peer = await context.newPage();
-  await openWorkbench(peer);
+  await showWorkbench(peer);
   await editor(peer).click();
   await editor(peer).pressSequentially("SELECT 41");
   await expect(editor(peer)).toHaveText("SELECT 41");
@@ -364,13 +368,81 @@ test("keeps a peer's work when clearing times out before it gets exclusive acces
   expect(await generation(page)).toBeNull();
 });
 
+test("rechecks an unreadable storage generation before saving again", async ({ page }) => {
+  test.slow();
+  await page.addInitScript((marker) => {
+    const get = Storage.prototype.getItem;
+    let denied = true;
+    let blockedReads = 0;
+    window.addEventListener("allow-test-generation", () => {
+      denied = false;
+    });
+    Storage.prototype.getItem = function (key) {
+      if (denied && this === localStorage && key === marker) {
+        document.documentElement.dataset.blockedGenerationReads = String(++blockedReads);
+        throw new DOMException("Test generation read denied", "SecurityError");
+      }
+      return get.call(this, key);
+    };
+  }, GENERATION);
+  await showWorkbench(page);
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-blocked-generation-reads", "1");
+  const draft = editor(page);
+  await draft.click();
+  await draft.pressSequentially("SELECT 81");
+  await expect(draft).toHaveText("SELECT 81");
+  await flushTabSave(page);
+  const storedTabs = () => page.evaluate(() => localStorage.getItem("blinkql-tabs"));
+  await expect.poll(storedTabs).toContain("SELECT 81");
+
+  const originalPage = await page.evaluate(() => {
+    history.replaceState(history.state, "", "#synthetic-fragment");
+    sessionStorage.setItem("blinkql-test-tab-id", "same-tab");
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    return performance.timeOrigin;
+  });
+  await expect.poll(() => deviceLocks(page, "held")).toEqual([]);
+  await page.evaluate(() =>
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+  );
+  await expect(root).toHaveAttribute("data-blocked-generation-reads", "2");
+  await expect.poll(() => deviceLocks(page, "held")).toEqual([]);
+
+  await draft.press("End");
+  await draft.press("Backspace");
+  await draft.press("2");
+  await expect(draft).toHaveText("SELECT 82");
+  await flushTabSave(page);
+  await expect
+    .poll(async () => Number(await root.getAttribute("data-blocked-generation-reads")))
+    .toBeGreaterThanOrEqual(3);
+  await expect.poll(() => deviceLocks(page, "held")).toEqual([]);
+  expect(await storedTabs()).toContain("SELECT 81");
+
+  await page.evaluate(() => window.dispatchEvent(new Event("allow-test-generation")));
+  await draft.press("Backspace");
+  await draft.press("3");
+  await expect(draft).toHaveText("SELECT 83");
+  await flushTabSave(page);
+  await expect.poll(storedTabs).toContain("SELECT 83");
+  expect(
+    await page.evaluate(() => [
+      performance.timeOrigin,
+      location.hash,
+      sessionStorage.getItem("blinkql-test-tab-id"),
+    ]),
+  ).toEqual([originalPage, "#synthetic-fragment", "same-tab"]);
+  expect(await generation(page)).toBeNull();
+});
+
 test("requires a new confirmation before retrying a partially completed clear", async ({
   page,
   context,
   browserName,
 }) => {
   test.slow();
-  await openWorkbench(page);
+  await showWorkbench(page);
   await page.evaluate((fileStorageUnavailable) => {
     if (fileStorageUnavailable) {
       // Exercise local and session storage in the absence of OPFS support.
@@ -406,7 +478,7 @@ test("requires a new confirmation before retrying a partially completed clear", 
   ).toEqual(["synthetic preference", null]);
 
   const peer = await context.newPage();
-  await openWorkbench(peer);
+  await showWorkbench(peer);
   await editor(peer).click();
   await editor(peer).pressSequentially("SELECT 77 AS new_work");
   await expect(editor(peer)).toHaveText("SELECT 77 AS new_work");
