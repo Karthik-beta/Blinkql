@@ -1,98 +1,58 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { writeFileSync } from "node:fs";
+import { mkdir, mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
 import { createServer, type IncomingHttpHeaders } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { buffer } from "node:stream/consumers";
 import { type TestContext, test } from "node:test";
-import { fileReference } from "./file-reference.ts";
+import { docsPages, docsPath } from "../../src/docs/pages.ts";
+import { extensionChecksums, extensionsVersion } from "../../src/engine/extensions.ts";
+import { packageArtifact } from "./artifact.ts";
+import { deployPreview } from "./preview.ts";
 
-const authorization = "Bearer synthetic-fixture";
-const fixtureFiles = [
-  [
-    "vercel.json",
-    Buffer.from(
-      '{"framework":null,"outputDirectory":"dist","installCommand":"","buildCommand":""}',
-    ),
-  ],
-  ["dist/index.html", Buffer.from("<p>π</p>")],
-  ["dist/assets/example.wasm", Buffer.from([0, 97, 115, 109, 1, 0, 0, 0])],
-] as const;
+const project = "prj_fixture";
+const token = "synthetic-fixture";
+const id = "dpl_fixture";
+const hostname = "blinkql-fixture.example.invalid";
+const ready = { id, projectId: project, target: null, readyState: "READY", url: hostname };
+const created = { body: { id, readyState: "QUEUED" } };
+const wasmPath = "dist/assets/duckdb-eh-fixture.wasm";
+const wasm = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]);
 
-type Deployment = {
-  id?: string;
-  target?: "production" | "staging" | null;
-  readyState?: string;
-  readySubstate?: string;
-  url?: string;
-};
-
-// This client accepts a port assigned by the mock and sends only the fixtures above.
-async function deployFixture(port: number, target: "preview" | "production") {
-  async function request(path: string, init?: RequestInit) {
-    const headers = new Headers(init?.headers);
-    headers.set("Authorization", authorization);
-    const response = await fetch(`http://127.0.0.1:${port}${path}`, {
-      ...init,
-      headers,
-      redirect: "error",
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error(`${init?.method ?? "GET"} ${path} returned HTTP ${response.status}`);
-    }
-    return response;
+async function fixtureArtifact(context: TestContext) {
+  const temporary = await mkdtempDisposable(join(tmpdir(), "blinkql-rest-fixture-"));
+  context.after(() => temporary.remove());
+  const path = temporary.path;
+  const artifact = join(path, "artifact");
+  await mkdir(artifact);
+  const html = Buffer.from('<p>π</p><script src="/assets/probe.js"></script>');
+  const script = Buffer.from("/* fixture */");
+  const files = new Map([
+    ["dist/index.html", html],
+    ["dist/app/index.html", html],
+    ["dist/docs/index.html", html],
+    ["dist/assets/probe.js", script],
+    [wasmPath, wasm],
+    ["dist/assets/duckdb-mvp-fixture.wasm", wasm],
+    ["dist/assets/duckdb-browser-eh.worker-fixture.js", script],
+    ["dist/assets/duckdb-browser-mvp.worker-fixture.js", script],
+    ["dist/sw.js", Buffer.from('define(["./workbox-abcd"], () => "/app/index.html");')],
+    ["dist/workbox-abcd.js", script],
+  ]);
+  for (const page of docsPages) files.set(`dist${docsPath(page)}index.html`, html);
+  for (const file of Object.keys(extensionChecksums)) {
+    files.set(`dist/duckdb-extensions/${extensionsVersion}/${file}`, wasm);
   }
-
-  const files = [];
-  for (const [file, bytes] of fixtureFiles) {
-    const reference = fileReference(file, bytes);
-    const response = await request("/v2/files", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/octet-stream",
-        "Content-Length": String(reference.size),
-        "x-vercel-digest": reference.sha,
-      },
-      body: bytes,
-    });
-    await response.body?.cancel();
-    files.push(reference);
+  for (const [file, bytes] of files) {
+    const localPath = join(path, file);
+    await mkdir(dirname(localPath), { recursive: true });
+    await writeFile(localPath, bytes);
   }
-
-  const response = await request("/v13/deployments", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      name: "blinkql-fixture",
-      project: "prj_fixture",
-      files,
-      ...(target === "production" ? { target } : {}),
-    }),
-  });
-  const created = (await response.json()) as Deployment | null;
-  assert(typeof created?.id === "string" && created.id, "Deployment creation returned no ID");
-
-  // Poll by ID even when creation returns READY. The full GET view includes the URL and substate.
-  const expectedTarget = target === "production" ? "production" : null;
-  const path = `/v13/deployments/${encodeURIComponent(created.id)}`;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const deployment = (await (await request(path)).json()) as Deployment | null;
-    assert(deployment?.id === created.id, "Deployment status returned a different ID");
-    assert.equal(deployment.target ?? null, expectedTarget, "Deployment target differs");
-    if (deployment.readyState === "READY") {
-      if (target === "production" && deployment.readySubstate !== "PROMOTED") continue;
-      assert(
-        typeof deployment.url === "string" && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(deployment.url),
-        "Ready deployment has no valid hostname",
-      );
-      return { id: deployment.id, url: `https://${deployment.url}` };
-    }
-    const pending = ["INITIALIZING", "QUEUED", "BUILDING"].some(
-      (state) => state === deployment.readyState,
-    );
-    assert(pending, `Deployment reported ${deployment.readyState}`);
-  }
-  throw new Error(`Deployment did not reach the required ${target} state`);
+  const { manifest } = await packageArtifact(join(path, "dist"), artifact);
+  files.set("vercel.json", await readFile(join(artifact, "project", "vercel.json")));
+  return { artifact, manifest, files };
 }
 
 type Reply = { status?: number; body?: unknown };
@@ -122,117 +82,135 @@ async function startMock(context: TestContext, replies: Reply[]) {
   context.after(() => server[Symbol.asyncDispose]());
   const address = server.address();
   assert(address && typeof address !== "string");
-  return { port: address.port, requests };
+  const send: typeof fetch = (url, init) => {
+    assert(url instanceof URL);
+    assert.equal(url.origin, "https://api.vercel.com");
+    return fetch(`http://127.0.0.1:${address.port}${url.pathname}${url.search}`, init);
+  };
+  return { send, requests };
 }
 
-const id = "dpl_fixture";
-const uploads = [{}, { body: {} }, { body: { urls: [] } }];
-const accepted = { body: { id, readyState: "QUEUED" } };
-const hostname = "blinkql-fixture.example.invalid";
-const preview = { id, target: null, readyState: "READY", url: hostname };
-const production = { id, target: "production", readyState: "READY", url: hostname };
-
-test("uploads the exact bytes and creates a preview with target omitted", async (context) => {
-  const { port, requests } = await startMock(context, [
+test("uploads the verified bytes and creates a preview with no target or settings", async (context) => {
+  const { artifact, files, manifest } = await fixtureArtifact(context);
+  const uploads = manifest.map((_, index) => (index === 0 ? { body: { urls: [] } } : {}));
+  const { send, requests } = await startMock(context, [
     ...uploads,
-    accepted,
-    { body: { ...preview, readyState: "BUILDING" } },
-    { body: preview },
+    created,
+    { body: { ...ready, readyState: "BUILDING" } },
+    { body: ready },
   ]);
-  assert.deepEqual(await deployFixture(port, "preview"), { id, url: `https://${hostname}` });
-
-  const references = [
-    { file: "vercel.json", sha: "f7908ea6acc57d77a5330331cd09378724333844", size: 81 },
-    { file: "dist/index.html", sha: "7d64746e1460bd39e844a4ac44137efa2acda8dc", size: 9 },
-    { file: "dist/assets/example.wasm", sha: "c6006650182737e2b09bada7fc0774812b802917", size: 8 },
-  ];
-  assert.deepEqual(
-    requests.map(({ method, path }) => `${method} ${path}`),
-    [
-      "POST /v2/files",
-      "POST /v2/files",
-      "POST /v2/files",
-      "POST /v13/deployments",
-      `GET /v13/deployments/${id}`,
-      `GET /v13/deployments/${id}`,
-    ],
+  const preview = await deployPreview(
+    artifact,
+    project,
+    () => {
+      // Change a disk file at the point where the client gets its credential.
+      writeFileSync(join(artifact, "project", wasmPath), "changed after verification");
+      return token;
+    },
+    send,
   );
-  for (const request of requests) assert.equal(request.headers.authorization, authorization);
-  for (const [index, reference] of references.entries()) {
-    const upload = requests[index];
-    assert(upload && fixtureFiles[index]);
+  assert.deepEqual(preview, { id, url: `https://${hostname}` });
+  assert.deepEqual(
+    manifest.find(({ file }) => file === wasmPath),
+    {
+      file: wasmPath,
+      sha: "c6006650182737e2b09bada7fc0774812b802917",
+      size: 8,
+    },
+  );
+  for (const request of requests) assert.equal(request.headers.authorization, `Bearer ${token}`);
+  for (const [i, file] of manifest.entries()) {
+    const upload = requests[i];
+    assert(upload);
+    assert.equal(upload.method, "POST");
+    assert.equal(upload.path, "/v2/files");
     assert.equal(upload.headers["content-type"], "application/octet-stream");
-    assert.equal(upload.headers["content-length"], String(reference.size));
-    assert.equal(upload.headers["x-vercel-digest"], reference.sha);
-    assert.deepEqual(upload.body, fixtureFiles[index][1]);
+    assert.equal(upload.headers["content-length"], String(file.size));
+    assert.equal(upload.headers["x-vercel-digest"], file.sha);
+    assert.deepEqual(upload.body, files.get(file.file));
   }
-  const create = requests[3];
+  const [create, firstStatus, finalStatus] = requests.slice(manifest.length);
   assert(create);
+  assert.equal(create.method, "POST");
+  assert.equal(create.path, "/v13/deployments");
   assert.equal(create.headers["content-type"], "application/json");
   assert.deepEqual(JSON.parse(create.body.toString()), {
-    name: "blinkql-fixture",
-    project: "prj_fixture",
-    files: references,
+    name: "blinkql-rest-preview",
+    project,
+    files: manifest,
   });
+  for (const status of [firstStatus, finalStatus]) {
+    assert.equal(status?.method, "GET");
+    assert.equal(status?.path, `/v13/deployments/${id}`);
+  }
+  assert.equal(requests.length, manifest.length + 3);
 });
 
-test("sets the production target and waits for promotion past READY", async (context) => {
-  const { port, requests } = await startMock(context, [
-    ...uploads,
-    { body: { id, readyState: "READY" } },
-    { body: { ...production, readySubstate: "STAGED" } },
-    { body: { ...production, readySubstate: "ROLLING" } },
-    { body: { ...production, readySubstate: "PROMOTED" } },
-  ]);
-  assert.deepEqual(await deployFixture(port, "production"), { id, url: `https://${hostname}` });
-  const create = requests[3];
-  assert(create);
-  assert.equal(JSON.parse(create.body.toString()).target, "production");
-  assert.equal(requests.length, 7);
-});
+for (const [label, target, changeBytes, reason] of [
+  ["an altered package", project, true, /Artifact bytes changed/],
+  [
+    "the existing Blinkql project",
+    " prj_ZYMbLwKzTqOSE51hwfvZPsWVGkoY ",
+    false,
+    /requires a project separate/,
+  ],
+] as const) {
+  test(`rejects ${label} before reading the credential or sending a request`, async (context) => {
+    const { artifact } = await fixtureArtifact(context);
+    if (changeBytes)
+      await writeFile(join(artifact, "project", wasmPath), "changed before deployment");
+    const { send, requests } = await startMock(context, []);
+    await assert.rejects(
+      deployPreview(artifact, target, () => assert.fail("Credential read"), send),
+      reason,
+    );
+    assert.equal(requests.length, 0);
+  });
+}
 
 test("stops on an upload denial without creating a deployment", async (context) => {
-  const { port, requests } = await startMock(context, [{ status: 403 }]);
-  await assert.rejects(deployFixture(port, "preview"), /POST \/v2\/files returned HTTP 403/);
+  const { artifact } = await fixtureArtifact(context);
+  const { send, requests } = await startMock(context, [{ status: 403 }]);
+  await assert.rejects(
+    deployPreview(artifact, project, () => token, send),
+    /POST \/v2\/files returned HTTP 403/,
+  );
   assert.equal(requests.length, 1);
 });
 
-test("surfaces a rejected creation without another POST", async (context) => {
-  const { port, requests } = await startMock(context, [...uploads, { status: 429 }]);
-  await assert.rejects(deployFixture(port, "preview"), /POST \/v13\/deployments returned HTTP 429/);
-  assert.equal(requests.length, 4);
+test("rejects a malformed bearer value before sending any request", async (context) => {
+  const { artifact } = await fixtureArtifact(context);
+  const { send, requests } = await startMock(context, []);
+  await assert.rejects(
+    deployPreview(artifact, project, () => "invalid\nfixture", send),
+    /valid bearer token/,
+  );
+  assert.equal(requests.length, 0);
 });
 
-for (const [label, body, error] of [
-  ["a build error", { ...preview, readyState: "ERROR" }, /Deployment reported ERROR/],
-  ["a canceled deployment", { ...preview, readyState: "CANCELED" }, /Deployment reported CANCELED/],
-  ["a mismatched target", production, /Deployment target differs/],
-  ["a missing hostname", { ...preview, url: undefined }, /no valid hostname/],
+for (const [label, replies, reason] of [
+  ["a rate-limited create", [{ status: 429 }], /POST \/v13\/deployments returned HTTP 429/],
+  ["a missing deployment ID", [{ body: {} }], /no valid deployment ID/],
+  ["a non-preview create", [{ body: { id, target: "production" } }], /created .* outside Preview/],
+  [
+    "a mismatched project",
+    [created, { body: { ...ready, projectId: "prj_other" } }],
+    /different project/,
+  ],
+  [
+    "a build failure",
+    [created, { body: { ...ready, readyState: "ERROR" } }],
+    /terminal or unknown state/,
+  ],
+  ["a missing hostname", [created, { body: { ...ready, url: undefined } }], /no valid hostname/],
 ] as const) {
-  test(`rejects ${label}`, async (context) => {
-    const { port } = await startMock(context, [...uploads, accepted, { body }]);
-    await assert.rejects(deployFixture(port, "preview"), error);
+  test(`rejects ${label} without another create`, async (context) => {
+    const { artifact, manifest } = await fixtureArtifact(context);
+    const { send, requests } = await startMock(context, [...manifest.map(() => ({})), ...replies]);
+    await assert.rejects(
+      deployPreview(artifact, project, () => token, send),
+      reason,
+    );
+    assert.equal(requests.length, manifest.length + replies.length);
   });
 }
-
-test("rejects a creation response without an ID", async (context) => {
-  const { port } = await startMock(context, [...uploads, { body: { readyState: "QUEUED" } }]);
-  await assert.rejects(deployFixture(port, "preview"), /Deployment creation returned no ID/);
-});
-
-test("fails when production stays staged for the entire polling budget", async (context) => {
-  const staged = { body: { ...production, readySubstate: "STAGED" } };
-  const { port, requests } = await startMock(context, [
-    ...uploads,
-    accepted,
-    staged,
-    staged,
-    staged,
-    staged,
-  ]);
-  await assert.rejects(
-    deployFixture(port, "production"),
-    /did not reach the required production state/,
-  );
-  assert.equal(requests.length, 8);
-});
