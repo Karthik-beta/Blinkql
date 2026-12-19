@@ -91,6 +91,10 @@ function generation(page: Page): Promise<string | null> {
   return page.evaluate((key) => localStorage.getItem(key), GENERATION);
 }
 
+function flushTabSave(page: Page) {
+  return page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+}
+
 test("confirms and removes persisted data, then restarts with nothing loaded", async ({
   page,
   browserName,
@@ -295,7 +299,10 @@ test("keeps a peer's work when clearing times out before it gets exclusive acces
   await openWorkbench(page);
   const peer = await context.newPage();
   await openWorkbench(peer);
-  await editor(peer).fill("SELECT 41");
+  await editor(peer).click();
+  await editor(peer).pressSequentially("SELECT 41");
+  await expect(editor(peer)).toHaveText("SELECT 41");
+  await flushTabSave(peer);
   const originalPage = await peer.evaluate(() => {
     history.replaceState(history.state, "", "#synthetic-fragment");
     sessionStorage.setItem("blinkql-test-tab-id", "peer-tab");
@@ -331,9 +338,13 @@ test("keeps a peer's work when clearing times out before it gets exclusive acces
   await page.getByRole("button", { name: ACTION }).click();
   await dialog(page).getByRole("button", { name: "Clear all data", exact: true }).click();
   await expect.poll(() => deviceLocks(page, "pending")).toEqual(["exclusive", "shared"]);
-  await editor(peer).fill("SELECT 42");
+  await peer.bringToFront();
+  await editor(peer).press("End");
+  await editor(peer).press("Backspace");
+  await editor(peer).press("2");
+  await expect(editor(peer)).toHaveText("SELECT 42");
   // Flush the editor's debounce while the peer is waiting for shared access.
-  await peer.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+  await flushTabSave(peer);
   expect(await storedTabs()).toContain("SELECT 41");
   expect(await storedTabs()).not.toContain("SELECT 42");
 
@@ -359,14 +370,12 @@ test("requires a new confirmation before retrying a partially completed clear", 
   browserName,
 }) => {
   test.slow();
-  if (browserName === "webkit") {
-    // The local and session storage behavior can also be tested in a browser without OPFS.
-    await context.addInitScript(() => {
-      Object.defineProperty(navigator.storage, "getDirectory", { value: undefined });
-    });
-  }
   await openWorkbench(page);
-  await page.evaluate(() => {
+  await page.evaluate((fileStorageUnavailable) => {
+    if (fileStorageUnavailable) {
+      // Exercise local and session storage in the absence of OPFS support.
+      Object.defineProperty(StorageManager.prototype, "getDirectory", { value: undefined });
+    }
     localStorage.setItem("blinkql-test-local", "synthetic preference");
     sessionStorage.setItem("blinkql-test-session", "synthetic session");
     const remove = Storage.prototype.removeItem;
@@ -380,7 +389,7 @@ test("requires a new confirmation before retrying a partially completed clear", 
       }
       return remove.call(this, key);
     };
-  });
+  }, browserName === "webkit");
   const clear = dialog(page).getByRole("button", { name: "Clear all data", exact: true });
   const retry = dialog(page).getByRole("button", { name: "Try again" });
   await page.getByRole("button", { name: ACTION }).click();
@@ -398,9 +407,12 @@ test("requires a new confirmation before retrying a partially completed clear", 
 
   const peer = await context.newPage();
   await openWorkbench(peer);
-  await editor(peer).fill("SELECT 'synthetic new work'");
+  await editor(peer).click();
+  await editor(peer).pressSequentially("SELECT 77 AS new_work");
+  await expect(editor(peer)).toHaveText("SELECT 77 AS new_work");
+  await flushTabSave(peer);
   const storedTabs = () => peer.evaluate(() => localStorage.getItem("blinkql-tabs"));
-  await expect.poll(storedTabs).toContain("synthetic new work");
+  await expect.poll(storedTabs).toContain("SELECT 77 AS new_work");
 
   await retry.click();
   await expect(dialog(page)).toContainText(
@@ -411,7 +423,7 @@ test("requires a new confirmation before retrying a partially completed clear", 
   await cancel.click();
   await expect(retry).toBeFocused();
   expect(await generation(page)).toBe(firstReset);
-  expect(await storedTabs()).toContain("synthetic new work");
+  expect(await storedTabs()).toContain("SELECT 77 AS new_work");
 
   await page.evaluate(() => window.dispatchEvent(new Event("allow-test-removal")));
   await retry.click();
