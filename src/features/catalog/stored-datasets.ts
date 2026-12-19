@@ -26,10 +26,11 @@ export type StoredDataset = {
 
 const DIRECTORY = "datasets";
 const MANIFEST = "manifest.json";
+const LOCK = "blinkql-datasets";
 
 let persistRequested = false;
-/** Manifest updates run one after another, so concurrent saves can't lose each other's entries. */
-let manifestQueue: Promise<unknown> = Promise.resolve();
+/** The local queue also serializes writes where the browser has no Web Locks API. */
+let manifestQueue: Promise<void> = Promise.resolve();
 
 /** The datasets directory. Rejects where the browser has no Origin Private File System. */
 async function directory(): Promise<FileSystemDirectoryHandle> {
@@ -53,18 +54,21 @@ async function readManifest(dir: FileSystemDirectoryHandle): Promise<StoredDatas
 }
 
 function updateManifest(
-  change: (datasets: StoredDataset[]) => StoredDataset[],
-): Promise<StoredDataset[]> {
-  const next = manifestQueue.then(async () => {
+  change: (dir: FileSystemDirectoryHandle, datasets: StoredDataset[]) => Promise<StoredDataset[]>,
+): Promise<void> {
+  const update = async () => {
     const dir = await directory();
     const previous = await readManifest(dir);
-    const datasets = change(previous);
-    if (datasets === previous) return datasets;
+    const datasets = await change(dir, previous);
+    if (datasets === previous) return;
     const writable = await (await dir.getFileHandle(MANIFEST, { create: true })).createWritable();
     await writable.write(JSON.stringify(datasets));
     await writable.close();
-    return datasets;
-  });
+  };
+  // The lock covers the read, changes to file copies and manifest write across windows.
+  const next = manifestQueue.then(
+    () => globalThis.navigator?.locks?.request(LOCK, update) ?? update(),
+  );
   manifestQueue = next.catch(() => {});
   return next;
 }
@@ -74,23 +78,21 @@ function updateManifest(
  * disk, so it's never read into memory whole. Rejects if it can't be stored, e.g. over quota.
  */
 export async function saveDataset(meta: StoredDataset, file: Blob): Promise<void> {
-  const dir = await directory();
-  if (!persistRequested) {
-    persistRequested = true;
-    // Asks the browser not to evict the files under storage pressure; it may say no.
-    void navigator.storage.persist?.().catch(() => {});
-  }
-  const writable = await (await dir.getFileHandle(meta.name, { create: true })).createWritable();
-  try {
-    await file.stream().pipeTo(writable);
-  } catch (error) {
-    await dir.removeEntry(meta.name).catch(() => {});
-    throw error;
-  }
-  await updateManifest((datasets) => [
-    ...datasets.filter((dataset) => dataset.name !== meta.name),
-    meta,
-  ]);
+  await updateManifest(async (dir, datasets) => {
+    if (!persistRequested) {
+      persistRequested = true;
+      // Asks the browser not to evict the files under storage pressure; it may say no.
+      void navigator.storage.persist?.().catch(() => {});
+    }
+    const writable = await (await dir.getFileHandle(meta.name, { create: true })).createWritable();
+    try {
+      await file.stream().pipeTo(writable);
+    } catch (error) {
+      await dir.removeEntry(meta.name).catch(() => {});
+      throw error;
+    }
+    return [...datasets.filter((dataset) => dataset.name !== meta.name), meta];
+  });
 }
 
 /** The stored datasets, oldest first. Empty where nothing can be stored. */
@@ -109,15 +111,28 @@ export async function loadDataset(name: string): Promise<File> {
   return (await (await directory()).getFileHandle(name)).getFile();
 }
 
-/** Updates a kept DuckDB file's table list without writing the file again. */
+/** Deletes the copy before dropping its manifest entry so a failure can be retried. */
+async function removeDatasetFile(dir: FileSystemDirectoryHandle, name: string): Promise<void> {
+  try {
+    await dir.removeEntry(name);
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
+  }
+}
+
+/** Updates a kept DuckDB file's table list and removes the copy when the list runs out. */
 export async function updateDatasetTables(
   name: string,
   change: (tables: StoredDatabaseTable[] | undefined) => StoredDatabaseTable[],
 ): Promise<void> {
-  await updateManifest((datasets) => {
+  await updateManifest(async (dir, datasets) => {
     const dataset = datasets.find((other) => other.name === name && other.format === "duckdb");
     if (!dataset) return datasets;
     const tables = change(dataset.tables);
+    if (tables.length === 0) {
+      await removeDatasetFile(dir, name);
+      return datasets.filter((other) => other !== dataset);
+    }
     if (tables === dataset.tables) return datasets;
     return datasets.map((other) => (other === dataset ? { ...dataset, tables } : other));
   });
@@ -125,10 +140,8 @@ export async function updateDatasetTables(
 
 /** Deletes dataset `name`, if it's stored. */
 export async function removeDataset(name: string): Promise<void> {
-  await updateManifest((datasets) => datasets.filter((dataset) => dataset.name !== name));
-  try {
-    await (await directory()).removeEntry(name);
-  } catch (error) {
-    if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
-  }
+  await updateManifest(async (dir, datasets) => {
+    await removeDatasetFile(dir, name);
+    return datasets.filter((dataset) => dataset.name !== name);
+  });
 }
