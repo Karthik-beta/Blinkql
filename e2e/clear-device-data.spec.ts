@@ -187,7 +187,17 @@ test("reports a blocked IndexedDB deletion and can retry after the connection cl
   await openWorkbench(page);
   expect(await databaseCounts(page)).toEqual([0, 0, 0]);
   await editor(page).fill("SELECT 42");
-  if (browserName !== "webkit") {
+  const fileStorageUnavailable = browserName === "webkit";
+  if (fileStorageUnavailable) {
+    // Playwright's WebKit cannot use OPFS. Check the other stores are cleared when the
+    // filesystem is inaccessible and that the remaining failure is reported.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.storage, "getDirectory", {
+        value: () =>
+          Promise.reject(new DOMException("File storage is unavailable", "UnknownError")),
+      });
+    });
+  } else {
     await page.evaluate(async () => {
       const root = await navigator.storage.getDirectory();
       const datasets = await root.getDirectoryHandle("datasets", { create: true });
@@ -197,13 +207,17 @@ test("reports a blocked IndexedDB deletion and can retry after the connection cl
   await page.evaluate(
     () =>
       new Promise<void>((resolve, reject) => {
+        localStorage.setItem("blinkql-theme", "light");
         const open = indexedDB.open("blinkql", 1);
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
           // Behaves like an older build that has a connection without a versionchange handler.
           const db = open.result;
           window.addEventListener("close-test-connection", () => db.close(), { once: true });
-          resolve();
+          const transaction = db.transaction("settings", "readwrite");
+          transaction.objectStore("settings").put({ id: "fixture", value: "test" });
+          transaction.oncomplete = () => resolve();
+          transaction.onabort = () => reject(transaction.error);
         };
       }),
   );
@@ -211,12 +225,19 @@ test("reports a blocked IndexedDB deletion and can retry after the connection cl
   await dialog(page).getByRole("button", { name: "Clear all data", exact: true }).click();
   await expect(dialog(page).getByRole("alert")).toContainText("Close any other Blinkql tabs");
   await expect(dialog(page).getByRole("button", { name: "Try again" })).toBeFocused();
-  if (browserName !== "webkit") expect(await hasStoredFiles(page)).toBe(false);
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+  if (!fileStorageUnavailable) expect(await hasStoredFiles(page)).toBe(false);
 
   await page.evaluate(() => window.dispatchEvent(new Event("close-test-connection")));
   // The browser's first deletion stays queued until the blocker goes away.
   await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).length)).toBe(0);
   await dialog(page).getByRole("button", { name: "Try again" }).click();
+  if (fileStorageUnavailable) {
+    await expect(dialog(page).getByRole("alert")).toHaveText(
+      "Blinkql couldn't finish clearing its data. Some data may have been removed. The browser couldn't remove Blinkql's stored file copies.",
+    );
+    return;
+  }
   await expectEmptyWorkbench(page);
   expect(await databaseCounts(page)).toEqual([0, 0, 0]);
 });
