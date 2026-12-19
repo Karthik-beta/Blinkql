@@ -431,9 +431,13 @@ async function importSources(sources: readonly Source[], keepCopies: boolean): P
   }
 }
 
-/** Whether `text`, e.g. from the clipboard, is a table copied from a spreadsheet: tab-separated. */
+/** Spreadsheet text has at least two populated columns in most non-blank rows. */
 export function isPastedTable(text: string): boolean {
-  return text.includes("\t");
+  const rows = text
+    .split(/\r\n?|\n/)
+    .map((row) => row.trim())
+    .filter(Boolean);
+  return rows.filter((row) => row.includes("\t")).length > rows.length / 2;
 }
 
 /**
