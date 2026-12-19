@@ -3,6 +3,7 @@ import { expect, test } from "./fixtures";
 
 // Loading the engine means fetching and compiling ~35 MB of WebAssembly.
 const ENGINE_TIMEOUT = 60_000;
+const TAB_SESSION_KEY = "blinkql-tabs-session";
 
 const editor = (page: Page) => page.getByRole("textbox", { name: "SQL editor" });
 const summary = (page: Page) => page.getByRole("region", { name: "Query" }).getByText(/ in \d/);
@@ -11,6 +12,27 @@ const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 async function openWorkbench(page: Page) {
   await page.goto("/app/");
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
+}
+
+async function editAndWaitForSave(page: Page, sql: string) {
+  await editor(page).click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type(sql);
+  await expect(editor(page)).toHaveText(sql);
+  await expect
+    .poll(() =>
+      page.evaluate((key) => {
+        const id = sessionStorage.getItem(key);
+        return localStorage.getItem(id ? `blinkql-tabs:${id}` : "blinkql-tabs") ?? "";
+      }, TAB_SESSION_KEY),
+    )
+    .toContain(sql);
+}
+
+async function expectRestoredSql(page: Page, sql: string) {
+  const input = editor(page);
+  await input.waitFor();
+  await expect(input).toHaveText(sql);
 }
 
 test.describe("query tabs, parameters and formatting", () => {
@@ -46,6 +68,64 @@ test.describe("query tabs, parameters and formatting", () => {
     await page.keyboard.press("Delete");
     await expect(page.getByRole("tab")).toHaveCount(1);
     await expect(editor(page)).toHaveText("SELECT 1 AS first");
+  });
+
+  test("copies recent work into a new window and keeps both windows' edits", async ({
+    page,
+    context,
+  }) => {
+    await page.goto("/app/");
+    await editAndWaitForSave(page, "SELECT 1");
+
+    const second = await context.newPage();
+    await second.goto("/app/");
+    await expectRestoredSql(second, "SELECT 1");
+    await editAndWaitForSave(second, "SELECT 2");
+    await second.reload();
+    await expectRestoredSql(second, "SELECT 2");
+
+    await page.reload();
+    await expectRestoredSql(page, "SELECT 1");
+  });
+
+  test("gives a duplicate its own id even when the original cannot answer", async ({
+    page,
+    context,
+  }) => {
+    // A backgrounded original may miss the BroadcastChannel probe.
+    await page.addInitScript(() =>
+      Object.defineProperty(window, "BroadcastChannel", { value: undefined }),
+    );
+    await page.goto("/app/");
+    await editAndWaitForSave(page, "SELECT 'original'");
+    const originalId = await page.evaluate((key) => sessionStorage.getItem(key), TAB_SESSION_KEY);
+    if (!originalId) throw new Error("The original window has no query-tab id");
+
+    const duplicate = await context.newPage();
+    // Duplicating a browser tab copies sessionStorage. Recreate that starting state in Playwright.
+    await duplicate.addInitScript(
+      ({ key, id }) => {
+        if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, id);
+      },
+      { key: TAB_SESSION_KEY, id: originalId },
+    );
+    await duplicate.goto("/app/");
+    await expectRestoredSql(duplicate, "SELECT 'original'");
+    const duplicateId = await duplicate.evaluate(
+      (key) => sessionStorage.getItem(key),
+      TAB_SESSION_KEY,
+    );
+    expect(duplicateId).toEqual(expect.any(String));
+    expect(duplicateId).not.toBe(originalId);
+    await editAndWaitForSave(duplicate, "SELECT 'duplicate'");
+    await duplicate.reload();
+    await expectRestoredSql(duplicate, "SELECT 'duplicate'");
+
+    await page.reload();
+    await expectRestoredSql(page, "SELECT 'original'");
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), TAB_SESSION_KEY)).toBe(
+      originalId,
+    );
   });
 
   test("runs a query with parameter values as literals", async ({ page }) => {

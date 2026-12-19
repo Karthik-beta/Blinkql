@@ -1,5 +1,5 @@
 // The query tabs: each has its own SQL and parameter values. The editor shows the active one.
-// They're kept in local storage, so they're still there after a reload.
+// Each browser tab keeps its own set in local storage across reloads.
 
 export type QueryTab = {
   id: string;
@@ -12,9 +12,21 @@ export type QueryTab = {
 export type Tabs = { tabs: QueryTab[]; activeId: string };
 
 const KEY = "blinkql-tabs";
+const PREFIX = `${KEY}:`;
+const SESSION_KEY = `${KEY}-session`;
+const SAVED_SETS = 10;
+
+type Session = {
+  id: string;
+  channel?: BroadcastChannel;
+  release?: () => void;
+  ready: boolean;
+};
 
 let state: Tabs = fresh();
 const listeners = new Set<() => void>();
+let session: Session | undefined;
+let legacyValue: string | null = null;
 
 function newTab(name: string, sql = ""): QueryTab {
   return { id: crypto.randomUUID(), name, sql, params: {} };
@@ -37,18 +49,130 @@ function isTab(value: unknown): value is QueryTab {
   );
 }
 
-function read(): Tabs {
+function read(value: string | null): { state: Tabs; savedAt: number } | undefined {
+  if (value === null) return;
+  let stored: (Partial<Tabs> & { savedAt?: number }) | null;
   try {
-    const stored = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Tabs> | null;
-    const tabs = stored?.tabs;
-    if (!Array.isArray(tabs) || tabs.length === 0 || !tabs.every(isTab)) return fresh();
-    const activeId = tabs.some(({ id }) => id === stored?.activeId)
-      ? stored?.activeId
-      : tabs[0]?.id;
-    return { tabs, activeId: activeId as string };
-  } catch {
-    // Storage blocked, or not ours to read.
-    return fresh();
+    stored = JSON.parse(value);
+  } catch (error) {
+    if (error instanceof SyntaxError) return;
+    throw error;
+  }
+  const tabs = stored?.tabs;
+  if (!Array.isArray(tabs) || !tabs.every(isTab) || !tabs[0]) return;
+  const activeId = stored?.activeId;
+  const savedAt = stored?.savedAt;
+  return {
+    state: {
+      tabs,
+      activeId:
+        typeof activeId === "string" && tabs.some(({ id }) => id === activeId)
+          ? activeId
+          : tabs[0].id,
+    },
+    savedAt: typeof savedAt === "number" && Number.isFinite(savedAt) ? savedAt : 0,
+  };
+}
+
+function storedKeys(): string[] {
+  return Object.keys(localStorage).filter((key) => key.startsWith(PREFIX));
+}
+
+function newestFirst(keys: string[]) {
+  return keys
+    .map((key) => {
+      const value = localStorage.getItem(key);
+      return { key, value, snapshot: read(value) };
+    })
+    .sort((a, b) => (b.snapshot?.savedAt ?? -1) - (a.snapshot?.savedAt ?? -1));
+}
+
+function storageUnavailable(error: unknown): boolean {
+  return (
+    error instanceof DOMException &&
+    (error.name === "SecurityError" || error.name === "QuotaExceededError")
+  );
+}
+
+function watchSession(id: string): Session {
+  const channel =
+    typeof window.BroadcastChannel === "function"
+      ? new window.BroadcastChannel(`${PREFIX}${id}`)
+      : undefined;
+  if (channel) {
+    channel.onmessage = ({ data }) => {
+      if (data === "check") channel.postMessage("in use");
+    };
+  }
+  return { id, channel, ready: false };
+}
+
+function leaveSession(): void {
+  session?.channel?.close();
+  session?.release?.();
+  session = undefined;
+}
+
+// A duplicated window can inherit the id. Start listening before checking so two windows
+// starting together can also hear one another. Each channel checks ownership of its id.
+function sessionInUse(peer: BroadcastChannel): Promise<boolean> {
+  return new Promise((resolve) => {
+    function finish(inUse: boolean): void {
+      clearTimeout(timer);
+      peer.removeEventListener("message", receive);
+      resolve(inUse);
+    }
+    function receive({ data }: MessageEvent): void {
+      if (data === "in use") finish(true);
+    }
+    const timer = setTimeout(() => finish(false), 100);
+    peer.addEventListener("message", receive);
+    peer.postMessage("check");
+  });
+}
+
+// A suspended window may miss a broadcast. Reserve each snapshot id independently,
+// so a duplicate can move on to a fresh id as soon as it finds its inherited id in use.
+function reserveSession(candidate: Session, inherited: boolean): Promise<boolean> {
+  const locks = navigator.locks;
+  if (!locks) return Promise.resolve(!inherited);
+  return new Promise((resolve, reject) => {
+    void locks
+      .request(`${PREFIX}${candidate.id}`, { ifAvailable: inherited }, (lock) => {
+        resolve(lock !== null);
+        if (lock && session === candidate) {
+          return new Promise<void>((release) => {
+            candidate.release = release;
+          });
+        }
+      })
+      .catch(reject);
+  });
+}
+
+async function claimSession(inherited: string | null): Promise<string | undefined> {
+  leaveSession();
+  let candidate = watchSession(inherited || crypto.randomUUID());
+  session = candidate;
+  try {
+    const [reserved, peerAnswered] = await Promise.all([
+      reserveSession(candidate, Boolean(inherited)),
+      inherited && candidate.channel ? sessionInUse(candidate.channel) : false,
+    ]);
+    if (session !== candidate) return;
+    if (!reserved || peerAnswered) {
+      leaveSession();
+      candidate = watchSession(crypto.randomUUID());
+      session = candidate;
+      await reserveSession(candidate, false);
+      if (session !== candidate) return;
+    }
+    if (candidate.id !== inherited) sessionStorage.setItem(SESSION_KEY, candidate.id);
+    candidate.ready = true;
+    return candidate.id;
+  } catch (error) {
+    if (session === candidate) leaveSession();
+    throw error;
   }
 }
 
@@ -59,14 +183,30 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 function save(): void {
   clearTimeout(saveTimer);
   saveTimer = undefined;
+  if (!session?.ready) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    // Storage full or blocked: the tabs still work until the page closes.
+    localStorage.setItem(
+      `${PREFIX}${session.id}`,
+      JSON.stringify({ ...state, savedAt: Date.now() }),
+    );
+    if (legacyValue !== null && localStorage.getItem(KEY) === legacyValue) {
+      localStorage.removeItem(KEY);
+    }
+    legacyValue = null;
+
+    const keys = storedKeys();
+    if (keys.length > SAVED_SETS) {
+      for (const { key, value } of newestFirst(keys).slice(SAVED_SETS)) {
+        if (localStorage.getItem(key) === value) localStorage.removeItem(key);
+      }
+    }
+  } catch (error) {
+    // Unavailable storage still permits editing in this visit.
+    if (!storageUnavailable(error)) throw error;
   }
 }
 
-/** Saves now if a save is waiting, such as when the page is closed or hidden. */
+/** Flushes a pending edit, such as when the page is closed or hidden. */
 function saveNow(): void {
   if (saveTimer !== undefined) save();
 }
@@ -82,18 +222,40 @@ function update(id: string, change: Partial<QueryTab>): void {
   set({ ...state, tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, ...change } : tab)) });
 }
 
-/** Reads the tabs from storage; called once at startup. */
-export function loadTabs(): void {
-  state = read();
+/** Claims this window's id and restores its tabs before the workbench starts. */
+export async function loadTabs(): Promise<void> {
+  let restored: Tabs | undefined;
+  let copy = false;
+  try {
+    const inherited = sessionStorage.getItem(SESSION_KEY);
+    const id =
+      session?.ready && inherited === session.id ? session.id : await claimSession(inherited);
+    if (!id) return;
+    const own = read(inherited ? localStorage.getItem(`${PREFIX}${inherited}`) : null);
+    const newSession = id !== inherited;
+    restored = own?.state;
+    if (!restored && newSession) restored = newestFirst(storedKeys())[0]?.snapshot?.state;
+    const value = restored ? null : localStorage.getItem(KEY);
+    const legacy = read(value);
+    legacyValue = legacy ? value : null;
+    restored ??= legacy?.state;
+    copy = restored !== undefined && (newSession || !own);
+  } catch (error) {
+    if (!storageUnavailable(error)) throw error;
+  }
+  state = restored ?? fresh();
+  if (copy) save();
   for (const listener of listeners) listener();
 }
 
-/** Back to one empty tab, with nothing stored. For tests. */
+/** Back to one empty tab and remove all saved sets, including the old shared set. */
 export function resetTabs(): void {
   clearTimeout(saveTimer);
   saveTimer = undefined;
-  localStorage.removeItem(KEY);
-  loadTabs();
+  legacyValue = null;
+  state = fresh();
+  for (const listener of listeners) listener();
+  for (const key of [KEY, ...storedKeys()]) localStorage.removeItem(key);
 }
 
 /** The tabs. Returns the same object until they change. */
@@ -154,8 +316,23 @@ export function setTabParam(id: string, name: string, value: string): void {
   if (tab) update(id, { params: { ...tab.params, [name]: value } });
 }
 
-loadTabs();
-window.addEventListener("pagehide", saveNow);
+window.addEventListener("pagehide", () => {
+  saveNow();
+  leaveSession();
+});
+// A page restored from the back/forward cache still has its in-memory tabs. Reclaim a
+// fresh id because another page could have used the released id while this one was cached.
+window.addEventListener("pageshow", ({ persisted }) => {
+  if (persisted) {
+    void claimSession(null)
+      .then((id) => {
+        if (id) save();
+      })
+      .catch((error) => {
+        if (!storageUnavailable(error)) throw error;
+      });
+  }
+});
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") saveNow();
 });
