@@ -3,8 +3,23 @@
 // Components read it with useSyncExternalStore.
 import { streamQuery } from "@/engine/engine";
 import { measureSince, measures } from "@/lib/user-timing";
-import { type GridView, setGridView, sqlForRun, viewSql } from "./grid-view";
-import { appendRows, clearResult, finishResult, startResult } from "./result-store";
+import {
+  canRewrite,
+  type GridView,
+  getGridView,
+  isFiltered,
+  setGridView,
+  sqlForRun,
+  viewSql,
+} from "./grid-view";
+import {
+  appendRows,
+  clearResult,
+  finishResult,
+  getResult,
+  startResult,
+  subscribeToResult,
+} from "./result-store";
 
 export type QueryRun =
   | { state: "idle" }
@@ -26,6 +41,8 @@ export type QueryRun =
     };
 
 let run: QueryRun = { state: "idle" };
+/** A newly submitted query can leave this result on screen until its own rows arrive. */
+let supersededResultId: number | undefined;
 /** Cancels the running query in the engine. */
 let controller: AbortController | null = null;
 const listeners = new Set<() => void>();
@@ -46,6 +63,29 @@ export function subscribeToQueryRun(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+type GridToolTarget = number | GridView | null;
+
+/** The displayed result, or the current view to clear a failed or cancelled grid operation. */
+export function getGridToolTarget(): GridToolTarget {
+  const result = getResult();
+  if (result) return result.id === supersededResultId ? null : result.id;
+  const view = getGridView();
+  return (run.state === "failed" || run.state === "cancelled") && isFiltered(view) ? view : null;
+}
+
+export function subscribeToGridResult(listener: () => void): () => void {
+  const stopRun = subscribeToQueryRun(listener);
+  const stopResult = subscribeToResult(listener);
+  return () => {
+    stopRun();
+    stopResult();
+  };
+}
+
+export function canUseGridTools(target: GridToolTarget): boolean {
+  return target !== null && getGridToolTarget() === target && canRewrite(getGridView());
+}
+
 /**
  * Runs `query` and records the outcome. Its result replaces the one on screen, which stays there
  * until the new result's first rows arrive; the rest follow as the engine produces them. A
@@ -55,7 +95,11 @@ export function subscribeToQueryRun(listener: () => void): () => void {
  */
 export async function runQuery(query: string, editorOffset = 0): Promise<void> {
   if (!query.trim()) return;
-  const sql = sqlForRun(query);
+  supersededResultId = getResult()?.id;
+  await executeQuery(sqlForRun(query), editorOffset);
+}
+
+async function executeQuery(sql: string, editorOffset: number): Promise<void> {
   controller?.abort();
   const own = new AbortController();
   controller = own;
@@ -68,7 +112,7 @@ export async function runQuery(query: string, editorOffset = 0): Promise<void> {
   try {
     const { schema, batches } = await streamQuery(sql, own.signal);
     // Read on even when abandoned: the stream holds the engine's connection until it's read.
-    if (!abandoned()) startResult(schema, startedAt);
+    if (!abandoned()) startResult(schema, startedAt, sql);
     let rowCount = 0;
     for await (const batch of batches) {
       if (abandoned()) return;
@@ -93,10 +137,12 @@ export async function runQuery(query: string, editorOffset = 0): Promise<void> {
   }
 }
 
-/** Sorts, filters and searches the last query as `view` says, by running it that way. */
-export function runGridView(view: GridView): void {
+/** Updates the query for the result the user acted on. Grid reruns keep that query's tools active. */
+export function runGridView(target: GridToolTarget, update: (current: GridView) => GridView): void {
+  if (!canUseGridTools(target)) return;
+  const view = update(getGridView());
   setGridView(view);
-  void runQuery(viewSql(view));
+  void executeQuery(viewSql(view), 0);
 }
 
 /** Cancels the running query, if any. It shows no result, not even the rows that had arrived. */

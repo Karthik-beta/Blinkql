@@ -8,6 +8,7 @@ import {
   importFiles,
   importPastedTable,
   importUrl,
+  isPastedTable,
   pasteTable,
   profileSql,
   reimportTables,
@@ -15,7 +16,7 @@ import {
   restoreDatasets,
 } from "./catalog";
 import { NO_CORS_MESSAGE, NO_RANGE_WARNING } from "./remote";
-import type { StoredDataset } from "./stored-datasets";
+import type { StoredDatabaseTable, StoredDataset } from "./stored-datasets";
 
 // The engine is replaced by a fake that "describes" every view as having three columns,
 // "converts" every file to four bytes of Parquet and lists `engine.tables`' columns as its own.
@@ -101,6 +102,15 @@ const storage = vi.hoisted(() => {
       if (!file) throw new DOMException(name, "NotFoundError");
       return file;
     }),
+    updateDatasetTables: vi.fn(
+      async (
+        name: string,
+        change: (tables: StoredDatabaseTable[] | undefined) => StoredDatabaseTable[],
+      ) => {
+        const dataset = datasets.get(name);
+        if (dataset) datasets.set(name, { ...dataset, tables: change(dataset.tables) });
+      },
+    ),
     removeDataset: vi.fn(async (name: string) => {
       datasets.delete(name);
       files.delete(name);
@@ -375,6 +385,94 @@ describe("catalog", () => {
     expect(getCatalog().tables.map(({ name }) => name)).toEqual(["a", "b"]);
   });
 
+  it("restores a kept DuckDB table's assigned name and leaves forgotten tables out after a reload", async () => {
+    const unfollow = followQueries();
+    engine.tables = madeInSql("customers", "BASE TABLE", ["id", "INTEGER"]);
+    queryRun.finish("CREATE TABLE customers AS SELECT 1 AS id");
+    await vi.waitFor(() => expect(getCatalog().created).toHaveLength(1));
+    unfollow();
+
+    engine.databaseTables = [
+      { schema_name: "sales data", table_name: "Customers" },
+      { schema_name: "main", table_name: "orders" },
+    ];
+    await importFiles([duckdbFile("Shop.duckdb")]);
+    expect(getCatalog().tables.map(({ name }) => name)).toEqual(["customers_2", "orders"]);
+    await forgetTable("orders");
+
+    resetCatalog();
+    engine.query.mockClear();
+    await restoreDatasets();
+
+    expect(getCatalog().tables.map(({ name }) => name)).toEqual(["customers_2"]);
+    expect(engine.query).toHaveBeenCalledWith(
+      `CREATE VIEW "customers_2" AS SELECT * FROM "shop"."sales data"."Customers"`,
+    );
+  });
+
+  it("keeps overlapping DuckDB forget actions when the file is still being saved", async () => {
+    let finishSaving = () => {};
+    storage.saveDataset.mockImplementationOnce(async (meta, file) => {
+      await new Promise<void>((resolve) => {
+        finishSaving = resolve;
+      });
+      storage.datasets.set(meta.name, meta);
+      storage.files.set(meta.name, file);
+    });
+    engine.databaseTables = [
+      { schema_name: "main", table_name: "a" },
+      { schema_name: "main", table_name: "b" },
+      { schema_name: "main", table_name: "c" },
+    ];
+    await importFiles([duckdbFile("shop.duckdb")]);
+
+    const forgetting = Promise.all([forgetTable("a"), forgetTable("b")]);
+    expect(storage.updateDatasetTables).not.toHaveBeenCalled();
+    finishSaving();
+    await forgetting;
+
+    resetCatalog();
+    await restoreDatasets();
+    expect(getCatalog().tables.map(({ name }) => name)).toEqual(["c"]);
+  });
+
+  it("discovers a legacy DuckDB file's tables without taking a saved view's name", async () => {
+    const old: StoredDataset = {
+      name: "old.duckdb",
+      fileName: "Old.duckdb",
+      format: "duckdb",
+      size: 15,
+      savedAt: 1,
+    };
+    const current: StoredDataset = {
+      ...old,
+      name: "new.duckdb",
+      fileName: "New.duckdb",
+      savedAt: 2,
+      tables: [{ name: "customers", from: ["sales", "Clients"] }],
+    };
+    for (const dataset of [old, current]) {
+      storage.datasets.set(dataset.name, dataset);
+      storage.files.set(dataset.name, duckdbFile(dataset.name));
+    }
+    engine.databaseTables = [{ schema_name: "main", table_name: "customers" }];
+
+    await restoreDatasets();
+
+    expect(getCatalog().tables).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "customers", fileName: "New.duckdb" }),
+        expect.objectContaining({ name: "customers_2", fileName: "Old.duckdb" }),
+      ]),
+    );
+    expect(storage.datasets.get(old.name)).toEqual({
+      ...old,
+      tables: [{ name: "customers_2", from: ["main", "customers"] }],
+    });
+    expect(storage.datasets.get(current.name)).toEqual(current);
+    expect(storage.saveDataset).not.toHaveBeenCalled();
+  });
+
   it("keeps a forgotten database table forgotten, and every table's name, in a restarted engine", async () => {
     engine.databaseTables = [
       { schema_name: "main", table_name: "a" },
@@ -453,6 +551,15 @@ describe("catalog", () => {
       ["pasted_2", "tsv"],
     ]);
     await vi.waitFor(() => expect(storage.datasets.has("pasted_2")).toBe(true));
+  });
+
+  it("recognises tabular clipboard text by the shape of most non-blank rows", () => {
+    expect(isPastedTable("id\tname\r\n1\tpress\r\n\r\n")).toBe(true);
+    expect(isPastedTable("a\tb\n")).toBe(true);
+    expect(isPastedTable("id\tname\n1\tpress\n2\n")).toBe(true);
+    expect(isPastedTable("SELECT\n\tname,\n\tcount(*)\nFROM orders")).toBe(false);
+    expect(isPastedTable("id\tname\njust a note")).toBe(false);
+    expect(isPastedTable("\t\n\t")).toBe(false);
   });
 
   it("pastes a table from the clipboard, or says why it can't", async () => {

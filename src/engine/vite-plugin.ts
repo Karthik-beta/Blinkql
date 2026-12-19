@@ -55,11 +55,24 @@ export function streamModuleFromFetch(source: string): string {
   return source.replace(PROGRESS_COPY, "return $2");
 }
 
+const FILE_BUFFER_COPY = /(type:"FILE_BUFFER",data:(\w+)\},)\[\]/g;
+
+/** Transfers DuckDB-wasm's standalone file buffer to the page just like a query result. */
+export function transferFileBuffer(source: string): string {
+  const matches = source.match(FILE_BUFFER_COPY)?.length ?? 0;
+  if (matches !== 1) {
+    throw new Error(
+      `Expected DuckDB-wasm's worker to clone the file buffer once, found ${matches}; check src/engine/vite-plugin.ts against the new version`,
+    );
+  }
+  return source.replace(FILE_BUFFER_COPY, "$1[$2.buffer]");
+}
+
 const WORKER = /\/@duckdb\/duckdb-wasm\/dist\/(duckdb-browser-(?:eh|mvp)\.worker\.js)\?url$/;
 
 /**
- * Builds DuckDB-wasm's eh and mvp workers with streamModuleFromFetch(). The worker is emitted as
- * an asset of its own, so its content hash covers the change. The dev server serves them as is.
+ * Builds DuckDB-wasm's eh and mvp workers as separate assets, so their content hashes cover the
+ * changes. The dev server serves the original workers.
  */
 export function duckdbWorkers(): Plugin {
   return {
@@ -73,7 +86,7 @@ export function duckdbWorkers(): Plugin {
       const ref = this.emitFile({
         type: "asset",
         name: worker[1],
-        source: streamModuleFromFetch(source),
+        source: transferFileBuffer(streamModuleFromFetch(source)),
       });
       return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
     },

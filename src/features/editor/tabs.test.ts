@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activeTab,
   addTab,
@@ -15,9 +15,42 @@ import {
 } from "./tabs";
 
 const KEY = "blinkql-tabs";
+const SESSION_KEY = `${KEY}-session`;
+const currentKey = () => `${KEY}:${sessionStorage.getItem(SESSION_KEY)}`;
+
+type LockCallback = (lock: Lock | null) => void | Promise<void>;
+
+function stubSessionLocks(held: Set<string>): void {
+  vi.stubGlobal("navigator", {
+    locks: {
+      async request(name: string, { ifAvailable }: LockOptions, callback: LockCallback) {
+        if (held.has(name)) {
+          expect(ifAvailable).toBe(true);
+          await callback(null);
+          return;
+        }
+        held.add(name);
+        try {
+          await callback({ name, mode: "exclusive" });
+        } finally {
+          held.delete(name);
+        }
+      },
+    },
+  });
+}
 
 describe("query tabs", () => {
-  afterEach(() => resetTabs());
+  beforeEach(async () => {
+    sessionStorage.removeItem(SESSION_KEY);
+    await loadTabs();
+  });
+  afterEach(() => {
+    resetTabs();
+    window.dispatchEvent(new Event("pagehide"));
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
 
   it("starts with one empty tab", () => {
     expect(getTabs().tabs).toEqual([
@@ -94,16 +127,19 @@ describe("query tabs", () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the tabs in local storage and reads them back", () => {
+  it("keeps the tabs in local storage and reads them back", async () => {
     vi.useFakeTimers();
     setTabSql(activeTab().id, "SELECT 1");
     addTab();
     const saved = getTabs();
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
-    loadTabs();
+    await loadTabs();
     expect(getTabs()).toEqual(saved);
-    expect(JSON.parse(localStorage.getItem(KEY) ?? "")).toEqual(saved);
+    expect(JSON.parse(localStorage.getItem(currentKey()) ?? "")).toEqual({
+      ...saved,
+      savedAt: expect.any(Number),
+    });
   });
 
   it("saves after a short pause in typing, not on every change", () => {
@@ -112,9 +148,9 @@ describe("query tabs", () => {
     vi.advanceTimersByTime(200);
     setTabSql(activeTab().id, "SE");
     vi.advanceTimersByTime(200);
-    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(localStorage.getItem(currentKey())).toBeNull();
     vi.advanceTimersByTime(100);
-    expect(JSON.parse(localStorage.getItem(KEY) ?? "").tabs[0].sql).toBe("SE");
+    expect(JSON.parse(localStorage.getItem(currentKey()) ?? "").tabs[0].sql).toBe("SE");
     vi.useRealTimers();
   });
 
@@ -130,25 +166,218 @@ describe("query tabs", () => {
   ])("saves at once when %s", (_, leave) => {
     setTabSql(activeTab().id, "SELECT 2");
     leave();
-    expect(JSON.parse(localStorage.getItem(KEY) ?? "").tabs[0].sql).toBe("SELECT 2");
+    expect(JSON.parse(localStorage.getItem(currentKey()) ?? "").tabs[0].sql).toBe("SELECT 2");
     vi.restoreAllMocks();
   });
 
-  it("starts afresh when what's stored can't be read", () => {
+  it("starts afresh when what's stored can't be read", async () => {
     for (const stored of ["not json", "{}", '{"tabs":[],"activeId":"x"}', '{"tabs":[{"id":1}]}']) {
       localStorage.setItem(KEY, stored);
-      loadTabs();
+      await loadTabs();
       expect(getTabs().tabs).toEqual([
         { id: expect.any(String), name: "Query 1", sql: "", params: {} },
       ]);
     }
   });
 
-  it("selects the first tab if the stored active tab is missing", () => {
+  it("selects the first tab if the stored active tab is missing", async () => {
     addTab();
     const { tabs } = getTabs();
     localStorage.setItem(KEY, JSON.stringify({ tabs, activeId: "gone" }));
-    loadTabs();
+    await loadTabs();
     expect(activeTab().id).toBe(tabs[0]?.id);
+  });
+
+  it("migrates the old shared set with its active tab, names, SQL and parameters", async () => {
+    const legacy = {
+      tabs: [
+        { id: "first", name: "Query 1", sql: "SELECT 1", params: {} },
+        { id: "second", name: "Named query", sql: "SELECT $n", params: { n: "2" } },
+      ],
+      activeId: "second",
+    };
+    localStorage.setItem(KEY, JSON.stringify(legacy));
+    await loadTabs();
+
+    expect(getTabs()).toEqual(legacy);
+    expect(JSON.parse(localStorage.getItem(currentKey()) ?? "")).toEqual({
+      ...legacy,
+      savedAt: expect.any(Number),
+    });
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("keeps the old set if its new copy cannot be written and retries on the next edit", async () => {
+    const legacy = JSON.stringify(getTabs());
+    localStorage.setItem(KEY, legacy);
+    const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage is full", "QuotaExceededError");
+    });
+
+    await loadTabs();
+    expect(getTabs()).toEqual(JSON.parse(legacy));
+    expect(localStorage.getItem(KEY)).toBe(legacy);
+    expect(localStorage.getItem(currentKey())).toBeNull();
+    write.mockRestore();
+
+    setTabSql(activeTab().id, "SELECT 42");
+    window.dispatchEvent(new Event("pagehide"));
+    expect(localStorage.getItem(currentKey())).toContain("SELECT 42");
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("copies the latest saved set into a new window and keeps only the ten newest", async () => {
+    for (let i = 0; i < 12; i++) {
+      localStorage.setItem(
+        `${KEY}:window-${i}`,
+        JSON.stringify({
+          tabs: [{ id: "first", name: "Query 1", sql: `SELECT ${i}`, params: {} }],
+          activeId: "first",
+          savedAt: i,
+        }),
+      );
+    }
+    sessionStorage.removeItem(SESSION_KEY);
+    await loadTabs();
+
+    expect(activeTab().sql).toBe("SELECT 11");
+    expect(localStorage.getItem(currentKey())).toContain("SELECT 11");
+    expect(Object.keys(localStorage).sort()).toEqual(
+      [currentKey(), ...Array.from({ length: 9 }, (_, i) => `${KEY}:window-${i + 3}`)].sort(),
+    );
+  });
+
+  it.each([
+    { owner: "a silent lock holder", heldByPeer: true },
+    { owner: "a peer that answers the probe", heldByPeer: false },
+  ])("copies the inherited set to its own key when it finds $owner", async ({ heldByPeer }) => {
+    const originalKey = currentKey();
+    setTabSql(activeTab().id, "SELECT $n");
+    setTabParam(activeTab().id, "n", "7");
+    const original = getTabs();
+    window.dispatchEvent(new Event("pagehide"));
+    const originalValue = localStorage.getItem(originalKey);
+
+    const held = new Set(heldByPeer ? [originalKey] : []);
+    stubSessionLocks(held);
+
+    const channels = new Map<string, TestChannel>();
+    class TestChannel extends EventTarget {
+      onmessage?: (event: MessageEvent) => void;
+      readonly postMessage = vi.fn();
+      readonly close = vi.fn();
+
+      constructor(name: string) {
+        super();
+        channels.set(name, this);
+      }
+
+      receive(data: string): void {
+        const event = new MessageEvent("message", { data });
+        this.onmessage?.(event);
+        this.dispatchEvent(event);
+      }
+    }
+    vi.stubGlobal("BroadcastChannel", TestChannel);
+
+    vi.useFakeTimers();
+    const loading = loadTabs();
+    const probe = channels.get(originalKey);
+    expect(probe?.postMessage).toHaveBeenCalledWith("check");
+    probe?.receive("check");
+    expect(probe?.postMessage).toHaveBeenCalledWith("in use");
+    if (!heldByPeer) probe?.receive("in use");
+    await vi.runOnlyPendingTimersAsync();
+    await loading;
+
+    const ownKey = currentKey();
+    expect(ownKey).not.toBe(originalKey);
+    expect(getTabs()).toEqual(original);
+    expect(held.has(ownKey)).toBe(true);
+    expect(probe?.close).toHaveBeenCalled();
+    setTabSql(activeTab().id, "SELECT 2");
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(localStorage.getItem(ownKey)).toContain("SELECT 2");
+    expect(localStorage.getItem(originalKey)).toBe(originalValue);
+    await vi.waitFor(() => expect([...held]).toEqual(heldByPeer ? [originalKey] : []));
+  });
+
+  it("preserves the saved set when lock access is denied and restores it on retry", async () => {
+    const key = currentKey();
+    setTabSql(activeTab().id, "SELECT 1");
+    window.dispatchEvent(new Event("pagehide"));
+    const saved = localStorage.getItem(key);
+    vi.stubGlobal("BroadcastChannel", undefined);
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: vi.fn().mockRejectedValue(new DOMException("Storage is blocked", "SecurityError")),
+      },
+    });
+
+    await loadTabs();
+    setTabSql(activeTab().id, "SELECT 2");
+    expect(activeTab().sql).toBe("SELECT 2");
+    window.dispatchEvent(new Event("pagehide"));
+    expect(localStorage.getItem(key)).toBe(saved);
+    expect(Object.keys(localStorage)).toEqual([key]);
+
+    stubSessionLocks(new Set());
+    await loadTabs();
+    expect(currentKey()).toBe(key);
+    expect(activeTab().sql).toBe("SELECT 1");
+  });
+
+  it("releases a reservation that arrives after the page has left", async () => {
+    sessionStorage.removeItem(SESSION_KEY);
+    const grant = vi.fn<() => Promise<void>>();
+    const request = vi.fn((name: string, _options: LockOptions, callback: LockCallback) => {
+      return new Promise<void>((finish) => {
+        grant.mockImplementation(async () => {
+          await callback({ name, mode: "exclusive" });
+          finish();
+        });
+      });
+    });
+    vi.stubGlobal("navigator", { locks: { request } });
+
+    const loading = loadTabs();
+    expect(request).toHaveBeenCalledOnce();
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    await grant();
+    await loading;
+
+    expect(sessionStorage.getItem(SESSION_KEY)).toBeNull();
+    expect(Object.keys(localStorage)).toEqual([]);
+  });
+
+  it("keeps in-memory work when a cached page comes back after releasing its id", async () => {
+    setTabSql(activeTab().id, "SELECT 'cached'");
+    const oldKey = currentKey();
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    const oldValue = localStorage.getItem(oldKey);
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+
+    await vi.waitFor(() => {
+      expect(currentKey()).not.toBe(oldKey);
+      expect(localStorage.getItem(currentKey())).toContain("SELECT 'cached'");
+    });
+    expect(localStorage.getItem(oldKey)).toBe(oldValue);
+    expect(activeTab().sql).toBe("SELECT 'cached'");
+  });
+
+  it("removes all tab snapshots and cancels a pending save on reset", () => {
+    vi.useFakeTimers();
+    localStorage.setItem(KEY, "legacy");
+    localStorage.setItem(`${KEY}:other`, "other window");
+    localStorage.setItem(currentKey(), "this window");
+    setTabSql(activeTab().id, "SELECT 1");
+
+    resetTabs();
+    vi.runAllTimers();
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(activeTab().sql).toBe("");
+    expect(Object.keys(localStorage)).toEqual([]);
   });
 });
