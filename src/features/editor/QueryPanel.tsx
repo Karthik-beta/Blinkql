@@ -158,7 +158,9 @@ export function QueryPanel({ ref, onRestart }: Props) {
         event.defaultPrevented ||
         event.repeat ||
         event.isComposing ||
-        document.querySelector('[role="dialog"][data-open]')
+        document.querySelector(
+          'dialog[open], [role="dialog"][data-open], [role="alertdialog"][data-open]',
+        )
       )
         return;
       if (tabs.current?.reopen(document.activeElement === undoButton.current))

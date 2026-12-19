@@ -294,6 +294,10 @@ describe("QueryPanel", () => {
     await user.click(screen.getByRole("button", { name: "New tab" }));
     act(() => closeTab(activeTab().id));
     expect(screen.getByText("Tab closed.")).toBeInTheDocument();
+    const reset = render(<div role="alertdialog" aria-label="Confirm reset" data-open="" />);
+    expect(fireEvent.keyDown(window, shortcut)).toBe(true);
+    expect(screen.queryByRole("tab", { name: "Query 2" })).not.toBeInTheDocument();
+    reset.unmount();
     await user.dblClick(first);
 
     const name = await screen.findByRole("textbox", { name: "Name" });
