@@ -8,7 +8,7 @@ const editor = (page: Page) => page.getByRole("textbox", { name: "SQL editor" })
 const engineStatus = (page: Page) => page.getByRole("status");
 
 async function openWorkbench(page: Page) {
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(engineStatus(page)).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
 }
 

@@ -90,7 +90,7 @@ for (const format of ["parquet", "csv"] as const) {
     const expectedAggregate = await nativeRows(AGGREGATE_SQL, path);
     expect(expectedAggregate).toHaveLength(40);
 
-    await page.goto("/app/");
+    await page.goto("/app/", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("status")).toHaveText(/^Engine ready/, {
       timeout: ENGINE_TIMEOUT,
     });

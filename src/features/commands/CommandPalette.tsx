@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { type Command, isPaletteShortcut, paletteShortcut } from "./command";
 
-type Props = { commands: readonly Command[] };
+type Props = { commands: readonly Command[]; disabled?: boolean };
 
 /** The "Commands" button, its shortcut and the palette they open. */
-export function CommandPalette({ commands }: Props) {
+export function CommandPalette({ commands, disabled }: Props) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -21,14 +21,14 @@ export function CommandPalette({ commands }: Props) {
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (!isPaletteShortcut(event)) return;
+      if (disabled || !isPaletteShortcut(event)) return;
       // Browsers use Ctrl+K for their own search box.
       event.preventDefault();
       setOpen(true);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [disabled]);
 
   const needle = search.trim().toLowerCase();
   const matches = commands.filter(({ label }) => label.toLowerCase().includes(needle));
@@ -76,6 +76,7 @@ export function CommandPalette({ commands }: Props) {
         variant="outline"
         size="sm"
         aria-keyshortcuts={paletteShortcut.aria}
+        disabled={disabled}
         onClick={() => setOpen(true)}
       >
         <Search data-icon="inline-start" aria-hidden />

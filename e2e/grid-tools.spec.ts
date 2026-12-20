@@ -17,7 +17,7 @@ const chips = (page: Page) =>
 const firstRow = (page: Page) => grid(page).getByRole("row").nth(1);
 
 async function runSql(page: Page, sql: string) {
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
   await page.getByRole("textbox", { name: "SQL editor" }).click();
   await page.keyboard.type(sql);
@@ -93,7 +93,7 @@ test.describe("Sorting, filtering and searching results", () => {
       `ORDER BY "id" DESC`,
     );
 
-    await page.getByRole("button", { name: "Clear all" }).click();
+    await page.getByRole("button", { name: "Clear all", exact: true }).click();
     await expect(grid(page)).toHaveAttribute("aria-rowcount", "21");
     await expect(chips(page)).toHaveCount(0);
     await expect(header(page, "id")).not.toHaveAttribute("aria-sort");

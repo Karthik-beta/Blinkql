@@ -18,6 +18,26 @@ The [Security Assessment](https://github.com/Karthik-beta/Blinkql/wiki/Security-
 
 Only the latest version, deployed from `main` to https://blinkql.karthik.nz, receives security fixes.
 
+## Verify a release
+
+For v1.6.1 and later, download `blinkql-dist.tar.gz` from the release assets. [Blinkql releases](https://github.com/Karthik-beta/Blinkql/releases)
+
+Sign in to the GitHub CLI with `gh auth login`, then run this command in your download directory.
+
+```sh
+gh attestation verify blinkql-dist.tar.gz --repo Karthik-beta/Blinkql
+```
+
+A successful check confirms the archive matches the bytes attested by a Blinkql GitHub Actions build.
+
+Starting with v1.7, the software bill of materials (SBOM) in `blinkql-dist.spdx.json` lists components and their versions so you can check whether a dependency is in the build. To verify the signed SPDX statement for the same archive, run the following command.
+
+```sh
+gh attestation verify blinkql-dist.tar.gz --repo Karthik-beta/Blinkql --predicate-type https://spdx.dev/Document/v2.3
+```
+
+Add `--format json --jq '.[0].verificationResult.statement.predicate'` to read the signed SBOM and compare it with the release's SPDX file.
+
 ## Scope
 
 Blinkql has no backend, no database and no accounts: it's a set of static files, and all analysis happens in your browser tab. Issues we especially want to hear about include:

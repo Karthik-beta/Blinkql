@@ -79,7 +79,7 @@ export function GridBar() {
             {chips.map(({ key, label, remove }) => (
               <li
                 key={key}
-                className="flex h-6 items-center gap-1 rounded-md border bg-secondary pl-2 text-secondary-foreground text-xs"
+                className="flex h-6 items-center gap-1 rounded-md border bg-secondary pl-2 text-secondary-foreground text-xs pointer-coarse:h-auto"
               >
                 <span className="max-w-64 truncate" title={label}>
                   {label}

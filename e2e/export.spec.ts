@@ -19,7 +19,7 @@ const LONG_WORK_MS = 50;
 const results = (page: Page) => page.getByRole("grid", { name: "Results" });
 
 async function runSql(page: Page, sql: string, rowCount: number) {
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
   const editor = page.getByRole("textbox", { name: "SQL editor" });
   // A click puts the caret inside the shadow-root editor in WebKit.
@@ -231,7 +231,7 @@ test.describe("Export", () => {
     makeAxeBuilder,
   }) => {
     test.setTimeout(120_000);
-    await page.goto("/app/");
+    await page.goto("/app/", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
     await page.getByRole("button", { name: "Load sample data" }).click();
     const samples = page.getByRole("dialog", { name: "Load sample data" });

@@ -12,7 +12,7 @@ const editor = (page: Page) => page.getByRole("textbox", { name: "SQL editor" })
 const summary = (page: Page) => page.getByRole("region", { name: "Query" }).getByText(/ in \d/);
 
 async function openWorkbench(page: Page) {
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
 }
 
@@ -147,6 +147,7 @@ test.describe("Keyboard", () => {
     await page.goto("/app/");
 
     const skip = page.getByRole("link", { name: "Skip to the workspace" });
+    await expect(skip).toBeAttached();
     // Playwright's WebKit leaves links out of the Tab order, as Safari does unless "Press Tab to
     // highlight each item" is on, so there the link is focused directly.
     if (browserName === "webkit") await skip.focus();

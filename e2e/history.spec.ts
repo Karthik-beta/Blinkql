@@ -10,7 +10,7 @@ const history = (page: Page) => page.getByRole("list", { name: "Query history" }
 const saved = (page: Page) => page.getByRole("list", { name: "Saved queries" });
 
 async function openWorkbench(page: Page) {
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
 }
 

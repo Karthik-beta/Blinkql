@@ -29,7 +29,6 @@ import { FileDropOverlay } from "@/features/catalog/FileDropOverlay";
 import { getChartPreset, subscribeToChartPreset } from "@/features/charts/chart-preset";
 import { CommandPalette } from "@/features/commands/CommandPalette";
 import type { Command } from "@/features/commands/command";
-import { ShortcutsDialog } from "@/features/commands/ShortcutsDialog";
 import { QueryPanel, type QueryPanelHandle } from "@/features/editor/QueryPanel";
 import {
   formatShortcut,
@@ -122,14 +121,31 @@ type Handles = {
 function Commands({
   handles: { queryPanel, catalogPanel, templates, exportButtons, share, summarise, combine },
   onShowChart,
+  onClearDeviceData,
+  disabled,
 }: {
   handles: Handles;
   onShowChart: (show: boolean) => void;
+  onClearDeviceData: () => void;
+  disabled: boolean;
 }) {
   const queryRun = useSyncExternalStore(subscribeToQueryRun, getQueryRun);
   const catalog = useSyncExternalStore(subscribeToCatalog, getCatalog);
   const { tabs } = useSyncExternalStore(subscribeToTabs, getTabs);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [shortcutsDialog, setShortcutsDialog] = useState<
+    typeof import("@/features/commands/ShortcutsDialog") | string
+  >();
+
+  async function openShortcutsDialog() {
+    try {
+      setShortcutsDialog(await import("@/features/commands/ShortcutsDialog"));
+      setShortcutsOpen(true);
+    } catch (error) {
+      setShortcutsDialog(String(error));
+    }
+  }
+
   const commands: Command[] = [
     {
       id: "run",
@@ -200,12 +216,20 @@ function Commands({
     })),
     { id: "tour", label: "Take the tour", run: startTour },
     { id: "restart", label: "Restart engine", run: () => void restart() },
-    { id: "shortcuts", label: "Show keyboard shortcuts", run: () => setShortcutsOpen(true) },
+    { id: "clear-device-data", label: "Clear all data on this device", run: onClearDeviceData },
+    { id: "shortcuts", label: "Show keyboard shortcuts", run: openShortcutsDialog },
   ];
   return (
     <>
-      <CommandPalette commands={commands} />
-      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <CommandPalette commands={commands} disabled={disabled} />
+      {shortcutsDialog &&
+        (typeof shortcutsDialog === "string" ? (
+          <p role="alert" className="text-destructive text-xs">
+            Couldn't open the keyboard shortcuts. {shortcutsDialog}
+          </p>
+        ) : (
+          <shortcutsDialog.ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+        ))}
     </>
   );
 }
@@ -216,16 +240,20 @@ export function App() {
   const chartPreset = useSyncExternalStore(subscribeToChartPreset, getChartPreset);
   const narrow = useSyncExternalStore(subscribeToScreenWidth, isNarrowScreen);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [clearDataOpen, setClearDataOpen] = useState(false);
+  const [clearDataDialog, setClearDataDialog] = useState<
+    typeof import("./ClearDeviceDataDialog") | string
+  >();
   const tablesButton = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLElement>(null);
 
-  // The sidebar is back beside the workspace, as when a tablet turns sideways, so the sheet is
-  // closed for when the screen narrows again. If the focus was on something that went with the
-  // narrow layout, such as Tables or the sheet, it's put in the workspace instead of being lost.
+  // Close the sheet on widening so it stays closed if the screen narrows again. If resizing
+  // removed the focused control, move focus to Tables or the workspace in the new layout.
   useEffect(() => {
-    if (narrow) return;
-    setSidebarOpen(false);
-    if (focusedAtWidthChange?.isConnected === false) workspace.current?.focus();
+    if (!narrow) setSidebarOpen(false);
+    if (focusedAtWidthChange?.isConnected === false) {
+      (narrow ? tablesButton : workspace).current?.focus();
+    }
     focusedAtWidthChange = null;
   }, [narrow]);
 
@@ -269,11 +297,21 @@ export function App() {
     };
   }, []);
 
+  async function openClearDataDialog() {
+    try {
+      setClearDataDialog(await import("./ClearDeviceDataDialog"));
+      setClearDataOpen(true);
+    } catch (error) {
+      setClearDataDialog(String(error));
+    }
+  }
+
   const sidebar = (
     <>
       <CatalogPanel
         ref={handles.catalogPanel}
         onSummarise={(table) => handles.summarise.current?.open(table)}
+        onClearDeviceData={openClearDataDialog}
       />
       <HistoryPanel />
     </>
@@ -286,7 +324,7 @@ export function App() {
       {/* biome-ignore lint/a11y/useValidAnchor: skip links are links, which is what screen reader users expect to find */}
       <a
         href="#workspace"
-        className="sr-only z-50 rounded-md border bg-popover px-3 py-1 text-popover-foreground text-xs focus:not-sr-only focus:fixed focus:top-2 focus:left-4 focus:outline-2 focus:outline-ring"
+        className="sr-only z-50 rounded-md border bg-popover px-3 py-1 text-popover-foreground text-xs focus:not-sr-only focus:fixed focus:top-2 focus:left-4 focus:outline-2 focus:outline-ring pointer-coarse:focus:inline-flex pointer-coarse:focus:min-h-[44px] pointer-coarse:focus:min-w-[44px] pointer-coarse:focus:items-center"
         onClick={(event) => {
           event.preventDefault();
           document.getElementById("workspace")?.focus();
@@ -294,7 +332,7 @@ export function App() {
       >
         Skip to the workspace
       </a>
-      <header className="flex h-11 shrink-0 items-center border-b bg-chrome px-4">
+      <header className="flex h-11 shrink-0 items-center border-b bg-chrome px-4 pointer-coarse:h-auto pointer-coarse:py-0.5">
         {narrow && (
           <Button
             ref={tablesButton}
@@ -311,7 +349,12 @@ export function App() {
         <img src={wordmarkLight} alt="Blinkql" className="h-5 w-auto dark:hidden" />
         <img src={wordmarkDark} alt="Blinkql" className="hidden h-5 w-auto dark:block" />
         <div className="ml-auto flex gap-2">
-          <Commands handles={handles} onShowChart={setShowChart} />
+          <Commands
+            handles={handles}
+            onShowChart={setShowChart}
+            onClearDeviceData={openClearDataDialog}
+            disabled={clearDataOpen}
+          />
           <SummariseDialog ref={handles.summarise} />
           <CombineDialog ref={handles.combine} />
           <TemplatesDialog ref={handles.templates} />
@@ -323,7 +366,7 @@ export function App() {
             {/* Named, because Safari doesn't focus a tapped button for the sheet to go back to. */}
             <SheetContent finalFocus={tablesButton}>
               {/* Lines up with the top bar, so Close is where Tables was. */}
-              <div className="flex h-11 shrink-0 items-center border-b px-4">
+              <div className="flex h-11 shrink-0 items-center border-b px-4 pointer-coarse:h-auto pointer-coarse:py-0.5">
                 <SheetClose render={<Button variant="outline" size="sm" />}>
                   <X data-icon="inline-start" aria-hidden />
                   Close
@@ -386,7 +429,7 @@ export function App() {
           )}
         </main>
       </div>
-      <footer className="flex h-7 shrink-0 items-center gap-2 border-t bg-chrome px-4">
+      <footer className="flex h-7 shrink-0 items-center gap-2 border-t bg-chrome px-4 pointer-coarse:h-auto pointer-coarse:min-h-7 pointer-coarse:flex-wrap pointer-coarse:py-0.5">
         <p
           role="status"
           className={`min-w-0 truncate text-xs ${
@@ -410,6 +453,17 @@ export function App() {
       </footer>
       <FileDropOverlay />
       <Tour />
+      {clearDataDialog &&
+        (typeof clearDataDialog === "string" ? (
+          <p role="alert" className="border-t px-4 py-2 text-xs text-destructive">
+            Couldn't open the device reset dialog. {clearDataDialog}
+          </p>
+        ) : (
+          <clearDataDialog.ClearDeviceDataDialog
+            open={clearDataOpen}
+            onOpenChange={setClearDataOpen}
+          />
+        ))}
     </div>
   );
 }

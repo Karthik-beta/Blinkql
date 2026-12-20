@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activeTab,
   addTab,
+  canReopenTab,
   closeTab,
   getTabs,
   loadTabs,
   moveTab,
   renameTab,
+  reopenClosedTab,
   resetTabs,
   selectTab,
   setTabParam,
@@ -96,6 +98,76 @@ describe("query tabs", () => {
     expect(activeTab().id).toBe(first);
     closeTab(first);
     expect(getTabs().tabs).toHaveLength(1);
+  });
+
+  it("reopens and selects a closed tab in its old position with its contents", () => {
+    addTab("SELECT $n");
+    const second = activeTab().id;
+    renameTab(second, "Named query");
+    setTabParam(second, "n", "42");
+    addTab("SELECT 3");
+    const originalTabs = getTabs().tabs;
+
+    const availability: boolean[] = [];
+    const unsubscribe = subscribeToTabs(() => availability.push(canReopenTab()));
+    closeTab(second);
+    reopenClosedTab();
+    unsubscribe();
+
+    expect(availability).toEqual([true, false]);
+    expect(getTabs().tabs).toEqual(originalTabs);
+    expect(activeTab()).toEqual({
+      id: second,
+      name: "Named query",
+      sql: "SELECT $n",
+      params: { n: "42" },
+    });
+  });
+
+  it("reopens only the ten most recently closed tabs, newest first", () => {
+    for (let i = 0; i < 11; i++) addTab();
+    const closed = getTabs().tabs.slice(1);
+    for (const { id } of closed) closeTab(id);
+
+    for (const { id } of closed.slice(1).reverse()) {
+      reopenClosedTab();
+      expect(activeTab().id).toBe(id);
+    }
+
+    const restored = getTabs();
+    expect(canReopenTab()).toBe(false);
+    reopenClosedTab();
+    expect(getTabs()).toBe(restored);
+  });
+
+  it("leaves history empty when a close does nothing", () => {
+    closeTab(activeTab().id);
+    addTab();
+    closeTab("missing");
+    const current = getTabs();
+
+    expect(canReopenTab()).toBe(false);
+    reopenClosedTab();
+    expect(getTabs()).toBe(current);
+  });
+
+  it("keeps recovery history out of the saved set and clears it when loading tabs", async () => {
+    vi.useFakeTimers();
+    addTab("SELECT 2");
+    closeTab(activeTab().id);
+    const remaining = getTabs();
+    expect(canReopenTab()).toBe(true);
+    vi.advanceTimersByTime(300);
+    vi.useRealTimers();
+
+    expect(JSON.parse(localStorage.getItem(currentKey()) ?? "")).toEqual({
+      ...remaining,
+      savedAt: expect.any(Number),
+    });
+    await loadTabs();
+    expect(canReopenTab()).toBe(false);
+    reopenClosedTab();
+    expect(getTabs()).toEqual(remaining);
   });
 
   it("moves to the next and previous tab, wrapping around", () => {
@@ -372,8 +444,13 @@ describe("query tabs", () => {
     localStorage.setItem(`${KEY}:other`, "other window");
     localStorage.setItem(currentKey(), "this window");
     setTabSql(activeTab().id, "SELECT 1");
+    addTab("SELECT 2");
+    closeTab(activeTab().id);
+    expect(canReopenTab()).toBe(true);
 
     resetTabs();
+    expect(canReopenTab()).toBe(false);
+    reopenClosedTab();
     vi.runAllTimers();
     window.dispatchEvent(new Event("pagehide"));
 
