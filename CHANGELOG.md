@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.7.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.6.2...blinkql-v1.7.0) (2026-12-20)
+
+
+### Features
+
+* **catalog:** open SQLite databases saved as .db3, .s3db or .sl3 ([#240](https://github.com/Karthik-beta/Blinkql/issues/240)) ([a7cc6b5](https://github.com/Karthik-beta/Blinkql/commit/a7cc6b50313395a5b2b9ee7a0b807ec5655cebdf))
+* **release:** integrate the Blinkql v1.7 candidate ([#308](https://github.com/Karthik-beta/Blinkql/issues/308)) ([ce85bc4](https://github.com/Karthik-beta/Blinkql/commit/ce85bc4bc1bf4d6d87fc1c23340b37ba41d554fa))
+* **results:** add an accessible column options button ([#301](https://github.com/Karthik-beta/Blinkql/issues/301)) ([e1f1aaf](https://github.com/Karthik-beta/Blinkql/commit/e1f1aafd0bee1b3c56953ecbd4696b1bb2273f17)), refs [#225](https://github.com/Karthik-beta/Blinkql/issues/225)
+
+
+### Bug fixes
+
+* **catalog:** ignore stray clipboard paste ([#293](https://github.com/Karthik-beta/Blinkql/issues/293)) ([5ce6a13](https://github.com/Karthik-beta/Blinkql/commit/5ce6a13327b7962e65d692bb96219ba97f33b30e))
+* **catalog:** keep DuckDB table names across reloads ([#295](https://github.com/Karthik-beta/Blinkql/issues/295)) ([219840b](https://github.com/Karthik-beta/Blinkql/commit/219840b4c5515b89ec83ed20ae3e89f85f01480d))
+* **editor:** keep query tabs separate across browser windows ([#299](https://github.com/Karthik-beta/Blinkql/issues/299)) ([2a0cd3c](https://github.com/Karthik-beta/Blinkql/commit/2a0cd3cf55a64de590ce8d87e91bbf382aefdc0a))
+* **results:** bind grid tools to the displayed query ([#296](https://github.com/Karthik-beta/Blinkql/issues/296)) ([4cb988e](https://github.com/Karthik-beta/Blinkql/commit/4cb988e2b2ebcb004313d681636db17b3c13445a))
+* **results:** stabilize exports, sorting and report tests ([#300](https://github.com/Karthik-beta/Blinkql/issues/300)) ([18cb3d7](https://github.com/Karthik-beta/Blinkql/commit/18cb3d7c4dac132ec20ce817f48595a7b7a44bb0))
+* **ui:** keep primary button hover contrast accessible ([#306](https://github.com/Karthik-beta/Blinkql/issues/306)) ([ced4df1](https://github.com/Karthik-beta/Blinkql/commit/ced4df144999597dbd0131d93dab740c995bace5))
+
 ## [1.6.2](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.6.1...blinkql-v1.6.2) (2026-12-15)
 
 
