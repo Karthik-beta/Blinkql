@@ -1,0 +1,80 @@
+name: Vercel REST preview pilot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.repository == 'Karthik-beta/Blinkql' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Build and check the package
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          node scripts/vercel-rest-proof/package.ts --output "$RUNNER_TEMP/blinkql-rest-preview"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: blinkql-rest-preview-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/blinkql-rest-preview
+          if-no-files-found: error
+          retention-days: 7
+
+  preview:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: REST Preview
+      url: ${{ steps.preview.outputs.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Require the checked artifact ID
+        env:
+          ARTIFACT_ID: ${{ needs.package.outputs.artifact-id }}
+        run: test -n "$ARTIFACT_ID"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact-id }}
+          digest-mismatch: error
+          path: ${{ runner.temp }}/blinkql-rest-preview
+
+      - name: Verify the downloaded package
+        run: node scripts/vercel-rest-proof/package.ts --verify "$RUNNER_TEMP/blinkql-rest-preview"
+
+      - name: Create a REST preview
+        id: preview
+        env:
+          VERCEL_REST_PREVIEW_PROJECT_ID: ${{ vars.VERCEL_REST_PREVIEW_PROJECT_ID }}
+          VERCEL_REST_PREVIEW_TOKEN: ${{ secrets.VERCEL_REST_PREVIEW_TOKEN }}
+        run: node scripts/vercel-rest-proof/deploy-preview.ts "$RUNNER_TEMP/blinkql-rest-preview"
