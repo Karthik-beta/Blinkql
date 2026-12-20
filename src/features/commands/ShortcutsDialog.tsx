@@ -1,5 +1,4 @@
-// A reference of every keyboard shortcut in the workbench, grouped by where it works. Only the
-// palette's shortcut and Escape work anywhere; the rest belong to the part that has focus.
+// A reference of every keyboard shortcut in the workbench, grouped by where it works.
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,6 +12,7 @@ import {
   formatShortcut,
   nextTabShortcut,
   previousTabShortcut,
+  reopenTabShortcut,
   runShortcut,
 } from "@/features/editor/shortcut";
 import { paletteShortcut } from "./command";
@@ -34,6 +34,7 @@ export const shortcutGroups: { title: string; shortcuts: [action: string, keys: 
       ["Close a dialog or the palette", "Esc"],
       ["Cancel the running query", "Esc"],
       ["Next or previous query tab", `${nextTabShortcut.label} / ${previousTabShortcut.label}`],
+      ["Reopen closed query tab", reopenTabShortcut.label],
     ],
   },
   {

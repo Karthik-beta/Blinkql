@@ -19,11 +19,13 @@ import {
 import {
   activeTab,
   addTab,
+  canReopenTab,
   closeTab,
   getTabs,
   moveTab,
   type QueryTab,
   renameTab,
+  reopenClosedTab,
   selectTab,
   subscribeToTabs,
 } from "./tabs";
@@ -31,6 +33,8 @@ import {
 export type QueryTabsHandle = {
   /** Asks for a new name for the active tab. */
   rename(): void;
+  /** Reopens the last closed tab and returns whether there was one to reopen. */
+  reopen(focus: boolean): boolean;
 };
 
 /** Whether `event` is Alt+Page Up or Alt+Page Down, which switch tabs. */
@@ -81,7 +85,15 @@ export function QueryTabs({ ref, panelId }: { ref?: Ref<QueryTabsHandle>; panelI
   // Set when the keyboard moved between tabs, so focus follows the newly selected one.
   const follow = useRef(false);
 
-  useImperativeHandle(ref, () => ({ rename: () => setRenaming(activeTab()) }));
+  useImperativeHandle(ref, () => ({
+    rename: () => setRenaming(activeTab()),
+    reopen: (focus) => {
+      if (!canReopenTab()) return false;
+      follow.current = focus || (list.current?.contains(document.activeElement) ?? false);
+      reopenClosedTab();
+      return true;
+    },
+  }));
 
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {

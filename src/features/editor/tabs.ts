@@ -16,6 +16,7 @@ const KEY = "blinkql-tabs";
 const PREFIX = TAB_SNAPSHOT_PREFIX;
 const SESSION_KEY = `${KEY}-session`;
 const SAVED_SETS = 10;
+const CLOSED_TAB_LIMIT = 10;
 
 type Session = {
   id: string;
@@ -26,6 +27,7 @@ type Session = {
 
 let state: Tabs = fresh();
 const listeners = new Set<() => void>();
+const closedTabs: { tab: QueryTab; index: number }[] = [];
 let session: Session | undefined;
 let legacyValue: string | null = null;
 
@@ -255,6 +257,7 @@ export function loadTabs(): Promise<void> {
     } catch (error) {
       if (!storageUnavailable(error)) throw error;
     }
+    closedTabs.length = 0;
     state = restored ?? fresh();
     // Write the migrated snapshot under the same guard as the claim and read.
     if (copy) saveSnapshot();
@@ -268,6 +271,7 @@ export function resetTabs(): void {
   saveTimer = undefined;
   leaveSession();
   legacyValue = null;
+  closedTabs.length = 0;
   state = fresh();
   for (const listener of listeners) listener();
   for (const key of [KEY, ...storedKeys()]) localStorage.removeItem(key);
@@ -298,11 +302,28 @@ export function addTab(sql = ""): void {
 /** Closes a tab, unless it's the only one. Closing the active tab selects the one after it. */
 export function closeTab(id: string): void {
   const index = state.tabs.findIndex((tab) => tab.id === id);
-  if (index === -1 || state.tabs.length === 1) return;
+  const tab = state.tabs[index];
+  if (!tab || state.tabs.length === 1) return;
   const tabs = state.tabs.filter((tab) => tab.id !== id);
   const activeId =
     id === state.activeId ? (tabs[Math.min(index, tabs.length - 1)]?.id ?? "") : state.activeId;
+  closedTabs.push({ tab, index });
+  if (closedTabs.length > CLOSED_TAB_LIMIT) closedTabs.shift();
   set({ tabs, activeId });
+}
+
+export function canReopenTab(): boolean {
+  return closedTabs.length > 0;
+}
+
+/** Restores and selects the most recently closed tab in this page session. */
+export function reopenClosedTab(): void {
+  const closed = closedTabs.pop();
+  if (!closed) return;
+  const { tab, index } = closed;
+  const tabs = [...state.tabs];
+  tabs.splice(index, 0, tab);
+  set({ tabs, activeId: tab.id });
 }
 
 export function selectTab(id: string): void {
