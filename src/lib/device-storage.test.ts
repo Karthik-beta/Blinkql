@@ -115,10 +115,10 @@ async function setup() {
     closeDatabase,
     setPeerPaused,
     open: () => device.openDeviceStorage(start, closeDatabase, setPeerPaused),
-    receiveClear: () => {
+    receiveClear: (data: unknown = "clear") => {
       const [channel] = Channel.mock.instances;
       if (!channel?.onmessage) throw new Error("Expected the workbench to listen for peer resets.");
-      channel.onmessage(new MessageEvent("message", { data: "clear" }));
+      channel.onmessage(new MessageEvent("message", { data }));
     },
   };
 }
@@ -129,6 +129,108 @@ afterEach(() => {
 });
 
 describe("device storage coordination", () => {
+  it("starts without coordination when browser locks are unavailable", async () => {
+    const { device, start, closeDatabase, setPeerPaused } = await setup();
+    vi.stubGlobal("navigator", {});
+    device.openDeviceStorage(start, closeDatabase, setPeerPaused);
+
+    expect(start).toHaveBeenCalledOnce();
+    await expect(device.withDeviceStorageReset(async () => {})).rejects.toThrow(
+      "couldn't coordinate access",
+    );
+  });
+
+  it("ignores unrelated and repeated messages and rejects resets while a peer is clearing", async () => {
+    const { device, open, receiveClear, closeDatabase, setPeerPaused } = await setup();
+    open();
+    await setImmediate();
+    receiveClear("other");
+    expect(closeDatabase).not.toHaveBeenCalled();
+
+    const finishClose = deferred();
+    closeDatabase.mockReturnValueOnce(finishClose.promise);
+    receiveClear();
+    receiveClear();
+    await expect(device.withDeviceStorageReset(async () => {})).rejects.toThrow(
+      "waiting for access",
+    );
+    expect(setPeerPaused).toHaveBeenCalledExactlyOnceWith(true);
+    expect(closeDatabase).toHaveBeenCalledOnce();
+    finishClose.resolve();
+    await setImmediate();
+    expect(setPeerPaused).toHaveBeenLastCalledWith(false);
+  });
+
+  it("accepts a missing marker after the initial marker could not be read", async () => {
+    const { device, local, open, receiveClear, setPeerPaused } = await setup();
+    const denied = new DOMException("Marker read denied", "SecurityError");
+    const report = vi.spyOn(console, "error").mockImplementation(() => {});
+    local.getItem.mockImplementationOnce(() => {
+      throw denied;
+    });
+    open();
+    await setImmediate();
+    expect(report).toHaveBeenCalledWith("Blinkql couldn't read its storage generation.", denied);
+
+    local.getItem.mockReturnValueOnce(null);
+    receiveClear();
+    await setImmediate();
+    expect(setPeerPaused).toHaveBeenLastCalledWith(false);
+    expect(device.isDeviceStoragePaused()).toBe(false);
+  });
+
+  it("blocks writes when a previously known marker disappears", async () => {
+    const { device, local, open, receiveClear, reload } = await setup();
+    const report = vi.spyOn(console, "error").mockImplementation(() => {});
+    open();
+    await setImmediate();
+    local.getItem.mockReturnValue(null);
+    receiveClear();
+    await setImmediate();
+
+    expect(report).toHaveBeenCalledWith(
+      "Blinkql couldn't coordinate browser storage.",
+      expect.objectContaining({ message: "Blinkql couldn't verify its storage generation." }),
+    );
+    const write = vi.fn();
+    await device.writeDeviceStorage(write);
+    expect(write).not.toHaveBeenCalled();
+    expect(device.isDeviceStoragePaused()).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("drains and resumes storage when returning from the page cache", async () => {
+    const { device, open, start, closeDatabase, setPeerPaused } = await setup();
+    open();
+    await setImmediate();
+    const pageEvent = (type: string, persisted: boolean) => {
+      const event = new Event(type);
+      Object.defineProperty(event, "persisted", { value: persisted });
+      window.dispatchEvent(event);
+    };
+    pageEvent("pagehide", false);
+    expect(closeDatabase).not.toHaveBeenCalled();
+    pageEvent("pagehide", true);
+    const write = vi.fn();
+    const writing = device.writeDeviceStorage(write);
+    await setImmediate();
+    expect(closeDatabase).toHaveBeenCalledOnce();
+    expect(write).not.toHaveBeenCalled();
+    pageEvent("pageshow", true);
+    await writing;
+    expect(start).toHaveBeenCalledOnce();
+    expect(setPeerPaused).toHaveBeenLastCalledWith(false);
+    expect(write).toHaveBeenCalledOnce();
+  });
+
+  it("reloads without changing history when there is no share fragment", async () => {
+    const { device, reload, replaceState } = await setup();
+    vi.stubGlobal("location", { hash: "", reload });
+    device.reloadClearedWorkbench();
+    expect(replaceState).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
   it("waits for an earlier exclusive reset before starting or writing", async () => {
     const { device, locks, open, start } = await setup();
     const finishReset = deferred();
