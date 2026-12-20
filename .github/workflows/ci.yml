@@ -18,12 +18,17 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      compare_baseline:
+        description: Compare the full benchmark suite with Blinkql v1.6.1
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   # Superseded PR runs are cancelled; runs on main always finish because the
   # production deploy waits for them.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -341,7 +346,7 @@ jobs:
 
   bench-comparison:
     name: bench-comparison
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.compare_baseline }}
     runs-on: ubuntu-latest
     timeout-minutes: 340
     steps:
@@ -384,7 +389,8 @@ jobs:
       - name: Generate shared datasets
         run: |
           (cd candidate && pnpm bench:data)
-          cp -a candidate/bench/datasets/data baseline/bench/datasets/data
+          mkdir -p baseline/bench/datasets/data
+          cp -a candidate/bench/datasets/data/. baseline/bench/datasets/data/
           mkdir -p results
           cp candidate/bench/datasets/data/manifest.json results/datasets-manifest.json
 
