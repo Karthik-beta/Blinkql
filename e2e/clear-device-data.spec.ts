@@ -345,17 +345,18 @@ test("keeps a peer's work when clearing times out before it gets exclusive acces
   context,
 }) => {
   test.slow();
+  await page.clock.install();
   await showWorkbench(page);
   const peer = await context.newPage();
   await showWorkbench(peer);
-  await editor(peer).click();
-  await editor(peer).pressSequentially("SELECT 41");
-  await expect(editor(peer)).toHaveText("SELECT 41");
+  const draft = editor(peer);
+  await draft.click();
+  await draft.pressSequentially("SELECT 41");
+  await expect(draft).toHaveText("SELECT 41");
   await flushTabSave(peer);
-  const originalPage = await peer.evaluate(() => {
+  await peer.evaluate(() => {
     history.replaceState(history.state, "", "#synthetic-fragment");
     sessionStorage.setItem("blinkql-test-tab-id", "peer-tab");
-    return performance.timeOrigin;
   });
   const storedTabs = () => storedTabSnapshot(peer);
   await expect.poll(storedTabs).toContain("SELECT 41");
@@ -386,22 +387,28 @@ test("keeps a peer's work when clearing times out before it gets exclusive acces
   }, LOCK);
   await page.getByRole("button", { name: ACTION }).click();
   await peer.bringToFront();
-  await editor(peer).fill("SELECT 42");
+  // Keep the edit pending until the peer handles the reset, even on a slow runner.
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await draft.press("End");
+  await draft.press("Backspace");
+  await draft.press("2");
+  await expect(draft).toHaveText("SELECT 42");
+  expect(await storedTabs()).toContain("SELECT 41");
   await dialog(page).getByRole("button", { name: "Clear all data", exact: true }).click();
   await expect.poll(() => deviceLocks(page, "pending")).toEqual(["exclusive", "shared"]);
   await expect(peer.getByRole("dialog", { name: "Editing paused" })).toBeVisible();
   await peer.keyboard.type("SELECT 43");
   expect(await storedTabs()).toContain("SELECT 42");
   expect(await storedTabs()).not.toContain("SELECT 43");
-  await peer.reload({ waitUntil: "domcontentloaded" });
+  await page.clock.resume();
+  await Promise.all([waitForWorkbenchReload(peer), peer.reload({ waitUntil: "domcontentloaded" })]);
 
   await page.evaluate(() => window.dispatchEvent(new Event("abort-test-clear")));
   await expect(dialog(page).getByRole("alert")).toContainText("Close any other Blinkql tabs");
   await page.evaluate(() => window.dispatchEvent(new Event("release-test-lock")));
   await expect.poll(() => deviceLocks(page, "held")).toEqual(["shared", "shared"]);
   await expect.poll(storedTabs).toContain("SELECT 42");
-  await expect(editor(peer)).toHaveText("SELECT 42");
-  expect(await peer.evaluate(() => performance.timeOrigin)).not.toBe(originalPage);
+  await expect(draft).toHaveText("SELECT 42");
   expect(
     await peer.evaluate(() => [location.hash, sessionStorage.getItem("blinkql-test-tab-id")]),
   ).toEqual(["#synthetic-fragment", "peer-tab"]);
