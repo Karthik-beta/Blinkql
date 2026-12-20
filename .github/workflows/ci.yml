@@ -1,4 +1,4 @@
-# Checks every pull request and every push to main.
+# Checks pull requests, pushes to main, and manually selected release commits.
 #
 #   checks          typecheck, Biome, unit tests and coverage, production build
 #   e2e (browser)   Playwright on Chromium, Firefox and WebKit, in parallel
@@ -17,6 +17,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -186,7 +187,9 @@ jobs:
           key: apt-${{ runner.os }}-${{ matrix.browser }}-${{ steps.playwright.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Run Playwright
-        run: pnpm exec playwright test --project=${{ matrix.browser }}
+        run: >-
+          pnpm exec playwright test --project=${{ matrix.browser }}
+          ${{ github.event_name == 'workflow_dispatch' && '--retries=0' || '' }}
 
       - name: Upload report
         if: ${{ !cancelled() && failure() }}
