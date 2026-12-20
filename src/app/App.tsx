@@ -29,7 +29,6 @@ import { FileDropOverlay } from "@/features/catalog/FileDropOverlay";
 import { getChartPreset, subscribeToChartPreset } from "@/features/charts/chart-preset";
 import { CommandPalette } from "@/features/commands/CommandPalette";
 import type { Command } from "@/features/commands/command";
-import { ShortcutsDialog } from "@/features/commands/ShortcutsDialog";
 import { QueryPanel, type QueryPanelHandle } from "@/features/editor/QueryPanel";
 import {
   formatShortcut,
@@ -134,6 +133,19 @@ function Commands({
   const catalog = useSyncExternalStore(subscribeToCatalog, getCatalog);
   const { tabs } = useSyncExternalStore(subscribeToTabs, getTabs);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [shortcutsDialog, setShortcutsDialog] = useState<
+    typeof import("@/features/commands/ShortcutsDialog") | string
+  >();
+
+  async function openShortcutsDialog() {
+    try {
+      setShortcutsDialog(await import("@/features/commands/ShortcutsDialog"));
+      setShortcutsOpen(true);
+    } catch (error) {
+      setShortcutsDialog(String(error));
+    }
+  }
+
   const commands: Command[] = [
     {
       id: "run",
@@ -205,12 +217,19 @@ function Commands({
     { id: "tour", label: "Take the tour", run: startTour },
     { id: "restart", label: "Restart engine", run: () => void restart() },
     { id: "clear-device-data", label: "Clear all data on this device", run: onClearDeviceData },
-    { id: "shortcuts", label: "Show keyboard shortcuts", run: () => setShortcutsOpen(true) },
+    { id: "shortcuts", label: "Show keyboard shortcuts", run: openShortcutsDialog },
   ];
   return (
     <>
       <CommandPalette commands={commands} disabled={disabled} />
-      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      {shortcutsDialog &&
+        (typeof shortcutsDialog === "string" ? (
+          <p role="alert" className="text-destructive text-xs">
+            Couldn't open the keyboard shortcuts. {shortcutsDialog}
+          </p>
+        ) : (
+          <shortcutsDialog.ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+        ))}
     </>
   );
 }
