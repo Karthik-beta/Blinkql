@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { tableFromArrays } from "apache-arrow";
 import { createRef } from "react";
@@ -7,7 +7,7 @@ import { resetQueryRun, runQuery } from "@/features/results/query-run";
 import { streamOf } from "@/features/results/test-utils";
 import { editorContents, insertIntoEditor, replaceEditorContents } from "./insert";
 import { QueryPanel, type QueryPanelHandle } from "./QueryPanel";
-import { resetTabs } from "./tabs";
+import { activeTab, closeTab, resetTabs } from "./tabs";
 import { findSqlEditor } from "./test-utils";
 
 // Each query waits until the test settles it.
@@ -239,6 +239,70 @@ describe("QueryPanel", () => {
       "Query 3",
     ]);
     expect(tab("Query 2")).toHaveFocus();
+  });
+
+  it("announces a closed tab and focuses it when Undo is activated", async () => {
+    const user = userEvent.setup();
+    render(<QueryPanel />);
+    await findSqlEditor();
+    await user.click(screen.getByRole("button", { name: "New tab" }));
+    const second = () => screen.getByRole("tab", { name: "Query 2" });
+    act(() => second().focus());
+    await user.keyboard("{Delete}");
+
+    const message = screen.getByText("Tab closed.");
+    expect(message.closest('[aria-live="polite"]')).toHaveTextContent(
+      "Tab closed. Undo available.",
+    );
+    const undo = screen.getByRole("button", { name: "Undo close query tab" });
+    expect(undo).toHaveAttribute("aria-keyshortcuts", "Shift+Alt+PageUp");
+    act(() => undo.focus());
+    await user.keyboard("{Enter}");
+
+    expect(second()).toHaveAttribute("aria-selected", "true");
+    expect(second()).toHaveFocus();
+    expect(message).not.toBeInTheDocument();
+    expect(undo).not.toBeInTheDocument();
+  });
+
+  it("reopens a tab with its SQL and parameters from the shortcut", async () => {
+    const user = userEvent.setup();
+    render(<QueryPanel />);
+    await findSqlEditor();
+    act(() => replaceEditorContents("SELECT $a"));
+    await user.type(screen.getByRole("textbox", { name: "$a" }), "42");
+    await user.click(screen.getByRole("button", { name: "New tab" }));
+    const first = () => screen.getByRole("tab", { name: "Query 1" });
+    await user.click(within(first()).getByTitle("Close tab"));
+    fireEvent.keyDown(window, { key: "PageUp", shiftKey: true, altKey: true });
+
+    expect(first()).toHaveAttribute("aria-selected", "true");
+    expect(editorContents()).toBe("SELECT $a");
+    expect(screen.getByRole("textbox", { name: "$a" })).toHaveValue("42");
+    expect(screen.queryByRole("button", { name: "Undo close query tab" })).not.toBeInTheDocument();
+  });
+
+  it("leaves the reopen shortcut alone with no closed tab or while a dialog is open", async () => {
+    const user = userEvent.setup();
+    render(<QueryPanel />);
+    await findSqlEditor();
+    const shortcut = { key: "PageUp", shiftKey: true, altKey: true };
+    const first = screen.getByRole("tab", { name: "Query 1" });
+    expect(fireEvent.keyDown(first, shortcut)).toBe(true);
+    expect(screen.queryByText("Tab closed.")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "New tab" }));
+    act(() => closeTab(activeTab().id));
+    expect(screen.getByText("Tab closed.")).toBeInTheDocument();
+    const reset = render(<div role="alertdialog" aria-label="Confirm reset" data-open="" />);
+    expect(fireEvent.keyDown(window, shortcut)).toBe(true);
+    expect(screen.queryByRole("tab", { name: "Query 2" })).not.toBeInTheDocument();
+    reset.unmount();
+    await user.dblClick(first);
+
+    const name = await screen.findByRole("textbox", { name: "Name" });
+    expect(fireEvent.keyDown(name, shortcut)).toBe(true);
+    expect(screen.queryByRole("tab", { name: "Query 2", hidden: true })).not.toBeInTheDocument();
   });
 
   it("doesn't switch tabs with Alt+Page Down while a dialog is open", async () => {
