@@ -1,4 +1,4 @@
-# Checks every pull request and every push to main.
+# Checks pull requests, pushes to main, and manually selected release commits.
 #
 #   checks          typecheck, Biome, unit tests and coverage, production build
 #   e2e (browser)   Playwright on Chromium, Firefox and WebKit, in parallel
@@ -17,12 +17,18 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      compare_baseline:
+        description: Compare the full benchmark suite with Blinkql v1.6.1
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   # Superseded PR runs are cancelled; runs on main always finish because the
   # production deploy waits for them.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -186,7 +192,9 @@ jobs:
           key: apt-${{ runner.os }}-${{ matrix.browser }}-${{ steps.playwright.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Run Playwright
-        run: pnpm exec playwright test --project=${{ matrix.browser }}
+        run: >-
+          pnpm exec playwright test --project=${{ matrix.browser }}
+          ${{ github.event_name == 'workflow_dispatch' && '--retries=0' || '' }}
 
       - name: Upload report
         if: ${{ !cancelled() && failure() }}
@@ -334,4 +342,71 @@ jobs:
         with:
           name: bench-smoke-results
           path: bench/smoke-results/
+          retention-days: 14
+
+  bench-comparison:
+    name: bench-comparison
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.compare_baseline }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: candidate
+          persist-credentials: false
+
+      - name: Check out v1.6.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: blinkql-v1.6.1
+          path: baseline
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.11.2
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: candidate/.nvmrc
+
+      - name: Install and build both versions
+        run: |
+          test "$(git -C baseline rev-parse HEAD)" = 538a831dff4708c9b46bfbe0a365141e3a9c2a18
+          for version in baseline candidate; do
+            (cd "$version" && pnpm install --frozen-lockfile && pnpm build)
+          done
+          baseline_playwright=$(cd baseline && pnpm exec playwright --version)
+          candidate_playwright=$(cd candidate && pnpm exec playwright --version)
+          test "$baseline_playwright" = "$candidate_playwright"
+
+      - name: Install Chromium
+        working-directory: candidate
+        run: pnpm exec playwright install --with-deps chromium
+
+      # Generate once so both versions use exactly the same dataset bytes.
+      - name: Generate shared datasets
+        run: |
+          (cd candidate && pnpm bench:data)
+          mkdir -p baseline/bench/datasets/data
+          cp -a candidate/bench/datasets/data/. baseline/bench/datasets/data/
+          mkdir -p results
+          cp candidate/bench/datasets/data/manifest.json results/datasets-manifest.json
+
+      # Full harness defaults: 3 warm-ups and 10 measured iterations. Results
+      # include the commit, browser, environment, median, p95 and raw samples.
+      - name: Run both benchmark suites
+        run: |
+          for version in baseline candidate; do
+            (cd "$version" && node bench/run.ts --out "$GITHUB_WORKSPACE/results/$version")
+          done
+
+      - name: Upload benchmark results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-comparison-results
+          path: results/
+          if-no-files-found: error
           retention-days: 14
