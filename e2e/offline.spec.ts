@@ -46,7 +46,7 @@ test("opens the workbench and queries a local file with the network off", async 
 
 test("leaves the docs to the network", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
