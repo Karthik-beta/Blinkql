@@ -30,6 +30,8 @@ async function expectOnScreen(locator: Locator, width: number) {
 }
 
 async function expectTouchTargets(controls: Locator, width: number) {
+  // all() does not wait, so wait for the controls to be drawn before counting them.
+  await expect(controls.first()).toBeVisible();
   const targets = await controls.all();
   expect(targets.length, `Touch targets for ${controls}`).toBeGreaterThan(0);
   for (const target of targets) {
