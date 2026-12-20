@@ -1,5 +1,6 @@
 // The query tabs: each has its own SQL and parameter values. The editor shows the active one.
 // Each browser tab keeps its own set in local storage across reloads.
+import { TAB_SNAPSHOT_PREFIX, writeDeviceStorage } from "@/lib/device-storage";
 
 export type QueryTab = {
   id: string;
@@ -12,7 +13,7 @@ export type QueryTab = {
 export type Tabs = { tabs: QueryTab[]; activeId: string };
 
 const KEY = "blinkql-tabs";
-const PREFIX = `${KEY}:`;
+const PREFIX = TAB_SNAPSHOT_PREFIX;
 const SESSION_KEY = `${KEY}-session`;
 const SAVED_SETS = 10;
 
@@ -180,9 +181,7 @@ async function claimSession(inherited: string | null): Promise<string | undefine
 const SAVE_DELAY_MS = 300;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
-function save(): void {
-  clearTimeout(saveTimer);
-  saveTimer = undefined;
+function saveSnapshot(): void {
   if (!session?.ready) return;
   try {
     localStorage.setItem(
@@ -206,8 +205,20 @@ function save(): void {
   }
 }
 
+function save(): void {
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  void writeDeviceStorage(async () => {
+    // A cached page may still need to reclaim a session after storage was unreadable.
+    if (!session && !(await claimSession(null))) return;
+    saveSnapshot();
+  }).catch((error) => {
+    if (!storageUnavailable(error)) throw error;
+  });
+}
+
 /** Flushes a pending edit, such as when the page is closed or hidden. */
-function saveNow(): void {
+export function saveNow(): void {
   if (saveTimer !== undefined) save();
 }
 
@@ -223,35 +234,39 @@ function update(id: string, change: Partial<QueryTab>): void {
 }
 
 /** Claims this window's id and restores its tabs before the workbench starts. */
-export async function loadTabs(): Promise<void> {
-  let restored: Tabs | undefined;
-  let copy = false;
-  try {
-    const inherited = sessionStorage.getItem(SESSION_KEY);
-    const id =
-      session?.ready && inherited === session.id ? session.id : await claimSession(inherited);
-    if (!id) return;
-    const own = read(inherited ? localStorage.getItem(`${PREFIX}${inherited}`) : null);
-    const newSession = id !== inherited;
-    restored = own?.state;
-    if (!restored && newSession) restored = newestFirst(storedKeys())[0]?.snapshot?.state;
-    const value = restored ? null : localStorage.getItem(KEY);
-    const legacy = read(value);
-    legacyValue = legacy ? value : null;
-    restored ??= legacy?.state;
-    copy = restored !== undefined && (newSession || !own);
-  } catch (error) {
-    if (!storageUnavailable(error)) throw error;
-  }
-  state = restored ?? fresh();
-  if (copy) save();
-  for (const listener of listeners) listener();
+export function loadTabs(): Promise<void> {
+  return writeDeviceStorage(async () => {
+    let restored: Tabs | undefined;
+    let copy = false;
+    try {
+      const inherited = sessionStorage.getItem(SESSION_KEY);
+      const id =
+        session?.ready && inherited === session.id ? session.id : await claimSession(inherited);
+      if (!id) return;
+      const own = read(inherited ? localStorage.getItem(`${PREFIX}${inherited}`) : null);
+      const newSession = id !== inherited;
+      restored = own?.state;
+      if (!restored && newSession) restored = newestFirst(storedKeys())[0]?.snapshot?.state;
+      const value = restored ? null : localStorage.getItem(KEY);
+      const legacy = read(value);
+      legacyValue = legacy ? value : null;
+      restored ??= legacy?.state;
+      copy = restored !== undefined && (newSession || !own);
+    } catch (error) {
+      if (!storageUnavailable(error)) throw error;
+    }
+    state = restored ?? fresh();
+    // Write the migrated snapshot under the same guard as the claim and read.
+    if (copy) saveSnapshot();
+    for (const listener of listeners) listener();
+  });
 }
 
 /** Back to one empty tab and remove all saved sets, including the old shared set. */
 export function resetTabs(): void {
   clearTimeout(saveTimer);
   saveTimer = undefined;
+  leaveSession();
   legacyValue = null;
   state = fresh();
   for (const listener of listeners) listener();
@@ -323,15 +338,7 @@ window.addEventListener("pagehide", () => {
 // A page restored from the back/forward cache still has its in-memory tabs. Reclaim a
 // fresh id because another page could have used the released id while this one was cached.
 window.addEventListener("pageshow", ({ persisted }) => {
-  if (persisted) {
-    void claimSession(null)
-      .then((id) => {
-        if (id) save();
-      })
-      .catch((error) => {
-        if (!storageUnavailable(error)) throw error;
-      });
-  }
+  if (persisted) save();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") saveNow();

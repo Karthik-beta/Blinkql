@@ -82,6 +82,31 @@ describe("stored datasets", () => {
     expect(await (await after.loadDataset("orders")).text()).toBe("a,b\n1,2");
   });
 
+  it("reports skipped writes and lets the next save retry", async () => {
+    vi.resetModules();
+    const guard = await import("@/lib/device-storage");
+    const write = vi.spyOn(guard, "writeDeviceStorage").mockResolvedValueOnce(undefined);
+    try {
+      const { saveDataset, listDatasets } = await import("./stored-datasets");
+      const file = new Blob(["a,b\n1,2"]);
+      await expect(saveDataset(meta("orders"), file)).rejects.toThrow("couldn't verify access");
+      expect(root.entries.size).toBe(0);
+
+      await saveDataset(meta("orders"), file);
+      expect(await listDatasets()).toEqual([meta("orders")]);
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it("keeps the filesystem empty after reading from empty storage", async () => {
+    const { listDatasets, loadDataset } = await load();
+
+    expect(await listDatasets()).toEqual([]);
+    await expect(loadDataset("orders")).rejects.toMatchObject({ name: "NotFoundError" });
+    expect(root.entries.size).toBe(0);
+  });
+
   it("reads the old manifest and updates only the database's table metadata", async () => {
     const old = { ...meta("shop.duckdb"), fileName: "Shop.duckdb", format: "duckdb" as const };
     const copy = new Blob(["database bytes"]);
