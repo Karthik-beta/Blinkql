@@ -53,7 +53,7 @@ test.beforeAll(async () => {
 });
 
 async function openWorkbench(page: Page) {
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
 }
 

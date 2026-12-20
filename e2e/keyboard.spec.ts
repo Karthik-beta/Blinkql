@@ -12,7 +12,7 @@ const editor = (page: Page) => page.getByRole("textbox", { name: "SQL editor" })
 const summary = (page: Page) => page.getByRole("region", { name: "Query" }).getByText(/ in \d/);
 
 async function openWorkbench(page: Page) {
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
 }
 

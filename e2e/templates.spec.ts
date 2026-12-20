@@ -10,7 +10,7 @@ const SAMPLE_TIMEOUT = 30_000;
 const QUERY_TIMEOUT = 20_000;
 
 async function loadRejectRateSample(page: Page) {
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
 
   await page.getByRole("button", { name: "Templates" }).click();
@@ -132,7 +132,7 @@ test.describe("Templates", () => {
   ]) {
     test(`runs ${title} on the ${table} sample`, async ({ page }) => {
       test.setTimeout(120_000);
-      await page.goto("/app/");
+      await page.goto("/app/", { waitUntil: "domcontentloaded" });
       await expect(page.getByRole("status")).toHaveText(/^Engine ready/, {
         timeout: ENGINE_TIMEOUT,
       });

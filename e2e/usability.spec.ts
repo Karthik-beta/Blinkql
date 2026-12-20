@@ -37,7 +37,7 @@ test.afterAll(async () => {
 
 test("profiles a file and builds a chart in under a minute without SQL", async ({ page }) => {
   test.setTimeout(ENGINE_TIMEOUT + 2 * SESSION_LIMIT_MS);
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
   const startedAt = Date.now();
   // Each task's automation time, recorded in the report for the session notes.

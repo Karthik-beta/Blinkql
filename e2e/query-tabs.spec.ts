@@ -10,7 +10,7 @@ const summary = (page: Page) => page.getByRole("region", { name: "Query" }).getB
 const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 
 async function openWorkbench(page: Page) {
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
 }
 

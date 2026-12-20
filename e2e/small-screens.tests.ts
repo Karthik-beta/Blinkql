@@ -180,7 +180,7 @@ export function smallScreenTests(colorScheme: "light" | "dark") {
         page,
       }) => {
         test.setTimeout(120_000);
-        await page.goto("/app/");
+        await page.goto("/app/", { waitUntil: "domcontentloaded" });
         await expect(page.getByRole("status")).toHaveText(/^Engine ready/, {
           timeout: ENGINE_TIMEOUT,
         });
@@ -241,7 +241,7 @@ export function smallScreenTests(colorScheme: "light" | "dark") {
         page,
       }) => {
         test.setTimeout(120_000);
-        await page.goto("/app/");
+        await page.goto("/app/", { waitUntil: "domcontentloaded" });
         await expect(page.getByRole("status")).toHaveText(/^Engine ready/, {
           timeout: ENGINE_TIMEOUT,
         });

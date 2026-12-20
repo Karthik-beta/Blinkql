@@ -17,7 +17,7 @@ async function runCommand(page: Page, label: string) {
 }
 
 async function loadSamples(page: Page, ...titles: string[]) {
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
   for (const title of titles) {
     await runCommand(page, `Load sample data: ${title}`);

@@ -17,7 +17,7 @@ const chips = (page: Page) =>
 const firstRow = (page: Page) => grid(page).getByRole("row").nth(1);
 
 async function runSql(page: Page, sql: string) {
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
   await page.getByRole("textbox", { name: "SQL editor" }).click();
   await page.keyboard.type(sql);
