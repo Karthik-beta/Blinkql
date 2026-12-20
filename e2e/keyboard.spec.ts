@@ -147,6 +147,7 @@ test.describe("Keyboard", () => {
     await page.goto("/app/");
 
     const skip = page.getByRole("link", { name: "Skip to the workspace" });
+    await expect(skip).toBeAttached();
     // Playwright's WebKit leaves links out of the Tab order, as Safari does unless "Press Tab to
     // highlight each item" is on, so there the link is focused directly.
     if (browserName === "webkit") await skip.focus();

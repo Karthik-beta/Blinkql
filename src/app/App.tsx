@@ -122,9 +122,13 @@ type Handles = {
 function Commands({
   handles: { queryPanel, catalogPanel, templates, exportButtons, share, summarise, combine },
   onShowChart,
+  onClearDeviceData,
+  disabled,
 }: {
   handles: Handles;
   onShowChart: (show: boolean) => void;
+  onClearDeviceData: () => void;
+  disabled: boolean;
 }) {
   const queryRun = useSyncExternalStore(subscribeToQueryRun, getQueryRun);
   const catalog = useSyncExternalStore(subscribeToCatalog, getCatalog);
@@ -200,11 +204,12 @@ function Commands({
     })),
     { id: "tour", label: "Take the tour", run: startTour },
     { id: "restart", label: "Restart engine", run: () => void restart() },
+    { id: "clear-device-data", label: "Clear all data on this device", run: onClearDeviceData },
     { id: "shortcuts", label: "Show keyboard shortcuts", run: () => setShortcutsOpen(true) },
   ];
   return (
     <>
-      <CommandPalette commands={commands} />
+      <CommandPalette commands={commands} disabled={disabled} />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </>
   );
@@ -216,6 +221,10 @@ export function App() {
   const chartPreset = useSyncExternalStore(subscribeToChartPreset, getChartPreset);
   const narrow = useSyncExternalStore(subscribeToScreenWidth, isNarrowScreen);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [clearDataOpen, setClearDataOpen] = useState(false);
+  const [clearDataDialog, setClearDataDialog] = useState<
+    typeof import("./ClearDeviceDataDialog") | string
+  >();
   const tablesButton = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLElement>(null);
 
@@ -269,11 +278,21 @@ export function App() {
     };
   }, []);
 
+  async function openClearDataDialog() {
+    try {
+      setClearDataDialog(await import("./ClearDeviceDataDialog"));
+      setClearDataOpen(true);
+    } catch (error) {
+      setClearDataDialog(String(error));
+    }
+  }
+
   const sidebar = (
     <>
       <CatalogPanel
         ref={handles.catalogPanel}
         onSummarise={(table) => handles.summarise.current?.open(table)}
+        onClearDeviceData={openClearDataDialog}
       />
       <HistoryPanel />
     </>
@@ -311,7 +330,12 @@ export function App() {
         <img src={wordmarkLight} alt="Blinkql" className="h-5 w-auto dark:hidden" />
         <img src={wordmarkDark} alt="Blinkql" className="hidden h-5 w-auto dark:block" />
         <div className="ml-auto flex gap-2">
-          <Commands handles={handles} onShowChart={setShowChart} />
+          <Commands
+            handles={handles}
+            onShowChart={setShowChart}
+            onClearDeviceData={openClearDataDialog}
+            disabled={clearDataOpen}
+          />
           <SummariseDialog ref={handles.summarise} />
           <CombineDialog ref={handles.combine} />
           <TemplatesDialog ref={handles.templates} />
@@ -410,6 +434,17 @@ export function App() {
       </footer>
       <FileDropOverlay />
       <Tour />
+      {clearDataDialog &&
+        (typeof clearDataDialog === "string" ? (
+          <p role="alert" className="border-t px-4 py-2 text-xs text-destructive">
+            Couldn't open the device reset dialog. {clearDataDialog}
+          </p>
+        ) : (
+          <clearDataDialog.ClearDeviceDataDialog
+            open={clearDataOpen}
+            onOpenChange={setClearDataOpen}
+          />
+        ))}
     </div>
   );
 }

@@ -36,6 +36,18 @@
   </head>
   <body>
     <div id="root"></div>
+    <dialog
+      id="peer-storage-pause"
+      aria-labelledby="peer-storage-title"
+      aria-describedby="peer-storage-message"
+      class="bg-background text-foreground border-border m-auto max-w-sm rounded-lg border p-6 backdrop:bg-black/50"
+    >
+      <h2 id="peer-storage-title" class="font-semibold">Editing paused</h2>
+      <p id="peer-storage-message" class="mt-2 text-sm">
+        Another Blinkql window is clearing device data. If this window stays paused, reload it
+        before editing again.
+      </p>
+    </dialog>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

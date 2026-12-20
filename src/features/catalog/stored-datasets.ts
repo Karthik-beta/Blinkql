@@ -1,6 +1,7 @@
 // Copies of imported files kept in the browser's Origin Private File System, so their tables come
 // back after a reload. Each file is stored under its table's name in a `datasets` directory, next
 // to a manifest that says what it is.
+import { writeDeviceStorage } from "@/lib/device-storage";
 import type { FileFormat } from "./formats";
 
 export type StoredDatabaseTable = {
@@ -33,12 +34,12 @@ let persistRequested = false;
 let manifestQueue: Promise<void> = Promise.resolve();
 
 /** The datasets directory. Rejects where the browser has no Origin Private File System. */
-async function directory(): Promise<FileSystemDirectoryHandle> {
+async function directory(create = false): Promise<FileSystemDirectoryHandle> {
   if (typeof navigator === "undefined" || !navigator.storage?.getDirectory) {
     throw new Error("This browser can't store files");
   }
   const root = await navigator.storage.getDirectory();
-  return root.getDirectoryHandle(DIRECTORY, { create: true });
+  return root.getDirectoryHandle(DIRECTORY, { create });
 }
 
 async function readManifest(dir: FileSystemDirectoryHandle): Promise<StoredDataset[]> {
@@ -57,7 +58,7 @@ function updateManifest(
   change: (dir: FileSystemDirectoryHandle, datasets: StoredDataset[]) => Promise<StoredDataset[]>,
 ): Promise<void> {
   const update = async () => {
-    const dir = await directory();
+    const dir = await directory(true);
     const previous = await readManifest(dir);
     const datasets = await change(dir, previous);
     if (datasets === previous) return;
@@ -65,10 +66,15 @@ function updateManifest(
     await writable.write(JSON.stringify(datasets));
     await writable.close();
   };
-  // The lock covers the read, changes to file copies and manifest write across windows.
-  const next = manifestQueue.then(
-    () => globalThis.navigator?.locks?.request(LOCK, update) ?? update(),
-  );
+  // Enter the device guard before taking the datasets lock and hold both through commit.
+  const next = manifestQueue.then(async () => {
+    let started = false;
+    await writeDeviceStorage(() => {
+      started = true;
+      return globalThis.navigator?.locks?.request(LOCK, update) ?? update();
+    });
+    if (!started) throw new Error("Blinkql couldn't verify access to the stored files. Try again.");
+  });
   manifestQueue = next.catch(() => {});
   return next;
 }
@@ -144,4 +150,15 @@ export async function removeDataset(name: string): Promise<void> {
     await removeDatasetFile(dir, name);
     return datasets.filter((dataset) => dataset.name !== name);
   });
+}
+
+/** Deletes the whole dataset directory, including copies that are missing from the manifest. */
+export async function clearStoredDatasets(): Promise<void> {
+  if (!navigator.storage?.getDirectory) return;
+  const root = await navigator.storage.getDirectory();
+  try {
+    await root.removeEntry(DIRECTORY, { recursive: true });
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
+  }
 }
