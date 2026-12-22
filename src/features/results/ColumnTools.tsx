@@ -2,7 +2,7 @@
 // runs as SQL over the whole result (grid-view.ts, column-stats.ts).
 import { Menu } from "@base-ui/react/menu";
 import type { DataType } from "apache-arrow";
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, type RefObject, useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -50,11 +50,16 @@ type Props = {
   result: Result | null;
   /** The column whose menu is open, if any. */
   column: Column | null;
+  menuId?: string;
+  /** What the menu opens beside; its trigger, if it has one, by default. */
+  anchor?: () => Element | null;
+  /** Set when the keyboard opened the menu from a button, which highlights its first item. */
+  openedByKey?: RefObject<boolean>;
   /** Where the focus goes back to when the menu or a dialog closes. */
   returnFocus: () => HTMLElement | null;
 };
 
-export function ColumnTools({ result, column, returnFocus }: Props) {
+export function ColumnTools({ result, column, menuId, anchor, openedByKey, returnFocus }: Props) {
   const [dialog, setDialog] = useState<{
     kind: "filter" | "stats";
     column: Column;
@@ -69,8 +74,14 @@ export function ColumnTools({ result, column, returnFocus }: Props) {
   return (
     <>
       <Menu.Portal>
-        <Menu.Positioner align="start" sideOffset={2} className="z-50">
+        <Menu.Positioner anchor={anchor} align="start" sideOffset={2} className="z-50">
           <Menu.Popup
+            id={menuId}
+            onFocus={(event) => {
+              if (!openedByKey?.current || event.target !== event.currentTarget) return;
+              openedByKey.current = false;
+              event.currentTarget.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+            }}
             aria-label={column ? `${column.name} column` : undefined}
             finalFocus={returnFocus}
             className="min-w-40 rounded-md border bg-popover p-1 text-popover-foreground shadow-md outline-none"
