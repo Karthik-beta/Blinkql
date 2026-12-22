@@ -560,6 +560,26 @@ describe("ResultsTable", () => {
       expect(screen.getByRole("button", { name: "After the grid" })).toHaveFocus();
     });
 
+    it("opens column options from the button with a click or the arrow keys", async () => {
+      const user = userEvent.setup();
+      render(<ResultsTable />);
+      await run(machines);
+      const button = within(header("machine")).getByRole("button", {
+        name: "Column options for machine",
+      });
+
+      await user.click(button);
+      const menu = await screen.findByRole("menu", { name: "machine column" });
+      expect(button).toHaveAttribute("aria-controls", menu.id);
+      expect(activeCell()).toMatchObject({ row: 1, column: 2 });
+      await user.keyboard("{Escape}");
+      expect(button).toHaveFocus();
+
+      await user.keyboard("{ArrowDown}");
+      await screen.findByRole("menu", { name: "machine column" });
+      expect(screen.getByRole("menuitem", { name: "Sort ascending" })).toHaveFocus();
+    });
+
     it("keeps the filter when sorting and clearing a sort from the column menu", async () => {
       setGridView({
         sql: "SELECT * FROM machines",

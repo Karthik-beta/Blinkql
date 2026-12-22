@@ -142,7 +142,7 @@ type Resized = { resultId: number; widths: Record<number, string> };
 
 const cellId = (gridId: string, row: number, column: number) =>
   `${gridId}-${row < 0 ? "h" : row}-${column}`;
-const columnMenuId = (gridId: string, column: number) => `${gridId}-menu-${column}`;
+const columnButtonId = (gridId: string, column: number) => `${gridId}-menu-${column}`;
 
 /** Outlines the active cell while the grid has focus, and shades the selected cells. */
 const activeCell =
@@ -225,6 +225,9 @@ type HeaderRowProps = Omit<RowProps, "index" | "displays"> & {
   height: number;
   sort: Sort | null;
   toolsEnabled: boolean;
+  /** The column whose menu is open, if any, and that menu's id. */
+  menuColumn: number | undefined;
+  menuId: string;
   /** The id of the text that tells screen readers how to sort, filter and resize a column. */
   resizeHintId: string;
   onResizeStart: (event: ReactPointerEvent, column: number) => void;
@@ -243,6 +246,8 @@ function HeaderRow({
   height,
   sort,
   toolsEnabled,
+  menuColumn,
+  menuId,
   gridId,
   activeColumn,
   selectedFrom,
@@ -281,16 +286,21 @@ function HeaderRow({
               </span>
               {sort?.column === column.name && <SortArrow direction={sort.direction} />}
             </span>
-            <Menu.Trigger
-              id={columnMenuId(gridId, columnIndex)}
-              data-menu-column={columnIndex}
+            {/* A Menu.Trigger per column makes a wide result's first rows late; the grid opens the menu. */}
+            <button
+              type="button"
+              id={columnButtonId(gridId, columnIndex)}
+              data-menu-button
+              aria-haspopup="menu"
+              aria-expanded={menuColumn === columnIndex}
+              aria-controls={menuColumn === columnIndex ? menuId : undefined}
               aria-label={`Column options for ${column.name}`}
               disabled={!toolsEnabled}
               tabIndex={-1}
               className="grid size-(--column-menu-size) shrink-0 place-items-center rounded-sm outline-ring group-hover/header:opacity-100 group-focus-within/header:opacity-100 group-focus:group-data-active/header:opacity-100 hover:bg-accent focus-visible:-outline-offset-2 focus-visible:outline-2 disabled:text-muted-foreground aria-expanded:opacity-100 any-pointer-coarse:rounded-none [@media(hover:hover)_and_(not_(any-pointer:coarse))]:opacity-0"
             >
               <ChevronDown aria-hidden className="size-3.5" />
-            </Menu.Trigger>
+            </button>
             {/* Drag this edge with a pointer or use Alt+arrows from the grid. */}
             <div
               aria-hidden
@@ -434,7 +444,9 @@ export const ResultsTable = memo(function ResultsTable() {
   const headerHeight = touch ? menuSize + 1 : ROW_HEIGHT;
   // The column whose menu (sort, filter, statistics) is open.
   const [menu, setMenu] = useState<{ column: number; resultId: number } | null>(null);
+  const menuId = useId();
   const menuOpener = useRef<HTMLElement | null>(null);
+  const openedByKey = useRef(false);
   const gridId = useId();
   const [stored, setActive] = useState<Active | null>(null);
   // The active cell belongs to the result it was chosen in; a new result starts without one, unless
@@ -576,9 +588,10 @@ export const ResultsTable = memo(function ResultsTable() {
     void navigator.clipboard.writeText(selectionText(selection, read));
   };
 
-  const openColumnMenu = (column: number, opener: HTMLElement | null = null) => {
+  const openColumnMenu = (column: number, opener: HTMLElement | null = null, byKey = false) => {
     if (!results || !canUseGridTools(results.id)) return false;
     menuOpener.current = opener;
+    openedByKey.current = byKey;
     setMenu({ column, resultId: results.id });
     return true;
   };
@@ -589,6 +602,9 @@ export const ResultsTable = memo(function ResultsTable() {
       if (event.key === "Escape" || event.key === "F2") {
         event.preventDefault();
         gridRef.current?.focus();
+      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        (event.target as HTMLElement).click();
       }
       return;
     }
@@ -602,7 +618,7 @@ export const ResultsTable = memo(function ResultsTable() {
     }
     if (event.key === "F2" && active.row === -1 && toolsEnabled) {
       event.preventDefault();
-      document.getElementById(columnMenuId(gridId, active.column))?.focus();
+      document.getElementById(columnButtonId(gridId, active.column))?.focus();
       return;
     }
     const name = results.columns[active.column]?.name;
@@ -633,8 +649,14 @@ export const ResultsTable = memo(function ResultsTable() {
   const onClick = (event: MouseEvent) => {
     const target = event.target as Element;
     const cell = target.closest<HTMLElement>("[data-column]");
-    if (!cell || !results || target.closest("[data-menu-column]")) return;
+    if (!cell || !results) return;
     const column = Number(cell.dataset.column);
+    const menuButton = target.closest<HTMLElement>("[data-menu-button]");
+    if (menuButton) {
+      // A click made with the keyboard has no click count.
+      if (openColumnMenu(column, menuButton, event.detail === 0)) activate(-1, column, false);
+      return;
+    }
     activate(Number(cell.dataset.row), column, event.shiftKey);
     const name = results.columns[column]?.name;
     if (name !== undefined && !event.shiftKey && target.closest("[data-sort]")) {
@@ -653,17 +675,6 @@ export const ResultsTable = memo(function ResultsTable() {
   };
 
   const menuFor = menu && toolResult?.id === menu.resultId ? toolResult.columns[menu.column] : null;
-  const onMenuOpenChange = (next: boolean, details: Menu.Root.ChangeEventDetails) => {
-    if (!next) {
-      setMenu(null);
-      return;
-    }
-    const trigger = details.trigger;
-    const column = Number(trigger?.getAttribute("data-menu-column"));
-    if (trigger instanceof HTMLButtonElement && openColumnMenu(column, trigger)) {
-      activate(-1, column, false);
-    } else details.cancel();
-  };
   const returnFocus = () => {
     const opener = menuOpener.current;
     return opener?.isConnected && !opener.matches(":disabled") ? opener : gridRef.current;
@@ -672,11 +683,7 @@ export const ResultsTable = memo(function ResultsTable() {
   // The same element with or without a result, so the viewport's size is known by the time the
   // first result arrives, and it shows in one render.
   return (
-    <Menu.Root
-      open={Boolean(menuFor)}
-      triggerId={menuFor && menu ? columnMenuId(gridId, menu.column) : null}
-      onOpenChange={onMenuOpenChange}
-    >
+    <Menu.Root open={Boolean(menuFor)} onOpenChange={(next) => next || setMenu(null)}>
       <span id={`${gridId}-options`} hidden>
         On a column header, F2 focuses its column options button.
       </span>
@@ -714,6 +721,8 @@ export const ResultsTable = memo(function ResultsTable() {
               height={headerHeight}
               sort={sort}
               toolsEnabled={toolsEnabled}
+              menuColumn={menuFor ? menu?.column : undefined}
+              menuId={menuId}
               gridId={gridId}
               activeColumn={active?.row === -1 ? active.column : undefined}
               {...selectedIn(-1)}
@@ -744,7 +753,14 @@ export const ResultsTable = memo(function ResultsTable() {
         )}
       </div>
       {/* Outside the grid: its menu and dialogs put elements of their own beside it. */}
-      <ColumnTools result={toolResult} column={menuFor ?? null} returnFocus={returnFocus} />
+      <ColumnTools
+        result={toolResult}
+        column={menuFor ?? null}
+        menuId={menuId}
+        anchor={() => menu && document.getElementById(columnButtonId(gridId, menu.column))}
+        openedByKey={openedByKey}
+        returnFocus={returnFocus}
+      />
     </Menu.Root>
   );
 });
