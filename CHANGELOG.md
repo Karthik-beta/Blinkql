@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.7.1](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.7.0...blinkql-v1.7.1) (2026-12-22)
+
+
+### Bug fixes
+
+* **app:** give the workbench a main heading and repair the release checks ([#315](https://github.com/Karthik-beta/Blinkql/issues/315)) ([cb91009](https://github.com/Karthik-beta/Blinkql/commit/cb910092ac3da00d2ae91acfb6cdc960bcf344d5))
+* **app:** keep the focus when the sidebar turns into a sheet ([#318](https://github.com/Karthik-beta/Blinkql/issues/318)) ([00b280a](https://github.com/Karthik-beta/Blinkql/commit/00b280a09c551a23a1ce566324988281186d0568))
+* **results:** show a wide result's first rows sooner ([#317](https://github.com/Karthik-beta/Blinkql/issues/317)) ([fd9ddb3](https://github.com/Karthik-beta/Blinkql/commit/fd9ddb3f7e00f8405c4bcb25d8a00ce9806281ed))
+
 ## [1.7.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.6.2...blinkql-v1.7.0) (2026-12-20)
 
 
