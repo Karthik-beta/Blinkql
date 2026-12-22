@@ -76,16 +76,6 @@ const narrowScreen = "(width < 64rem)";
 /** What had the focus as the screen last changed width, before the layout changed with it. */
 let focusedAtWidthChange: Element | null = null;
 
-function subscribeToScreenWidth(listener: () => void): () => void {
-  const query = matchMedia(narrowScreen);
-  const onChange = () => {
-    focusedAtWidthChange = document.activeElement;
-    listener();
-  };
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
 const isNarrowScreen = () => matchMedia(narrowScreen).matches;
 
 function describeEngine(status: EngineStatus): string {
@@ -238,7 +228,9 @@ export function App() {
   const engine = useSyncExternalStore(subscribeToEngineStatus, getEngineStatus);
   const [showChart, setShowChart] = useState(false);
   const chartPreset = useSyncExternalStore(subscribeToChartPreset, getChartPreset);
-  const narrow = useSyncExternalStore(subscribeToScreenWidth, isNarrowScreen);
+  // Not useSyncExternalStore: it reads the width in every render, so one that comes before the
+  // change event would remove the focused control before the focus is noted.
+  const [narrow, setNarrow] = useState(isNarrowScreen);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [clearDataOpen, setClearDataOpen] = useState(false);
   const [clearDataDialog, setClearDataDialog] = useState<
@@ -246,6 +238,18 @@ export function App() {
   >();
   const tablesButton = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const query = matchMedia(narrowScreen);
+    const onChange = () => {
+      focusedAtWidthChange = document.activeElement;
+      setNarrow(query.matches);
+    };
+    // The width may have changed since the first render.
+    onChange();
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
 
   // Close the sheet on widening so it stays closed if the screen narrows again. If resizing
   // removed the focused control, move focus to Tables or the workspace in the new layout.
