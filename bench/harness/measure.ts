@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Browser, LaunchOptions } from "@playwright/test";
+import type { Browser, LaunchOptions, Page } from "@playwright/test";
 import { type Summary, summarize } from "./stats.ts";
 import type { Mode, Scenario } from "./types.ts";
 
@@ -16,6 +16,19 @@ export type ScenarioResult = {
   mode: Mode;
   metrics: Record<string, Summary & { unit: string }>;
 };
+
+/**
+ * Deletes the copies of imported files the app keeps in the profile. Otherwise every warm iteration
+ * would also reopen the files of the ones before it.
+ */
+async function forgetImports(page: Page, baseURL: string): Promise<void> {
+  // Leaving the app stops any copy it's still writing.
+  await page.goto(new URL("/robots.txt", baseURL).href);
+  await page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    for await (const name of root.keys()) await root.removeEntry(name, { recursive: true });
+  });
+}
 
 /**
  * Runs `scenario` for the warm-up iterations, then the measured ones, and summarizes them.
@@ -45,6 +58,7 @@ export async function measure(
       const page = await context.newPage();
       try {
         const values = await scenario.run(page, baseURL);
+        if (sharedContext) await forgetImports(page, baseURL);
         if (i < iterations.warmup) continue;
         for (const [metric, list] of samples) {
           const value = values[metric];

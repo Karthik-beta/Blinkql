@@ -79,6 +79,10 @@ export function animationsFinished(page: Page): Promise<void> {
     for (let frame = 0; frame < 2; frame++) {
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
+    // Base UI holds an opening popup at its first frame until this attribute goes.
+    while (document.querySelector("[data-starting-style]")) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
     const finite = document
       .getAnimations()
       .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
