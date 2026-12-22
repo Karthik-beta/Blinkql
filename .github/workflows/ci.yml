@@ -385,12 +385,12 @@ jobs:
         working-directory: candidate
         run: pnpm exec playwright install --with-deps chromium
 
-      # Generate once so both versions use exactly the same dataset bytes.
-      - name: Generate shared datasets
+      # Both versions run the candidate's harness on exactly the same dataset bytes.
+      - name: Share the harness and datasets
         run: |
           (cd candidate && pnpm bench:data)
-          mkdir -p baseline/bench/datasets/data
-          cp -a candidate/bench/datasets/data/. baseline/bench/datasets/data/
+          rm -rf baseline/bench
+          cp -a candidate/bench baseline/bench
           mkdir -p results
           cp candidate/bench/datasets/data/manifest.json results/datasets-manifest.json
 
