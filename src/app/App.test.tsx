@@ -47,6 +47,11 @@ describe("App shell", () => {
     expect(screen.getAllByRole("img", { name: "Blinkql" })).toHaveLength(2);
   });
 
+  it("names the page with a main heading", () => {
+    render(<App />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName(/Blinkql/);
+  });
+
   it("renders the workspace with the SQL editor", async () => {
     render(<App />);
 

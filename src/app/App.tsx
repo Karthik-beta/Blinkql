@@ -346,8 +346,10 @@ export function App() {
             Tables
           </Button>
         )}
-        <img src={wordmarkLight} alt="Blinkql" className="h-5 w-auto dark:hidden" />
-        <img src={wordmarkDark} alt="Blinkql" className="hidden h-5 w-auto dark:block" />
+        <h1>
+          <img src={wordmarkLight} alt="Blinkql" className="h-5 w-auto dark:hidden" />
+          <img src={wordmarkDark} alt="Blinkql" className="hidden h-5 w-auto dark:block" />
+        </h1>
         <div className="ml-auto flex gap-2">
           <Commands
             handles={handles}
