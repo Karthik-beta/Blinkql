@@ -313,6 +313,20 @@ describe("App shell", () => {
       expect(screen.getByRole("main", { name: "Workspace" })).toHaveFocus();
     });
 
+    it("keeps the focus in the app when something else renders before the width change is reported", () => {
+      screenWidth.narrow = false;
+      render(<App />);
+      const sidebar = screen.getByRole("complementary", { name: "Tables" });
+      within(sidebar).getAllByRole("button")[0]?.focus();
+      expect(sidebar).toContainElement(document.activeElement as HTMLElement);
+
+      screenWidth.narrow = true;
+      act(() => engine.setStatus({ state: "starting" }));
+      turnScreen(true);
+
+      expect(screen.getByRole("button", { name: "Tables" })).toHaveFocus();
+    });
+
     it("leaves the focus alone when the screen turns wide with nothing focused", () => {
       render(<App />);
       // Focused once, then left without focusing anything else, as a tap can in Safari.
