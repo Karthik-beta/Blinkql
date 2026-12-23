@@ -11,14 +11,14 @@ export function rememberSharedSql(sql: string): void {
   updateTab(activeTab().id, { shared: sql });
 }
 
-/** `sql` with the line breaks the editor gives it, whichever kind it was written with. */
-const withEditorBreaks = (sql: string) => sql.replace(/\r\n?/g, "\n");
+/** `sql` without its white space, which the editor's line breaks and Format SQL change. */
+const squeezed = (sql: string) => sql.replace(/\s+/g, "");
 
 /** The tabs opened with a query that `sql` is, or is part of. */
 function sharedTabs(sql: string) {
-  const part = withEditorBreaks(sql.trim());
+  const part = squeezed(sql);
   return getTabs().tabs.filter(
-    ({ shared }) => shared !== undefined && withEditorBreaks(shared).includes(part),
+    ({ shared }) => shared !== undefined && squeezed(shared).includes(part),
   );
 }
 
@@ -52,6 +52,14 @@ async function agreedToRun(sql: string, filledIn: string): Promise<boolean> {
   const agreed = window.confirm(
     "This query came from a share link or a workbook. It reads files or web addresses, or changes settings, so it could send data from your tables to another website. Run it anyway?",
   );
-  if (agreed) for (const { id } of sharedTabs(sql)) updateTab(id, { shared: undefined });
-  return agreed;
+  if (!agreed) return false;
+  // Only for a tab that holds, or was opened with, just this query and these parameter values.
+  const whole = sql.trim();
+  for (const tab of sharedTabs(sql)) {
+    const isWhole = tab.sql.trim() === whole || tab.shared?.trim() === whole;
+    if (isWhole && substituteParams(sql, tab.params) === filledIn) {
+      updateTab(tab.id, { shared: undefined });
+    }
+  }
+  return true;
 }
