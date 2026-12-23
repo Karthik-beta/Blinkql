@@ -136,13 +136,11 @@ function Commands({
   const [shortcutsDialog, setShortcutsDialog] = useState<typeof import("./on-demand") | string>();
 
   const [linkOpen, setLinkOpen] = useState(false);
-  const [linkDialog, setLinkDialog] = useState<
-    typeof import("@/features/workbook/WorkbookLinkDialog") | string
-  >();
+  const [linkDialog, setLinkDialog] = useState<typeof import("./on-demand") | string>();
 
   async function openLinkDialog() {
     try {
-      setLinkDialog(await import("@/features/workbook/WorkbookLinkDialog"));
+      setLinkDialog(await import("./on-demand"));
       setLinkOpen(true);
     } catch (error) {
       setLinkDialog(String(error));
