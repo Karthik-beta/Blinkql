@@ -60,7 +60,7 @@ export const docsPages: readonly DocsPage[] = [
     slug: "share-and-export",
     title: "Share and export",
     description:
-      "Export results to CSV, Parquet, Excel or JSON, save an analysis as an HTML report, and share a query as a link.",
+      "Export results to CSV, Parquet, Excel or JSON, save an analysis as an HTML report, share a query as a link, and save your queries as a workbook.",
   },
   {
     section: "Reference",

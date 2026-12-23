@@ -1,6 +1,6 @@
 import { tableFromArrays } from "apache-arrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { activeTab, addTab, loadTabs, resetTabs, saveNow } from "@/features/editor/tabs";
+import { activeTab, addTabs, loadTabs, resetTabs, saveNow } from "@/features/editor/tabs";
 import { rememberSharedSql, runUnlessDeclined } from "./shared-sql";
 
 const engine = vi.hoisted(() => ({ query: vi.fn() }));
@@ -43,9 +43,7 @@ describe("runUnlessDeclined", () => {
   it("asks for each of several shared queries, whole or in part, until each is agreed to", async () => {
     const first = "SELECT * FROM read_csv('https://a.example/')";
     const second = "SELECT * FROM read_csv('https://b.example/')";
-    rememberSharedSql(first);
-    addTab(second);
-    rememberSharedSql(second);
+    addTabs([first, second].map((sql) => ({ name: "Q", sql, params: {}, shared: sql })));
     parsesAs(UNSAFE);
 
     runUnlessDeclined(first, {}, run);
@@ -63,7 +61,7 @@ describe("runUnlessDeclined", () => {
     await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(3));
   });
 
-  it("checks the query with its parameters' values filled in", async () => {
+  it("checks the query with its parameters' values filled in, since those are shared too", async () => {
     // DuckDB ends a line comment at a carriage return, so it reads $x as inside a string.
     const sql = "SELECT 1 -- \r , '\n$x'";
     rememberSharedSql(sql);
@@ -85,8 +83,7 @@ describe("runUnlessDeclined", () => {
   it("still asks after a reload", async () => {
     const sql = "SELECT * FROM read_csv('https://a.example/')";
     await loadTabs();
-    addTab(sql);
-    rememberSharedSql(sql);
+    addTabs([{ name: "Q", sql, params: {}, shared: sql }]);
     saveNow();
     await vi.waitFor(() => expect(JSON.stringify(localStorage)).toContain("a.example"));
     await loadTabs();

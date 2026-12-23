@@ -57,6 +57,8 @@ import { SummariseDialog, type SummariseHandle } from "@/features/summarise/Summ
 import { TemplatesDialog, type TemplatesHandle } from "@/features/templates/TemplatesDialog";
 import { Tour, TourInvite } from "@/features/tour/Tour";
 import { startTour } from "@/features/tour/tour-step";
+import { WorkbookNotice } from "@/features/workbook/WorkbookNotice";
+import { openFiles, saveWorkbook, WORKBOOK_EXTENSION } from "@/features/workbook/workbook-files";
 import { afterNextPaint, markOnce, marks, recordCommit } from "@/lib/user-timing";
 import wordmarkDark from "../../brand/logo/blinkql-wordmark-dark.svg";
 import wordmarkLight from "../../brand/logo/blinkql-wordmark-light.svg";
@@ -122,6 +124,7 @@ function Commands({
   const queryRun = useSyncExternalStore(subscribeToQueryRun, getQueryRun);
   const catalog = useSyncExternalStore(subscribeToCatalog, getCatalog);
   const { tabs } = useSyncExternalStore(subscribeToTabs, getTabs);
+  const workbookInput = useRef<HTMLInputElement>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [shortcutsDialog, setShortcutsDialog] = useState<
     typeof import("@/features/commands/ShortcutsDialog") | string
@@ -193,6 +196,17 @@ function Commands({
       disabled: queryRun.state !== "done",
       run: () => share.current?.open(),
     },
+    {
+      id: "save-workbook",
+      label: "Save workbook",
+      disabled: !tabs.some(({ sql }) => sql.trim()),
+      run: () => void saveWorkbook(),
+    },
+    {
+      id: "open-workbook",
+      label: "Open workbook",
+      run: () => workbookInput.current?.click(),
+    },
     { id: "templates", label: "Browse templates", run: () => templates.current?.open() },
     { id: "summarise", label: "Group and summarise", run: () => summarise.current?.open() },
     { id: "combine", label: "Combine tables", run: () => combine.current?.open() },
@@ -212,6 +226,19 @@ function Commands({
   return (
     <>
       <CommandPalette commands={commands} disabled={disabled} />
+      <input
+        ref={workbookInput}
+        type="file"
+        accept={WORKBOOK_EXTENSION}
+        className="hidden"
+        aria-label="Open workbook"
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? []);
+          // Clear the selection so picking the same file again still fires a change event.
+          event.currentTarget.value = "";
+          void openFiles(files);
+        }}
+      />
       {shortcutsDialog &&
         (typeof shortcutsDialog === "string" ? (
           <p role="alert" className="text-destructive text-xs">
@@ -435,6 +462,7 @@ export function App() {
           )}
         </main>
       </div>
+      <WorkbookNotice />
       <footer className="flex h-7 shrink-0 items-center gap-2 border-t bg-chrome px-4 pointer-coarse:h-auto pointer-coarse:min-h-7 pointer-coarse:flex-wrap pointer-coarse:py-0.5">
         <p
           role="status"

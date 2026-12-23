@@ -12,6 +12,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { setChartPreset } from "@/features/charts/chart-preset";
 import { ErrorPanel } from "@/features/results/ErrorPanel";
 import { errorSpan, parseEngineError } from "@/features/results/engine-error";
 import { formatDuration, formatRows } from "@/features/results/format";
@@ -170,8 +171,13 @@ export function QueryPanel({ ref, onRestart }: Props) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const runSql = ({ sql, from }: { sql: string; from: number }) =>
-    runUnlessDeclined(sql, activeTab().params, (filledIn) => void runQuery(filledIn, from));
+  const runSql = ({ sql, from }: { sql: string; from: number }) => {
+    const { params, chart, opensInChart } = activeTab();
+    runUnlessDeclined(sql, params, (filledIn) => {
+      if (opensInChart && chart?.sql === sql) setChartPreset({ ...chart, sql: filledIn });
+      void runQuery(filledIn, from);
+    });
+  };
   const runEditor = () => editor.current && runSql(editor.current.sqlToRun());
   const onFormat = (formatted: boolean) =>
     setFormatFailed(formatted ? null : { run: getQueryRun(), tabId: activeTab().id });
