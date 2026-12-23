@@ -31,6 +31,17 @@ const engine = vi.hoisted(() => {
 });
 vi.mock("@/engine/engine", () => engine);
 
+const sw = vi.hoisted(() => ({ waiting: false, register: vi.fn() }));
+vi.mock("virtual:pwa-register/react", async () => {
+  const { useState } = await import("react");
+  return {
+    useRegisterSW: () => {
+      useState(sw.register);
+      return { needRefresh: useState(sw.waiting), updateServiceWorker: async () => {} };
+    },
+  };
+});
+
 describe("App shell", () => {
   beforeEach(() => {
     engine.setStatus({ state: "idle" });
@@ -96,6 +107,29 @@ describe("App shell", () => {
 
     act(() => engine.setStatus({ state: "ready", version: "v1.4.1" }));
     expect(screen.getByRole("status")).toHaveTextContent("Engine ready · DuckDB v1.4.1");
+  });
+
+  it.each<EngineStatus>([
+    { state: "ready", version: "v1.4.1" },
+    { state: "failed", error: new Error("out of memory") },
+  ])("registers the service worker only once the engine is $state", (settled) => {
+    sw.register.mockClear();
+    render(<App />);
+    act(() => engine.setStatus({ state: "starting" }));
+    expect(sw.register).not.toHaveBeenCalled();
+
+    act(() => engine.setStatus(settled));
+    expect(sw.register).toHaveBeenCalledOnce();
+  });
+
+  it("keeps offering a new version while the engine restarts", () => {
+    sw.waiting = true;
+    render(<App />);
+    act(() => engine.setStatus({ state: "ready", version: "v1.4.1" }));
+    act(() => engine.setStatus({ state: "starting" }));
+    sw.waiting = false;
+
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
   });
 
   it("says why the engine failed to start", () => {
