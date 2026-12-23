@@ -130,6 +130,21 @@
   </tbody>
 </table>
 
+<h2>Workforce templates</h2>
+<p>These read attendance and roster exports.</p>
+
+<h3>Hours worked per operator</h3>
+<p>Closed shifts, hours worked from the clock-in and clock-out timestamps, and shifts still open, most hours first. A night shift that ends after midnight counts in full, and a row with no clock-out counts as an open shift and adds no hours. Runs on <code>attendance</code>. The result has <code>shifts</code>, <code>hours</code>, <code>avg_shift_hours</code> and <code>open_shifts</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Operator</td><td>Text</td><td><code>operator_id</code>, <code>operator</code>, <code>employee</code>, <code>employee_id</code>, <code>worker</code>, <code>badge</code></td></tr>
+    <tr><td>Clock in</td><td>Date or time</td><td><code>clock_in</code>, <code>clock_in_at</code>, <code>punch_in</code>, <code>time_in</code>, <code>check_in</code></td></tr>
+    <tr><td>Clock out</td><td>Date or time</td><td><code>clock_out</code>, <code>punch_out</code>, <code>time_out</code>, <code>check_out</code></td></tr>
+    <tr><td>Shift (optional)</td><td>Text</td><td><code>shift</code>, <code>shift_name</code>, <code>shift_code</code></td></tr>
+  </tbody>
+</table>
+
 <h2>Production templates</h2>
 <p>These read machine logs, breakdown logs, output reports and inspections, as an MES or a shop-floor system exports them.</p>
 
