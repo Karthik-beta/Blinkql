@@ -24,7 +24,7 @@ describe("WorkbookLinkDialog", () => {
   it("says what the link holds, and copies it", async () => {
     const { user } = open("SELECT 1");
     expect(screen.getByRole("dialog", { name: "Share workbook" })).toHaveAccessibleDescription(
-      /parameter values, chart settings.*no rows or results/,
+      /parameter values, chart settings.*no rows or results.*PIVOT/,
     );
     await user.click(screen.getByRole("button", { name: "Copy link" }));
     expect(await navigator.clipboard.readText()).toBe(

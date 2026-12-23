@@ -68,7 +68,7 @@
   <li>To open it again, choose <strong>Open workbook</strong> in the command palette, or drop the file anywhere on the workbench. Each query opens in a new tab, and the tabs you already have stay as they are.</li>
   <li>Load the files the queries read, then select <strong>Run</strong> in each tab. Nothing runs by itself.</li>
 </ol>
-<p>For each tab with SQL in it, a workbook holds the tab's name, the query, the values in its parameter boxes and the settings of the last chart drawn from that query. It also lists the names and column types of the imported tables the queries mention. It holds no rows, but values written into a query or typed into a parameter box are part of it, so read the file before you send it.</p>
+<p>For each tab with SQL in it, a workbook holds the tab's name, the query, the values in its parameter boxes and the settings of the last chart drawn from that query. It also lists the names and column types of the imported tables the queries mention. It holds no rows, but values written into a query or typed into a parameter box are part of it. Chart settings can include a result column's name, which after a <code>PIVOT</code> can be a value from your data. Read the file before you send it.</p>
 <p>A workbook can hold up to 100 queries and 256 KB. If a query from a workbook, a workbook link or a share link reads files or web addresses, or changes settings, the workbench asks before it runs, because such a query could send data from your tables to another website. Run it only if you trust whoever wrote it.</p>
 
 <h3>Share a workbook as a link</h3>
@@ -77,7 +77,7 @@
   <li>Open the command palette and choose <strong>Share workbook</strong>.</li>
   <li>Select <strong>Copy link</strong>.</li>
 </ol>
-<p>The link holds what the workbook file would: the queries in your tabs, their names and parameter values, chart settings, and the names and column types of the tables they mention. It holds no rows or results. Anyone with the link can read all of it, including values written into the queries.</p>
+<p>The link holds what the workbook file would: the queries in your tabs, their names and parameter values, chart settings, and the names and column types of the tables they mention. It holds no rows or results. Anyone with the link can read all of it, including values written into the queries and any in the chart settings.</p>
 <p>A link can be up to 8,000 characters. For longer workbooks the dialog offers <strong>Download workbook</strong> instead. Opening a link adds each query in a new tab, keeps the tabs already there and runs nothing. A link that's been cut short or changed opens nothing, and the workbench says why.</p>
 
 <h3>Re-run a workbook on a new file</h3>

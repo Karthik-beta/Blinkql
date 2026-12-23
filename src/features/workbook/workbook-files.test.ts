@@ -131,6 +131,46 @@ describe("saving and opening workbooks", () => {
     expect(parseWorkbook((await saved?.text()) ?? "").tables).toEqual(tables);
   });
 
+  const opening = (...tables: Workbook["tables"]) =>
+    file(serializeWorkbook({ tables, queries: [{ name: "Q", sql: "FROM sales", params: {} }] }));
+  const savedTables = async () => {
+    await saveWorkbook();
+    return parseWorkbook((await saved?.text()) ?? "").tables;
+  };
+
+  it("combines tables whose names differ at most in case, with all their columns", async () => {
+    await openFiles([
+      opening({ name: "Sales", columns: { region: "VARCHAR", total: "BIGINT" } }),
+      opening(
+        { name: "sales", columns: { Total: "DOUBLE" } },
+        { name: "SALES", columns: { month: "DATE" } },
+      ),
+    ]);
+    const combined = [
+      { name: "Sales", columns: { region: "VARCHAR", Total: "DOUBLE", month: "DATE" } },
+    ];
+    expect(getTabs().workbookTables).toEqual(combined);
+    expect(await savedTables()).toEqual(combined);
+  });
+
+  it.each([
+    ["keeps the opened columns when the loaded table lacks some", "amount", "opened"],
+    ["takes the loaded table's types when it has every opened column", "Total", "loaded"],
+  ])("%s", async (_, column, winner) => {
+    const opened = { name: "sales", columns: { region: "VARCHAR", total: "DOUBLE" } };
+    await openFiles([opening(opened)]);
+    engine.query.mockResolvedValue(
+      tableFromArrays({ column_name: ["Region", column], column_type: ["VARCHAR", "BIGINT"] }),
+    );
+    await importFiles([new File(["Region,x\nNorth,1\n"], "sales.csv")]);
+
+    expect(await savedTables()).toEqual([
+      winner === "opened"
+        ? opened
+        : { name: "sales", columns: { Region: "VARCHAR", Total: "BIGINT" } },
+    ]);
+  });
+
   it("says why a file can't be opened, and changes nothing", async () => {
     const before = getTabs();
     const big = file(" ".repeat(MAX_WORKBOOK_BYTES + 1), "big.blinkql");

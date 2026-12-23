@@ -103,6 +103,24 @@ describe("query tabs", () => {
     expect(getTabs().workbookTables).toBeUndefined();
   });
 
+  it("drops the workbook tables no open tab mentions with a closed tab, until it's reopened", () => {
+    const table = (name: string) => ({ name, columns: { id: "BIGINT" } });
+    setTabSql(activeTab().id, "FROM Sales");
+    addTab('FROM sales JOIN "order lines"');
+    setWorkbookTables([table("sales"), table("order lines")]);
+
+    closeTab(activeTab().id);
+    expect(getTabs().workbookTables).toEqual([table("sales")]);
+
+    setWorkbookTables([table("sales"), table("orders")]);
+    reopenClosedTab();
+    expect(getTabs().workbookTables).toEqual([
+      table("order lines"),
+      table("sales"),
+      table("orders"),
+    ]);
+  });
+
   it("closes a tab and selects its neighbour, but never the last one", () => {
     const first = activeTab().id;
     addTab();

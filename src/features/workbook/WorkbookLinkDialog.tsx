@@ -31,7 +31,7 @@ function Content({ onDownload }: { onDownload: () => void }) {
       <DialogTitle>Share workbook</DialogTitle>
       <DialogDescription>
         {"link" in made
-          ? "The link holds the queries in your tabs, their names and parameter values, chart settings, and the names and column types of the tables they mention, but no rows or results. Anyone with the link can read all of it, including values written into the queries."
+          ? "The link holds the queries in your tabs, their names and parameter values, chart settings, and the names and column types of the tables they mention, but no rows or results. Chart settings can include a result column's name, which after a PIVOT can be a value from your data. Anyone with the link can read all of it, including values written into the queries."
           : `${made.problem} You can download the workbook as a file instead.`}
       </DialogDescription>
       {"link" in made && <LinkField link={made.link} />}
