@@ -113,7 +113,7 @@ describe("saving and opening workbooks", () => {
   });
 
   it("keeps the columns of a table whose name isn't a plain word", async () => {
-    const tables = [
+    const tables: Workbook["tables"] = [
       { name: "order lines", columns: { sku: "VARCHAR" } },
       { name: "año", columns: { total: "DOUBLE" } },
     ];
