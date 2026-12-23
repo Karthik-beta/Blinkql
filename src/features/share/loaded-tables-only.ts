@@ -7,9 +7,12 @@ export function readsOnlyLoadedTables(serialized: string): boolean {
   const parsed = JSON.parse(serialized) as { error: boolean };
   const onlyTables = (node: unknown): boolean => {
     if (typeof node !== "object" || node === null) return true;
-    const { type, table_name } = node as { type?: unknown; table_name?: unknown };
+    const { type, catalog_name, schema_name, table_name } = node as Record<string, unknown>;
     if (type === "TABLE_FUNCTION") return false;
-    if (type === "BASE_TABLE" && /[:/]/.test(String(table_name))) return false;
+    // DuckDB joins the parts of a name with dots before it looks for a file.
+    if (type === "BASE_TABLE" && /[:/]/.test(`${catalog_name}.${schema_name}.${table_name}`)) {
+      return false;
+    }
     return Object.values(node).every(onlyTables);
   };
   return !parsed.error && onlyTables(parsed);
