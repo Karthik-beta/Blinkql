@@ -29,8 +29,15 @@ export const MAX_WORKBOOK_BYTES = 256 * 1024;
 const MAX_QUERIES = 100;
 const MAX_NAME_LENGTH = 200;
 
-// An ENUM's type lists its values, which come from the data.
-const ENUM_VALUES = /ENUM\((?:'(?:[^']|'')*'(?:, )?)*\)/g;
+// An ENUM's type lists its values, which come from the data. Quoted names are matched too, as they
+// can hold text that looks like one. No text matches in two ways, so hostile types take linear time.
+const NAMES_AND_ENUMS = /"(?:[^"]|"")*"|ENUM\('(?:[^']|'')*'(?:, '(?:[^']|'')*')*\)/g;
+
+/** `type` with VARCHAR for each ENUM in it, or for all of it if a value could be left over. */
+function withoutEnumValues(type: string): string {
+  if (/ENUM\(|'/i.test(type.replace(NAMES_AND_ENUMS, ""))) return "VARCHAR";
+  return type.replace(NAMES_AND_ENUMS, (match) => (match.startsWith('"') ? match : "VARCHAR"));
+}
 
 /** The values of the parameters `sql` uses; a tab also keeps those of parameters since removed. */
 function usedParams(sql: string, params: Record<string, string>): Record<string, string> {
@@ -48,10 +55,7 @@ export function serializeWorkbook({ tables, queries }: Workbook): string {
     tables: tables.map(({ name, columns }) => ({
       name,
       columns: Object.fromEntries(
-        Object.entries(columns).map(([column, type]) => [
-          column,
-          type.replace(ENUM_VALUES, "VARCHAR"),
-        ]),
+        Object.entries(columns).map(([column, type]) => [column, withoutEnumValues(type)]),
       ),
     })),
     queries: queries.map(({ name, sql, params, chart }) => ({

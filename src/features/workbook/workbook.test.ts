@@ -48,6 +48,38 @@ describe("the workbook format", () => {
     expect(text).not.toMatch(/Ann|Hara|Bob/);
   });
 
+  const savedType = (type: string) =>
+    parseWorkbook(serializeWorkbook({ ...workbook, tables: [{ name: "t", columns: { a: type } }] }))
+      .tables[0]?.columns.a;
+
+  it.each([
+    ["STRUCT(a ENUM('x, y', 'it''s'))", "STRUCT(a VARCHAR)"],
+    ["ENUM('a) secret', ')')[]", "VARCHAR[]"],
+    ["ENUM('', '''', ', ''')", "VARCHAR"],
+    [
+      `STRUCT("it's" ENUM('secret'), "ENUM('" ENUM(', '')secret', 'b'))`,
+      `STRUCT("it's" VARCHAR, "ENUM('" VARCHAR)`,
+    ],
+    ["STRUCT(enum_id INTEGER)", "STRUCT(enum_id INTEGER)"],
+    ["STRUCT(a ENUM('secret', 'cut", "VARCHAR"],
+    ["STRUCT(a ENUM('x','secret'), b ENUM('y'))", "VARCHAR"],
+    ["STRUCT(a enum('secret'))", "VARCHAR"],
+  ])("leaves no ENUM value in %s", (type, saved) => {
+    expect(savedType(type)).toBe(saved);
+  });
+
+  // Text that makes a backtracking pattern take exponential or quadratic time hangs this test.
+  it.each([
+    ["pairs of quotes", `ENUM(${"''".repeat(50_000)}`],
+    ["an unterminated value", `ENUM('${"''".repeat(50_000)}x`],
+    ["empty values", `ENUM(''${", ''".repeat(50_000)}`],
+    ["unterminated types", "ENUM('a', ".repeat(20_000)],
+    ["types inside values", "ENUM(''', '".repeat(20_000)],
+    ["unterminated names", `${'"'.repeat(50_001)}ENUM('`],
+  ])("handles %s in a column's type quickly", (_, type) => {
+    expect(savedType(`${type} `)).toBe("VARCHAR");
+  });
+
   it("leaves out values of parameters the query no longer uses", () => {
     const text = serializeWorkbook({
       tables: [],
