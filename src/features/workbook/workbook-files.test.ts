@@ -5,8 +5,16 @@ import { activeTab, addTabs, getTabs, resetTabs, setTabSql } from "@/features/ed
 import { resetQueryRun, runQuery } from "@/features/results/query-run";
 import { getResult } from "@/features/results/result-store";
 import { streamOf } from "@/features/results/test-utils";
+import { encodeShareLink, toBase64url } from "@/features/share/share-link";
 import { MAX_WORKBOOK_BYTES, parseWorkbook, serializeWorkbook, type Workbook } from "./workbook";
-import { getWorkbookNotice, openFiles, saveWorkbook, setWorkbookNotice } from "./workbook-files";
+import {
+  getWorkbookNotice,
+  openFiles,
+  openLinkedWorkbook,
+  saveWorkbook,
+  setWorkbookNotice,
+} from "./workbook-files";
+import { MAX_LINK_LENGTH, workbookLink } from "./workbook-tabs";
 
 const engine = vi.hoisted(() => ({
   registerFile: vi.fn(async () => {}),
@@ -145,5 +153,82 @@ describe("saving and opening workbooks", () => {
       "Couldn't save the workbook. A workbook can be at most 256 KB.",
     );
     expect(saved).toBeUndefined();
+  });
+});
+
+describe("workbook links", () => {
+  const link = (text: string) => `/app/#workbook=1.${toBase64url(text)}`;
+  const visit = async (address: string) => {
+    history.replaceState(null, "", address);
+    await openLinkedWorkbook();
+  };
+
+  beforeEach(() => engine.streamQuery.mockReset());
+  afterEach(() => {
+    resetTabs();
+    resetCatalog();
+    setWorkbookNotice(null);
+    history.replaceState(null, "", "/");
+  });
+
+  it("opens the tabs a link was made from as new tabs, once, marked as shared", async () => {
+    await openFiles([file(serializeWorkbook(workbook))]);
+    const made = new URL(workbookLink() ?? "");
+    expect(made.search).toBe("");
+    expect(made.hash).toMatch(/^#workbook=1\./);
+    resetTabs();
+    setTabSql(activeTab().id, "SELECT 'mine'");
+    const mine = activeTab();
+
+    await visit(`/app/?downsample=sql${made.hash}`);
+    await openLinkedWorkbook();
+
+    expect(location.hash).toBe("");
+    expect(location.search).toBe("?downsample=sql");
+    expect(getTabs().tabs[0]).toEqual(mine);
+    expect(getTabs().tabs.map(({ name }) => name)).toEqual(["Query 1", "Regions", "All"]);
+    expect(
+      getTabs()
+        .tabs.slice(1)
+        .map(({ shared }) => shared),
+    ).toEqual(workbook.queries.map(({ sql }) => sql));
+    expect(activeTab()).toMatchObject({
+      params: { month: "Nov" },
+      chart: { sql: workbook.queries[0]?.sql, ...workbook.queries[0]?.chart },
+      opensInChart: true,
+    });
+    expect(getTabs().workbookTables).toEqual(workbook.tables);
+    expect(getWorkbookNotice()).toBe(
+      "Opened 2 queries from the workbook link. Run them once their data is loaded.",
+    );
+    expect(engine.streamQuery).not.toHaveBeenCalled();
+  });
+
+  it("makes no link that would be too long", () => {
+    setTabSql(activeTab().id, `SELECT '${"x".repeat(MAX_LINK_LENGTH)}'`);
+    expect(workbookLink()).toBeNull();
+  });
+
+  it("says when a link is damaged, too big or of another version, and changes nothing", async () => {
+    const before = getTabs();
+    const good = link(serializeWorkbook(workbook));
+    for (const [address, why] of [
+      [good.slice(0, -40), "It isn't a Blinkql workbook, or it's damaged."],
+      ["/app/#workbook=1.garbled!", "The link is damaged, or it was cut short."],
+      [good.replace("=1.", "=2."), "The link is damaged, or it was cut short."],
+      [link("x".repeat(MAX_WORKBOOK_BYTES + 1)), "A workbook can be at most 256 KB."],
+    ] as const) {
+      await visit(address);
+      expect(getWorkbookNotice()).toBe(`Couldn't open the workbook link. ${why}`);
+      expect(location.hash).toBe("");
+    }
+    expect(getTabs()).toBe(before);
+  });
+
+  it("leaves a single query's share link to the share dialog", async () => {
+    const hash = encodeShareLink({ sql: "SELECT 1" });
+    await visit(`/app/${hash}`);
+    expect(location.hash).toBe(hash);
+    expect(getWorkbookNotice()).toBeNull();
   });
 });

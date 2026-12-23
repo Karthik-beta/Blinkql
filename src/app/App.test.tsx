@@ -152,6 +152,7 @@ describe("App shell", () => {
       "Export as NDJSON",
       "Export as HTML report",
       "Share query",
+      "Share workbook",
       "Save workbook",
       "Open workbook",
       "Re-run a workbook on a new file",
@@ -192,6 +193,7 @@ describe("App shell", () => {
       "Export as NDJSON",
       "Export as HTML report",
       "Share query",
+      "Share workbook",
       "Save workbook",
       "Re-run a workbook on a new file",
     ]);

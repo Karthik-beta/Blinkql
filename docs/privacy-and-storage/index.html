@@ -6,6 +6,7 @@
   <li>Copied cells go to your clipboard.</li>
   <li>A share link holds the query and the chart's settings, never the results. Values written into the query, such as <code>'Deccan Haulage'</code> in <code>WHERE carrier = 'Deccan Haulage'</code>, are part of the link. The <strong>Share query</strong> dialog points out the quoted text and numbers it finds, but not what's in comments, so read the whole query before you share it.</li>
   <li>A workbook holds your queries, their parameter values, chart settings, and the names and column types of the tables they mention, never rows.</li>
+  <li>A workbook link holds the same as a workbook file, so anyone with the link can read it.</li>
 </ul>
 <p><a href="/docs/share-and-export/">Share and export</a> explains each of these.</p>
 
@@ -33,7 +34,7 @@
   <li>When you add a file from a web address, your browser asks that server for the file directly. It first asks for one byte, to check the server allows it, then for the parts your queries need. Blinkql's own site isn't involved.</li>
   <li>From time to time the browser checks for a new version of the workbench. When there is one, the status bar says "A new version of Blinkql is ready." with <strong>Reload</strong> and <strong>Not now</strong>.</li>
 </ul>
-<p>There are no analytics, no cookies for tracking and no requests to other companies' servers. A share link keeps the query after the <code>#</code> in the address, and browsers don't send that part to any server.</p>
+<p>There are no analytics, no cookies for tracking and no requests to other companies' servers. A share link or workbook link keeps its queries after the <code>#</code> in the address, and browsers don't send that part to any server.</p>
 
 <h2>Remove what Blinkql keeps</h2>
 <ul>

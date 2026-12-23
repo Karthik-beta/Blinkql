@@ -68,6 +68,7 @@ describe("docs pages that list what the workbench has", () => {
     const commands = rows.map(([command]) => command);
     let previous = -1;
     for (const command of [
+      "Share workbook",
       "Save workbook",
       "Open workbook",
       "Re-run a workbook on a new file",
