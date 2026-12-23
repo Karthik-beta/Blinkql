@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.8.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.7.1...blinkql-v1.8.0) (2026-12-23)
+
+
+### Features
+
+* **results:** show Shift+F10 in the shortcuts dialog and column header hint ([#279](https://github.com/Karthik-beta/Blinkql/issues/279)) ([ca93d9f](https://github.com/Karthik-beta/Blinkql/commit/ca93d9fb60bfd8e85c4b41a553a559e466ed88a1)), refs [#236](https://github.com/Karthik-beta/Blinkql/issues/236)
+* **templates:** add defect Pareto template for quality checks ([#285](https://github.com/Karthik-beta/Blinkql/issues/285)) ([665dce6](https://github.com/Karthik-beta/Blinkql/commit/665dce6e631d01302c54b4f29fb241ad92904673)), refs [#231](https://github.com/Karthik-beta/Blinkql/issues/231)
+* **templates:** add freight spend by month and carrier template ([#287](https://github.com/Karthik-beta/Blinkql/issues/287)) ([809471d](https://github.com/Karthik-beta/Blinkql/commit/809471d5f690ebfa848f1c94b02e6d6d9d3f08d0)), refs [#233](https://github.com/Karthik-beta/Blinkql/issues/233)
+* **templates:** add hours worked per operator template ([#286](https://github.com/Karthik-beta/Blinkql/issues/286)) ([0fbe342](https://github.com/Karthik-beta/Blinkql/commit/0fbe3428d6d4e590e202be5b86bfd7ad89413300)), refs [#232](https://github.com/Karthik-beta/Blinkql/issues/232)
+
+
+### Bug fixes
+
+* **share:** keep asking before a shared query reads beyond the loaded tables ([55d87ff](https://github.com/Karthik-beta/Blinkql/commit/55d87ff0d47a5e6e715984ca092dd28ea7f6f6d1))
+
 ## [1.7.1](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.7.0...blinkql-v1.7.1) (2026-12-22)
 
 
