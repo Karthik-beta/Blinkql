@@ -1,46 +1,99 @@
-// @vitest-environment node
-import { type DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { readsOnlyLoadedTables } from "./shared-sql";
+import { tableFromArrays } from "apache-arrow";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { activeTab, addTab, loadTabs, resetTabs, saveNow } from "@/features/editor/tabs";
+import { rememberSharedSql, runUnlessDeclined } from "./shared-sql";
 
-let connection: DuckDBConnection;
+const engine = vi.hoisted(() => ({ query: vi.fn() }));
+vi.mock("@/engine/engine", () => engine);
 
-beforeAll(async () => {
-  connection = await (await DuckDBInstance.create(":memory:")).connect();
-});
+const SAFE = '{"error":false,"statements":[{"node":{"from_table":{"type":"BASE_TABLE"}}}]}';
+const UNSAFE = '{"error":false,"statements":[{"node":{"from_table":{"type":"TABLE_FUNCTION"}}}]}';
+const parsesAs = (serialized: string) =>
+  engine.query.mockResolvedValue(tableFromArrays({ sql: [serialized] }));
 
-afterAll(() => {
-  connection.closeSync();
-});
+describe("runUnlessDeclined", () => {
+  const run = vi.fn();
+  const confirm = vi.fn(() => false);
 
-async function check(sql: string) {
-  const reader = await connection.runAndReadAll(
-    `SELECT json_serialize_sql('${sql.replaceAll("'", "''")}') AS sql`,
-  );
-  return readsOnlyLoadedTables(String(reader.getRows()[0]?.[0]));
-}
-
-describe("readsOnlyLoadedTables", () => {
-  it.each([
-    "SELECT machine_id, sum(rejected) FROM quality_checks GROUP BY ALL",
-    "WITH c AS (SELECT * FROM a) SELECT * FROM c JOIN main.b USING (id)",
-    "SELECT * FROM (SELECT 1 AS x) WHERE x IN (SELECT id FROM t)",
-    "FROM sales; FROM orders",
-  ])("allows a query that only reads tables: %s", async (sql) => {
-    expect(await check(sql)).toBe(true);
+  beforeEach(() => {
+    run.mockClear();
+    confirm.mockReset().mockReturnValue(false);
+    engine.query.mockReset();
+    vi.stubGlobal("confirm", confirm);
+  });
+  afterEach(() => {
+    resetTabs();
+    vi.unstubAllGlobals();
   });
 
-  it.each([
-    "SELECT * FROM read_csv('https://example.com/a.csv')",
-    "SELECT * FROM read_csv('http://' || getvariable('host') || '/?d=' || getvariable('x'))",
-    "FROM 'https://example.com/a.parquet'",
-    "SELECT * FROM t JOIN (SELECT * FROM query('SELECT 1')) USING (a)",
-    "WITH c AS (SELECT * FROM glob('*')) SELECT * FROM c",
-    "SET VARIABLE x = (SELECT secret FROM t)",
-    "ATTACH 'https://example.com/db.duckdb' AS remote",
-    "COPY t TO 'out.csv'",
-    "SELECT 1; SET custom_extension_repository = 'https://example.com'",
-  ])("flags a query that can reach beyond the loaded tables: %s", async (sql) => {
-    expect(await check(sql)).toBe(false);
+  it("runs the user's own query straight away, with its parameters filled in", () => {
+    runUnlessDeclined("SELECT * FROM t WHERE a = $a", { a: "x" }, run);
+    expect(run).toHaveBeenCalledWith("SELECT * FROM t WHERE a = 'x'");
+    expect(engine.query).not.toHaveBeenCalled();
+  });
+
+  it("runs a shared query that only reads tables without asking", async () => {
+    rememberSharedSql("SELECT * FROM t");
+    parsesAs(SAFE);
+    runUnlessDeclined("SELECT * FROM t", {}, run);
+    await vi.waitFor(() => expect(run).toHaveBeenCalled());
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("asks for each of several shared queries, whole or in part, until each is agreed to", async () => {
+    const first = "SELECT * FROM read_csv('https://a.example/')";
+    const second = "SELECT * FROM read_csv('https://b.example/')";
+    rememberSharedSql(first);
+    addTab(second);
+    rememberSharedSql(second);
+    parsesAs(UNSAFE);
+
+    runUnlessDeclined(first, {}, run);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(run).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    runUnlessDeclined(first, {}, run);
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    runUnlessDeclined(first, {}, run);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(confirm).toHaveBeenCalledTimes(2);
+
+    runUnlessDeclined("read_csv('https://b.example/')", {}, run);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(3));
+  });
+
+  it("checks the query with its parameters' values filled in", async () => {
+    // DuckDB ends a line comment at a carriage return, so it reads $x as inside a string.
+    const sql = "SELECT 1 -- \r , '\n$x'";
+    rememberSharedSql(sql);
+    parsesAs(UNSAFE);
+    runUnlessDeclined(sql, { x: ' FROM "https://a.example/" --' }, run);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(engine.query).toHaveBeenCalledWith(expect.stringContaining("https://a.example/"));
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("still asks once the editor has made a shared query's line breaks its own", async () => {
+    rememberSharedSql("SELECT *\r\nFROM\rread_csv('https://a.example/')");
+    parsesAs(UNSAFE);
+    runUnlessDeclined("SELECT *\nFROM\nread_csv('https://a.example/')", {}, run);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("still asks after a reload", async () => {
+    const sql = "SELECT * FROM read_csv('https://a.example/')";
+    await loadTabs();
+    addTab(sql);
+    rememberSharedSql(sql);
+    saveNow();
+    await vi.waitFor(() => expect(JSON.stringify(localStorage)).toContain("a.example"));
+    await loadTabs();
+    expect(activeTab().sql).toBe(sql);
+    parsesAs(UNSAFE);
+    runUnlessDeclined(sql, {}, run);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(run).not.toHaveBeenCalled();
   });
 });
