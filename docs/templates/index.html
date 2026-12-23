@@ -41,6 +41,17 @@
   </tbody>
 </table>
 
+<h3>New vs returning customers by month</h3>
+<p>How many customers were new in each calendar month, how many were returning, and how much revenue each group brought in. A customer is <strong>new</strong> in the month of their first-ever order; if they order again in a later month they are <strong>returning</strong> that month. A customer who orders several times in the same month is counted once, but every order's total counts towards that month's revenue. <code>returning_pct</code> is the share of distinct customers active in that month who were returning: returning distinct customers divided by all distinct customers active in that month, multiplied by 100. Runs on <code>orders</code>. The result has <code>month</code>, <code>new_customers</code>, <code>returning_customers</code>, <code>new_revenue</code>, <code>returning_revenue</code> and <code>returning_pct</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Customer</td><td>Text</td><td><code>customer_id</code>, <code>customer</code>, <code>client_id</code>, <code>email</code>, <code>name</code></td></tr>
+    <tr><td>Order date</td><td>Date or time</td><td><code>ordered_at</code>, <code>order_date</code>, <code>date</code>, <code>created_at</code>, <code>invoice_date</code></td></tr>
+    <tr><td>Order total</td><td>Number</td><td><code>total</code>, <code>order_total</code>, <code>amount</code>, <code>revenue</code>, <code>sales</code></td></tr>
+  </tbody>
+</table>
+
 <h3>Conversion funnel</h3>
 <p>How many sessions reach each step of a funnel, with the share kept from the step before (<code>step_conversion_pct</code>) and from the first step (<code>overall_conversion_pct</code>). A session reaches a step when it has that step's event and every earlier one. <strong>Step 1</strong> to <strong>Step 4</strong> are the event names, <code>page_view</code>, <code>add_to_cart</code>, <code>checkout</code> and <code>purchase</code> to start with. Change them to the names in your file, and leave a step empty to leave it out. To count people rather than visits, map <strong>Session</strong> to a user column. Runs on <code>web_events</code>. The result has <code>step_no</code>, <code>step</code>, <code>sessions</code>, <code>step_conversion_pct</code> and <code>overall_conversion_pct</code>.</p>
 <table>
