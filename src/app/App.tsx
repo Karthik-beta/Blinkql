@@ -290,6 +290,7 @@ function Commands({
 
 export function App() {
   const engine = useSyncExternalStore(subscribeToEngineStatus, getEngineStatus);
+  const [engineSettled, setEngineSettled] = useState(false);
   const [showChart, setShowChart] = useState(false);
   const chartPreset = useSyncExternalStore(subscribeToChartPreset, getChartPreset);
   // Not useSyncExternalStore: it reads the width in every render, so one that comes before the
@@ -324,6 +325,10 @@ export function App() {
     }
     focusedAtWidthChange = null;
   }, [narrow]);
+
+  useEffect(() => {
+    if (engine.state !== "idle" && engine.state !== "starting") setEngineSettled(true);
+  }, [engine.state]);
 
   useEffect(() => {
     if (chartPreset) setShowChart(true);
@@ -529,7 +534,9 @@ export function App() {
           </Button>
         )}
         <div className="ml-auto flex items-center gap-4">
-          <UpdatePrompt />
+          {/* The service worker downloads the engine too. In a private window, Chromium can fail the
+              second of two overlapping downloads of a file that size, so it waits for the first. */}
+          {engineSettled && <UpdatePrompt />}
           <OfflineIndicator />
         </div>
       </footer>
