@@ -34,6 +34,9 @@ describe("readsOnlyLoadedTables", () => {
     "SELECT * FROM read_csv('https://example.com/a.csv')",
     "SELECT * FROM read_csv('http://' || getvariable('host') || '/?d=' || getvariable('x'))",
     "FROM 'https://example.com/a.parquet'",
+    // DuckDB joins the parts of a name with dots before it looks for a file.
+    'FROM "https://example.com/a".parquet',
+    'FROM "https://example.com/a".b.parquet',
     "SELECT * FROM t JOIN (SELECT * FROM query('SELECT 1')) USING (a)",
     "WITH c AS (SELECT * FROM glob('*')) SELECT * FROM c",
     "SET VARIABLE x = (SELECT secret FROM t)",

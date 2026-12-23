@@ -51,6 +51,13 @@ async function agreedToRun(sql: string, filledIn: string): Promise<boolean> {
   const agreed = window.confirm(
     "This query came from a share link. It reads files or web addresses, or changes settings, so it could send data from your tables to another website. Run it anyway?",
   );
-  if (agreed) for (const { id } of sharedTabs(sql)) updateTab(id, { shared: undefined });
-  return agreed;
+  if (!agreed) return false;
+  // Not for a longer query that holds this one, or the same one with other parameter values.
+  const whole = withEditorBreaks(sql.trim());
+  for (const { id, shared = "", params } of sharedTabs(sql)) {
+    if (withEditorBreaks(shared.trim()) === whole && substituteParams(sql, params) === filledIn) {
+      updateTab(id, { shared: undefined });
+    }
+  }
+  return true;
 }

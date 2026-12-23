@@ -1,6 +1,6 @@
 import { tableFromArrays } from "apache-arrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { activeTab, addTab, loadTabs, resetTabs, saveNow } from "@/features/editor/tabs";
+import { activeTab, addTab, loadTabs, resetTabs, saveNow, updateTab } from "@/features/editor/tabs";
 import { rememberSharedSql, runUnlessDeclined } from "./shared-sql";
 
 const engine = vi.hoisted(() => ({ query: vi.fn() }));
@@ -80,6 +80,30 @@ describe("runUnlessDeclined", () => {
     runUnlessDeclined("SELECT *\nFROM\nread_csv('https://a.example/')", {}, run);
     await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it("still asks for a query that holds the one agreed to, or has other parameter values", async () => {
+    const agreed = "SELECT * FROM read_csv($url)";
+    const longer = `SELECT 1;\n${agreed}`;
+    for (const [sql, url] of [
+      [agreed, "a.csv"],
+      [agreed, "b.csv"],
+      [longer, "a.csv"],
+    ] as const) {
+      addTab(sql);
+      updateTab(activeTab().id, { params: { url }, shared: sql });
+    }
+    parsesAs(UNSAFE);
+    confirm.mockReturnValue(true);
+    runUnlessDeclined(agreed, { url: "a.csv" }, run);
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+
+    confirm.mockReturnValue(false);
+    runUnlessDeclined(agreed, { url: "b.csv" }, run);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+    runUnlessDeclined(longer, { url: "a.csv" }, run);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(3));
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it("still asks after a reload", async () => {
