@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Catalog } from "@/features/catalog/catalog";
 import { setEditorContents } from "@/features/editor/insert";
 import { CombineDialog } from "./CombineDialog";
@@ -38,6 +38,8 @@ vi.mock("@/features/results/query-run", () => queryRun);
 
 describe("CombineDialog", () => {
   const replace = vi.fn();
+  // The form loads when first opened; load it here so a slow first load can't time a test out.
+  beforeAll(() => import("@/app/on-demand"));
   beforeEach(() => setEditorContents({ get: () => "", replace }));
   afterEach(() => {
     setEditorContents(null);
@@ -49,7 +51,7 @@ describe("CombineDialog", () => {
     render(<CombineDialog />);
     await user.click(screen.getByRole("button", { name: "Combine" }));
 
-    expect(screen.getByLabelText("First table")).toHaveValue("orders");
+    expect(await screen.findByLabelText("First table")).toHaveValue("orders");
     expect(screen.getByLabelText("Second table")).toHaveValue("shipments");
     expect(screen.getByLabelText("Pair 1: column of the first table")).toHaveValue("Order_ID");
     expect(screen.getByLabelText("Pair 1: column of the second table")).toHaveValue("order_id");
@@ -75,7 +77,7 @@ describe("CombineDialog", () => {
     render(<CombineDialog />);
     await user.click(screen.getByRole("button", { name: "Combine" }));
 
-    await user.click(screen.getByRole("button", { name: "Add a pair" }));
+    await user.click(await screen.findByRole("button", { name: "Add a pair" }));
     expect(screen.getByLabelText("Pair 2: column of the first table")).toHaveFocus();
     const run = within(screen.getByRole("dialog")).getByRole("button", { name: "Combine" });
     expect(run).toBeDisabled();

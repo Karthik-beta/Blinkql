@@ -1,0 +1,9 @@
+// Everything the workbench loads only when it's first opened, imported through this one module so
+// that it builds into one chunk. With a chunk each, the modules they share with the workbench were
+// split out of its script into many smaller files, which compress worse (about 5 kB more to load).
+
+export { ShortcutsDialog } from "@/features/commands/ShortcutsDialog";
+export { CombineForm } from "@/features/summarise/CombineForm";
+export { TemplatesContent } from "@/features/templates/TemplatesContent";
+export { RerunDialog } from "@/features/workbook/RerunDialog";
+export { ClearDeviceDataDialog } from "./ClearDeviceDataDialog";

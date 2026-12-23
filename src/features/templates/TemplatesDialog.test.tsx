@@ -1,7 +1,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Catalog } from "@/features/catalog/catalog";
 import { getChartPreset, setChartPreset } from "@/features/charts/chart-preset";
 import { setEditorContents } from "@/features/editor/insert";
@@ -61,6 +61,8 @@ async function openTemplate() {
 
 describe("TemplatesDialog", () => {
   const replace = vi.fn();
+  // The gallery loads when first opened; load it here so a slow first load can't time a test out.
+  beforeAll(() => import("@/app/on-demand"));
   beforeEach(() => setEditorContents({ get: () => "", replace }));
   afterEach(() => {
     act(() => {
@@ -184,16 +186,16 @@ describe("TemplatesDialog", () => {
     render(<TemplatesDialog />);
     await user.click(screen.getByRole("button", { name: "Templates" }));
 
-    const gallery = screen.getByRole("dialog", { name: "Templates" });
+    const gallery = await screen.findByRole("dialog", { name: "Templates" });
     await user.click(within(gallery).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("opens the gallery through its handle, such as from the command palette", () => {
+  it("opens the gallery through its handle, such as from the command palette", async () => {
     const dialog = createRef<TemplatesHandle>();
     render(<TemplatesDialog ref={dialog} />);
 
     act(() => dialog.current?.open());
-    expect(screen.getByRole("dialog", { name: "Templates" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Templates" })).toBeInTheDocument();
   });
 });
