@@ -133,9 +133,7 @@ function Commands({
   const { tabs, workbookTables } = useSyncExternalStore(subscribeToTabs, getTabs);
   const workbookInput = useRef<HTMLInputElement>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [shortcutsDialog, setShortcutsDialog] = useState<
-    typeof import("@/features/commands/ShortcutsDialog") | string
-  >();
+  const [shortcutsDialog, setShortcutsDialog] = useState<typeof import("./on-demand") | string>();
 
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkDialog, setLinkDialog] = useState<
@@ -153,7 +151,7 @@ function Commands({
 
   async function openShortcutsDialog() {
     try {
-      setShortcutsDialog(await import("@/features/commands/ShortcutsDialog"));
+      setShortcutsDialog(await import("./on-demand"));
       setShortcutsOpen(true);
     } catch (error) {
       setShortcutsDialog(String(error));
@@ -301,13 +299,9 @@ export function App() {
   const [narrow, setNarrow] = useState(isNarrowScreen);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [clearDataOpen, setClearDataOpen] = useState(false);
-  const [clearDataDialog, setClearDataDialog] = useState<
-    typeof import("./ClearDeviceDataDialog") | string
-  >();
+  const [clearDataDialog, setClearDataDialog] = useState<typeof import("./on-demand") | string>();
   const [rerunOpen, setRerunOpen] = useState(false);
-  const [rerunDialog, setRerunDialog] = useState<
-    typeof import("@/features/workbook/RerunDialog") | string
-  >();
+  const [rerunDialog, setRerunDialog] = useState<typeof import("./on-demand") | string>();
   const tablesButton = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLElement>(null);
 
@@ -376,7 +370,7 @@ export function App() {
 
   async function openClearDataDialog() {
     try {
-      setClearDataDialog(await import("./ClearDeviceDataDialog"));
+      setClearDataDialog(await import("./on-demand"));
       setClearDataOpen(true);
     } catch (error) {
       setClearDataDialog(String(error));
@@ -385,7 +379,7 @@ export function App() {
 
   async function openRerunDialog() {
     try {
-      setRerunDialog(await import("@/features/workbook/RerunDialog"));
+      setRerunDialog(await import("./on-demand"));
       setRerunOpen(true);
     } catch (error) {
       setRerunDialog(String(error));

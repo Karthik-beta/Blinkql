@@ -18,7 +18,7 @@ import {
   subscribeToCatalog,
 } from "@/features/catalog/catalog";
 import { parseEngineError } from "@/features/results/engine-error";
-import { TableFields } from "@/features/templates/TemplatesDialog";
+import { TableFields } from "@/features/templates/TemplatesContent";
 import type { Mapping } from "@/features/templates/template";
 import {
   matchColumns,
