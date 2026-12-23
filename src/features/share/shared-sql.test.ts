@@ -1,4 +1,5 @@
 import { tableFromArrays } from "apache-arrow";
+import { format } from "sql-formatter";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { activeTab, addTab, loadTabs, resetTabs, saveNow, updateTab } from "@/features/editor/tabs";
 import { rememberSharedSql, runUnlessDeclined } from "./shared-sql";
@@ -104,6 +105,24 @@ describe("runUnlessDeclined", () => {
     runUnlessDeclined(longer, { url: "a.csv" }, run);
     await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(3));
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("still asks once a shared query has been formatted, until it's agreed to", async () => {
+    const sql = "select a,b from read_csv('https://a.example/')where a>1 -- all\nlimit 5";
+    const formatted = format(sql, { language: "duckdb" });
+    addTab(formatted);
+    updateTab(activeTab().id, { shared: sql });
+    parsesAs(UNSAFE);
+    runUnlessDeclined(formatted, {}, run);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(run).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    runUnlessDeclined(formatted, {}, run);
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    runUnlessDeclined(formatted, {}, run);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(confirm).toHaveBeenCalledTimes(2);
   });
 
   it("still asks after a reload", async () => {
