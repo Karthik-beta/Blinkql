@@ -36,6 +36,7 @@ import {
   mappingProblems,
   renderTemplate,
   type Template,
+  type TemplateColumn,
   type TemplateTable,
 } from "./template";
 
@@ -106,22 +107,31 @@ function Problem({
   ) : null;
 }
 
-function TableFields({
+/** A table to choose, and its columns to match to those of the table chosen. */
+export function TableFields({
   wanted,
   mapped,
   tables,
   problems,
+  match,
   tableRef,
   onChange,
 }: {
-  wanted: TemplateTable;
+  wanted: Pick<TemplateTable, "label"> & {
+    columns: readonly Pick<TemplateColumn, "key" | "label" | "optional">[];
+    /** The sample offered while it isn't loaded. */
+    sample?: string;
+  };
   mapped: Mapping[string] | undefined;
   tables: readonly CatalogTable[];
   problems: MappingProblem[];
+  /** The best match in a newly chosen table for each of the columns. */
+  match: (table: CatalogTable) => Record<string, string>;
   tableRef?: Ref<HTMLSelectElement>;
   onChange: (mapped: Mapping[string] | undefined) => void;
 }) {
   const id = useId();
+  const { sample } = wanted;
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const table = tables.find(({ name }) => name === mapped?.table);
@@ -130,16 +140,16 @@ function TableFields({
 
   const choose = (name: string) => {
     const next = tables.find((candidate) => candidate.name === name);
-    onChange(next && { table: next.name, columns: autoMapColumns(wanted, next) });
+    onChange(next && { table: next.name, columns: match(next) });
   };
 
-  const load = async () => {
+  const load = async (name: string) => {
     setLoading(true);
     setLoadError(null);
     try {
-      await loadSample(wanted.sample);
-      const sample = getCatalog().tables.find(({ name }) => name === wanted.sample);
-      if (sample) onChange({ table: sample.name, columns: autoMapColumns(wanted, sample) });
+      await loadSample(name);
+      const loaded = getCatalog().tables.find((candidate) => candidate.name === name);
+      if (loaded) onChange({ table: loaded.name, columns: match(loaded) });
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -210,18 +220,18 @@ function TableFields({
           );
         })}
       </div>
-      {!tables.some(({ name }) => name === wanted.sample) && (
+      {sample !== undefined && !tables.some(({ name }) => name === sample) && (
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
             disabled={loading}
             aria-describedby={loadError === null ? undefined : `${id}-load-error`}
-            onClick={() => void load()}
+            onClick={() => void load(sample)}
           >
             {loading ? "Loading sample data…" : "Load sample data"}
           </Button>
-          <span className="text-muted-foreground">to try it on {wanted.sample}</span>
+          <span className="text-muted-foreground">to try it on {sample}</span>
           {loadError !== null && (
             <p id={`${id}-load-error`} className="w-full text-destructive">
               {loadError}
@@ -284,6 +294,7 @@ function TemplateForm({
             mapped={mapping[wanted.key]}
             tables={catalog.tables}
             problems={problems.filter(({ table }) => table === wanted.key)}
+            match={(table) => autoMapColumns(wanted, table)}
             onChange={(mapped) =>
               setMapping((current) => {
                 const next = { ...current };

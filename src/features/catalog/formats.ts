@@ -83,6 +83,11 @@ export function tableNameFor(fileName: string, taken: ReadonlySet<string>): stri
   return `${name}_${suffix}`;
 }
 
+/** `name` as DuckDB compares names: ignoring the case of A to Z, but not of other letters. */
+export function nameKey(name: string): string {
+  return name.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+}
+
 /** Quotes a name for use as a SQL identifier. */
 export function quoteIdentifier(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;

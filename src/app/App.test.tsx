@@ -154,6 +154,7 @@ describe("App shell", () => {
       "Share query",
       "Save workbook",
       "Open workbook",
+      "Re-run a workbook on a new file",
       "Browse templates",
       "Group and summarise",
       "Combine tables",
@@ -192,6 +193,7 @@ describe("App shell", () => {
       "Export as HTML report",
       "Share query",
       "Save workbook",
+      "Re-run a workbook on a new file",
     ]);
   });
 
@@ -262,6 +264,32 @@ describe("App shell", () => {
       "aria-selected",
       "true",
     );
+    act(() => {
+      resetTabs();
+      setWorkbookNotice(null);
+    });
+  });
+
+  it("offers to match a new file after opening a workbook whose tables aren't loaded", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const workbook = {
+      tables: [{ name: "sales", columns: { region: "VARCHAR" } }],
+      queries: [{ name: "Monthly", sql: "FROM sales", params: {} }],
+    };
+    const file = new File([serializeWorkbook(workbook)], "monthly.blinkql");
+    fireEvent.change(screen.getByLabelText("Open workbook"), { target: { files: [file] } });
+
+    await user.click(await screen.findByRole("button", { name: "Match a new file" }));
+    const dialog = await screen.findByRole("dialog", { name: "Re-run a workbook on a new file" });
+    expect(within(dialog).getByRole("group", { name: "sales" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("re-run a workbook{Enter}");
+    expect(
+      await screen.findByRole("dialog", { name: "Re-run a workbook on a new file" }),
+    ).toBeInTheDocument();
     act(() => {
       resetTabs();
       setWorkbookNotice(null);
