@@ -88,7 +88,7 @@ export function landingTests(colorScheme: "light" | "dark") {
       await page.goto("/");
 
       const templates = page.locator("section", { has: page.locator("#templates-title") });
-      await expect(templates.getByRole("listitem")).toHaveCount(15);
+      await expect(templates.getByRole("listitem")).toHaveCount(16);
       // General-purpose analyses first, production last.
       await expect(templates.getByRole("heading", { level: 3 })).toHaveText([
         "Sales, website and subscriptions",
