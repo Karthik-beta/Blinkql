@@ -23,7 +23,7 @@ import {
   subscribeToQueryRun,
 } from "@/features/results/query-run";
 import { runUnlessDeclined } from "@/features/share/shared-sql";
-import { paramNames, substituteParams } from "./params";
+import { paramNames } from "./params";
 import { QueryTabs, type QueryTabsHandle } from "./QueryTabs";
 import type { SqlEditorHandle, SqlRange } from "./SqlEditor";
 import { reopenTabShortcut, runShortcut } from "./shortcut";
@@ -171,7 +171,7 @@ export function QueryPanel({ ref, onRestart }: Props) {
   }, []);
 
   const runSql = ({ sql, from }: { sql: string; from: number }) =>
-    runUnlessDeclined(sql, () => void runQuery(substituteParams(sql, activeTab().params), from));
+    runUnlessDeclined(sql, activeTab().params, (filledIn) => void runQuery(filledIn, from));
   const runEditor = () => editor.current && runSql(editor.current.sqlToRun());
   const onFormat = (formatted: boolean) =>
     setFormatFailed(formatted ? null : { run: getQueryRun(), tabId: activeTab().id });

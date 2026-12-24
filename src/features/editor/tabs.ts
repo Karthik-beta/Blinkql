@@ -8,6 +8,11 @@ export type QueryTab = {
   sql: string;
   /** The values typed for the query's parameters (params.ts), by name. */
   params: Record<string, string>;
+  /**
+   * The SQL as someone else wrote it, until it has been agreed to run (features/share/shared-sql.ts).
+   * Kept with the tab so a reload doesn't forget where the query came from.
+   */
+  shared?: string;
 };
 
 export type Tabs = { tabs: QueryTab[]; activeId: string };
@@ -231,7 +236,7 @@ function set(next: Tabs): void {
   for (const listener of listeners) listener();
 }
 
-function update(id: string, change: Partial<QueryTab>): void {
+export function updateTab(id: string, change: Partial<QueryTab>): void {
   set({ ...state, tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, ...change } : tab)) });
 }
 
@@ -340,16 +345,16 @@ export function moveTab(offset: number): void {
 
 /** Renames a tab; a blank name is ignored. */
 export function renameTab(id: string, name: string): void {
-  if (name.trim()) update(id, { name: name.trim() });
+  if (name.trim()) updateTab(id, { name: name.trim() });
 }
 
 export function setTabSql(id: string, sql: string): void {
-  if (state.tabs.find((tab) => tab.id === id)?.sql !== sql) update(id, { sql });
+  if (state.tabs.find((tab) => tab.id === id)?.sql !== sql) updateTab(id, { sql });
 }
 
 export function setTabParam(id: string, name: string, value: string): void {
   const tab = state.tabs.find((tab) => tab.id === id);
-  if (tab) update(id, { params: { ...tab.params, [name]: value } });
+  if (tab) updateTab(id, { params: { ...tab.params, [name]: value } });
 }
 
 window.addEventListener("pagehide", () => {

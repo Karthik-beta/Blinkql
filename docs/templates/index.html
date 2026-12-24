@@ -103,7 +103,7 @@
 </table>
 
 <h2>Logistics templates</h2>
-<p>These read one row per shipment, as a transport management system exports it. All three run on <code>shipments</code>. A shipment with no delivery date counts as still in transit.</p>
+<p>These read one row per shipment, as a transport management system exports it. All four run on <code>shipments</code>. A shipment with no delivery date counts as still in transit.</p>
 
 <h3>On-time delivery by carrier</h3>
 <p>The share of each carrier's delivered shipments that arrived by the promised date, worst carrier first. Dates are compared as calendar days. Shipments in transit are counted but left out of the rate, as they may still arrive on time. <strong>Days of grace</strong> counts deliveries up to that many days late as on time. The result has <code>delivered</code>, <code>on_time</code>, <code>late</code>, <code>in_transit</code>, <code>on_time_pct</code> and <code>avg_days_late</code>.</p>
@@ -138,6 +138,32 @@
     <tr><td>Carrier</td><td>Text</td><td><code>carrier</code>, <code>carrier_name</code>, <code>scac</code>, <code>haulier</code>, <code>courier</code></td></tr>
     <tr><td>Weight (kg)</td><td>Number</td><td><code>weight_kg</code>, <code>weight</code>, <code>kg</code>, <code>gross_weight</code>, <code>chargeable_weight</code></td></tr>
     <tr><td>Freight cost</td><td>Number</td><td><code>freight_cost</code>, <code>cost</code>, <code>freight</code>, <code>total_cost</code>, <code>amount</code></td></tr>
+  </tbody>
+</table>
+
+<h3>Freight spend by month and carrier</h3>
+<p>Shipments and freight spend for each carrier in each month, ordered by month then largest spend, with each carrier's share of that month's spend. The month is the first day of the shipped month, as a date. Runs on <code>shipments</code>. The result has <code>month</code>, <code>carrier</code>, <code>shipments</code>, <code>spend</code> and <code>share_pct</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Shipped</td><td>Date or time</td><td><code>ship_date</code>, <code>shipped_at</code>, <code>shipped_on</code>, <code>shipment_date</code>, <code>dispatch_date</code></td></tr>
+    <tr><td>Carrier</td><td>Text</td><td><code>carrier</code>, <code>carrier_name</code>, <code>scac</code>, <code>haulier</code>, <code>courier</code></td></tr>
+    <tr><td>Freight cost</td><td>Number</td><td><code>freight_cost</code>, <code>cost</code>, <code>freight</code>, <code>total_cost</code>, <code>amount</code></td></tr>
+  </tbody>
+</table>
+
+<h2>Workforce templates</h2>
+<p>These read attendance and roster exports.</p>
+
+<h3>Hours worked per operator</h3>
+<p>Closed shifts, hours worked from the clock-in and clock-out timestamps, and shifts still open, most hours first. A night shift that ends after midnight counts in full, and a row with no clock-out counts as an open shift and adds no hours. Runs on <code>attendance</code>. The result has <code>shifts</code>, <code>hours</code>, <code>avg_shift_hours</code> and <code>open_shifts</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Operator</td><td>Text</td><td><code>operator_id</code>, <code>operator</code>, <code>employee</code>, <code>employee_id</code>, <code>worker</code>, <code>badge</code></td></tr>
+    <tr><td>Clock in</td><td>Date or time</td><td><code>clock_in</code>, <code>clock_in_at</code>, <code>punch_in</code>, <code>time_in</code>, <code>check_in</code></td></tr>
+    <tr><td>Clock out</td><td>Date or time</td><td><code>clock_out</code>, <code>punch_out</code>, <code>time_out</code>, <code>check_out</code></td></tr>
+    <tr><td>Shift (optional)</td><td>Text</td><td><code>shift</code>, <code>shift_name</code>, <code>shift_code</code></td></tr>
   </tbody>
 </table>
 
@@ -202,6 +228,16 @@
     <tr><td>Checked at (optional)</td><td>Date or time</td><td><code>checked_at</code>, <code>timestamp</code>, <code>date</code>, <code>inspected_at</code></td></tr>
     <tr><td>Inspected</td><td>Number</td><td><code>inspected</code>, <code>quantity</code>, <code>qty</code>, <code>parts</code>, <code>checked</code></td></tr>
     <tr><td>Rejected</td><td>Number</td><td><code>rejected</code>, <code>rejects</code>, <code>defects</code>, <code>scrap</code>, <code>ng</code></td></tr>
+  </tbody>
+</table>
+<h3>Defect Pareto</h3>
+<p>Rejected parts for each defect, largest first, with each defect's share and the running share of all rejects. It opens as a Pareto chart. Runs on <code>quality_checks</code>. Rows with no defect or nothing rejected are left out. The result has <code>rejected</code>, <code>checks</code>, <code>machines</code>, <code>share_pct</code> and <code>cumulative_pct</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Defect</td><td>Text</td><td><code>defect_type</code>, <code>defect</code>, <code>defect_code</code>, <code>reject_reason</code></td></tr>
+    <tr><td>Rejected</td><td>Number</td><td><code>rejected</code>, <code>rejects</code>, <code>rejected_qty</code>, <code>scrap</code>, <code>ng</code></td></tr>
+    <tr><td>Machine (optional)</td><td>Text</td><td><code>machine</code>, <code>machine_id</code>, <code>asset</code>, <code>asset_id</code>, <code>equipment</code>, <code>station</code></td></tr>
   </tbody>
 </table>
 <p>To change a template's output, such as adding a filter by date, run it and then edit its query in the editor. <a href="/docs/write-queries/">Write queries</a> covers the editor.</p>

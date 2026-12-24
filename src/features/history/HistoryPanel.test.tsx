@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setEditorContents } from "@/features/editor/insert";
 import { activeTab, resetTabs, setTabParam } from "@/features/editor/tabs";
 import type { QueryRun } from "@/features/results/query-run";
+import { rememberSharedSql } from "@/features/share/shared-sql";
 import { HistoryPanel } from "./HistoryPanel";
 import { getHistory, resetHistory, saveQuery, startHistory } from "./history";
 import { memoryStore } from "./storage";
@@ -25,6 +26,9 @@ const queryRun = vi.hoisted(() => {
   };
 });
 vi.mock("@/features/results/query-run", () => queryRun);
+vi.mock("@/engine/engine", () => ({
+  query: vi.fn(() => Promise.reject(new Error("Not a SELECT"))),
+}));
 
 describe("HistoryPanel", () => {
   let editor = "";
@@ -135,6 +139,25 @@ describe("HistoryPanel", () => {
     await user.click(screen.getByRole("button", { name: "Run By plant" }));
     expect(editor).toBe("SELECT * FROM t WHERE plant = $plant");
     expect(queryRun.runQuery).toHaveBeenCalledWith("SELECT * FROM t WHERE plant = 'Pune'", 0);
+  });
+
+  it("asks before running a saved copy of a shared query that reads beyond the tables", async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    try {
+      const sql = "SELECT * FROM read_csv('https://a.example/')";
+      rememberSharedSql(sql);
+      await saveQuery("Shared", sql);
+      render(<HistoryPanel />);
+      await userEvent.click(screen.getByRole("button", { name: "Saved" }));
+      await userEvent.click(screen.getByRole("button", { name: "Run Shared" }));
+
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+      expect(queryRun.runQuery).not.toHaveBeenCalled();
+    } finally {
+      resetTabs();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("renames and deletes a saved query", async () => {

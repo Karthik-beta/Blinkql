@@ -5,9 +5,11 @@ import { type KeyboardEvent, useEffect, useRef, useState, useSyncExternalStore }
 import { Button } from "@/components/ui/button";
 import { type ChartPreset, setChartPreset } from "@/features/charts/chart-preset";
 import { editorContents, focusEditor, replaceEditorContents } from "@/features/editor/insert";
+import { activeTab } from "@/features/editor/tabs";
 import { getQueryRun, runQuery, subscribeToQueryRun } from "@/features/results/query-run";
 import { getResult, subscribeToResult } from "@/features/results/result-store";
 import { loadSample } from "@/features/samples/samples";
+import { runUnlessDeclined } from "@/features/share/shared-sql";
 import {
   endTour,
   getTourStep,
@@ -116,7 +118,7 @@ function TourPanel({ step }: { step: TourStep }) {
         }
         return;
       case "run":
-        void runQuery(editorContents());
+        runUnlessDeclined(editorContents(), activeTab().params, (sql) => void runQuery(sql));
         return;
       case "chart": {
         const last = getQueryRun();

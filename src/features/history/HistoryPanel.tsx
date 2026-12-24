@@ -2,10 +2,10 @@ import { Copy, FolderOpen, Pencil, Play, Save, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { editorContents, replaceEditorContents } from "@/features/editor/insert";
-import { substituteParams } from "@/features/editor/params";
 import { activeTab } from "@/features/editor/tabs";
 import { formatDuration, formatRows } from "@/features/results/format";
 import { runQuery } from "@/features/results/query-run";
+import { runUnlessDeclined } from "@/features/share/shared-sql";
 import {
   deleteSavedQuery,
   filterHistory,
@@ -27,7 +27,7 @@ const inputClass =
 /** Puts `sql` in the editor and runs it, with the active tab's parameter values, as Run would. */
 function openAndRun(sql: string): void {
   replaceEditorContents(sql);
-  void runQuery(substituteParams(sql, activeTab().params), 0);
+  runUnlessDeclined(sql, activeTab().params, (filledIn) => void runQuery(filledIn, 0));
 }
 
 function Outcome({ entry }: { entry: HistoryEntry }) {
