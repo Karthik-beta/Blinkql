@@ -40,7 +40,8 @@ export function encodeShareLink(payload: SharePayload): string {
 
 const isString = (value: unknown): value is string => typeof value === "string";
 
-function readChart(value: unknown): ChartSettings | null {
+/** `value` as chart settings, or null if it isn't any. Fields it doesn't know are dropped. */
+export function readChart(value: unknown): ChartSettings | null {
   if (typeof value !== "object" || value === null) return null;
   const { type, x, y, aggregate } = value as Record<string, unknown>;
   if (!isString(type) || !CHART_TYPES.includes(type) || !isString(x)) return null;

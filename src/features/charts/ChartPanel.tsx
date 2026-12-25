@@ -12,12 +12,15 @@ import {
 } from "react";
 import { Button } from "@/components/ui/button";
 import { query } from "@/engine/engine";
+import { substituteParams } from "@/features/editor/params";
+import { activeTab, getTabs, updateTab } from "@/features/editor/tabs";
 import {
   describeError,
   type ErrorDescription,
   parseEngineError,
 } from "@/features/results/engine-error";
 import { download, exportFileName } from "@/features/results/export";
+import { getGridView } from "@/features/results/grid-view";
 import { getQueryRun, subscribeToQueryRun } from "@/features/results/query-run";
 import {
   getResult,
@@ -26,7 +29,12 @@ import {
   subscribeToResult,
 } from "@/features/results/result-store";
 import { getChartPreset, subscribeToChartPreset } from "./chart-preset";
-import { type ChartPicture, setShownChart, setShownChartPicture } from "./chart-settings";
+import {
+  type ChartPicture,
+  type ChartSettings,
+  setShownChart,
+  setShownChartPicture,
+} from "./chart-settings";
 import {
   type Aggregate,
   type ChartColumn,
@@ -226,6 +234,16 @@ function ChartTable({ data: { spec, rows } }: { data: ChartData }) {
   );
 }
 
+/** Keeps the drawn chart with the tab whose query it's for, so a workbook can hold each tab's. */
+function keepWithTab(settings: ChartSettings): void {
+  const { sql: ran } = getGridView();
+  const tab = [activeTab(), ...getTabs().tabs].find(
+    ({ sql, params }) => sql.trim() && substituteParams(sql.trim(), params) === ran,
+  );
+  if (!tab) return;
+  updateTab(tab.id, { chart: { sql: tab.sql.trim(), ...settings }, opensInChart: undefined });
+}
+
 export function ChartPanel() {
   const result = useSyncExternalStore(subscribeToResult, getResult);
   const run = useSyncExternalStore(subscribeToQueryRun, getQueryRun);
@@ -343,7 +361,9 @@ export function ChartPanel() {
   useEffect(() => {
     if (!chart) return;
     const { type, x, y, aggregate } = chart.spec;
-    setShownChart({ type, x: x.name, ...(y && { y: y.name }), aggregate });
+    const settings = { type, x: x.name, ...(y && { y: y.name }), aggregate };
+    setShownChart(settings);
+    keepWithTab(settings);
     setShownChartPicture(() => pictureOf(canvas.current, chart.label));
     return () => {
       setShownChart(null);

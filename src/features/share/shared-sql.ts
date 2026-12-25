@@ -1,6 +1,6 @@
-// A query from a share link was written by someone else. Run as it stands, SQL can read files and
-// web addresses, and can build those addresses from the loaded tables, which would send their
-// data to another host. So a shared query that does more than read tables asks first.
+// A query from a share link or a workbook was written by someone else. Run as it stands, SQL can
+// read files and web addresses, and can build those addresses from the loaded tables, which would
+// send their data to another host. So a shared query that does more than read tables asks first.
 import { query } from "@/engine/engine";
 import { substituteParams } from "@/features/editor/params";
 import { activeTab, getTabs, updateTab } from "@/features/editor/tabs";
@@ -32,6 +32,7 @@ export function runUnlessDeclined(
   params: Record<string, string>,
   run: (sql: string) => void,
 ): void {
+  // Checked with the values filled in, since a workbook's author chose those too.
   const filledIn = substituteParams(sql, params);
   if (!sql.trim() || sharedTabs(sql).length === 0) {
     run(filledIn);
@@ -49,7 +50,7 @@ async function agreedToRun(sql: string, filledIn: string): Promise<boolean> {
   const serialized = table?.getChild("sql")?.get(0);
   if (typeof serialized === "string" && readsOnlyLoadedTables(serialized)) return true;
   const agreed = window.confirm(
-    "This query came from a share link. It reads files or web addresses, or changes settings, so it could send data from your tables to another website. Run it anyway?",
+    "This query came from a share link or a workbook. It reads files or web addresses, or changes settings, so it could send data from your tables to another website. Run it anyway?",
   );
   if (!agreed) return false;
   // Only for a tab that holds, or was opened with, just this query and these parameter values.

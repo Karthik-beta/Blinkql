@@ -46,7 +46,7 @@ export function download(url: string, name: string): void {
 }
 
 /** Has the browser download `blob` as `name`. */
-function downloadBlob(blob: Blob, name: string): void {
+export function downloadBlob(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
   download(url, name);
   // Revoked later rather than straight away, which can cancel the download in some browsers.
