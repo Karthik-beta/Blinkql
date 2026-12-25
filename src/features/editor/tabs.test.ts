@@ -13,6 +13,7 @@ import {
   selectTab,
   setTabParam,
   setTabSql,
+  setWorkbookTables,
   subscribeToTabs,
 } from "./tabs";
 
@@ -83,6 +84,23 @@ describe("query tabs", () => {
     setTabSql(activeTab().id, "SELECT 2");
     selectTab(first);
     expect(activeTab()).toMatchObject({ sql: "SELECT $a", params: { a: "1" } });
+  });
+
+  it("keeps the opened workbooks' tables across a reload, unless they're damaged", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const tables = [{ name: "sales", columns: { region: "VARCHAR" } }];
+    setWorkbookTables(tables);
+    addTab();
+    await vi.advanceTimersByTimeAsync(300);
+    const stored = JSON.parse(localStorage.getItem(currentKey()) ?? "");
+    expect(stored.workbookTables).toEqual(tables);
+    await loadTabs();
+    expect(getTabs().workbookTables).toEqual(tables);
+
+    localStorage.setItem(currentKey(), JSON.stringify({ ...stored, workbookTables: [{}] }));
+    await loadTabs();
+    expect(getTabs().tabs).toEqual(stored.tabs);
+    expect(getTabs().workbookTables).toBeUndefined();
   });
 
   it("closes a tab and selects its neighbour, but never the last one", () => {

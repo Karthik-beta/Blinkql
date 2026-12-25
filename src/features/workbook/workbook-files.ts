@@ -5,11 +5,17 @@ import { importFiles } from "@/features/catalog/catalog";
 export const WORKBOOK_EXTENSION = ".blinkql";
 
 let notice: string | null = null;
+let offersRerun = false;
 const listeners = new Set<() => void>();
 
 /** How the last save or open went, or null once dismissed. */
 export function getWorkbookNotice(): string | null {
   return notice;
+}
+
+/** Whether the notice is about a workbook with tables that aren't loaded. */
+export function getOffersRerun(): boolean {
+  return offersRerun;
 }
 
 /** Calls `listener` whenever the notice changes; returns a function that unsubscribes. */
@@ -18,8 +24,9 @@ export function subscribeToWorkbookNotice(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function setWorkbookNotice(next: string | null): void {
+export function setWorkbookNotice(next: string | null, offerRerun = false): void {
   notice = next;
+  offersRerun = offerRerun;
   for (const listener of listeners) listener();
 }
 
@@ -34,13 +41,14 @@ export async function saveWorkbook(): Promise<void> {
   }
 }
 
-async function openWorkbook(file: File): Promise<string> {
+async function openWorkbook(file: File): Promise<{ message: string; unmatched: boolean }> {
   try {
     const { openWorkbook } = await import("./workbook-tabs");
-    const count = await openWorkbook(file);
-    return `Opened ${count === 1 ? "1 query" : `${count} queries`} from ${file.name}. Run them once their data is loaded.`;
+    const { count, unmatched } = await openWorkbook(file);
+    const message = `Opened ${count === 1 ? "1 query" : `${count} queries`} from ${file.name}. Run them once their data is loaded.`;
+    return { message, unmatched };
   } catch (error) {
-    return `Couldn't open ${file.name}. ${reason(error)}`;
+    return { message: `Couldn't open ${file.name}. ${reason(error)}`, unmatched: false };
   }
 }
 
@@ -49,7 +57,12 @@ export async function openFiles(files: readonly File[]): Promise<void> {
   const isWorkbook = (file: File) => file.name.toLowerCase().endsWith(WORKBOOK_EXTENSION);
   const tables = files.filter((file) => !isWorkbook(file));
   if (tables.length > 0) void importFiles(tables);
-  const messages: string[] = [];
-  for (const file of files.filter(isWorkbook)) messages.push(await openWorkbook(file));
-  if (messages.length > 0) setWorkbookNotice(messages.join(" "));
+  const opened: Awaited<ReturnType<typeof openWorkbook>>[] = [];
+  for (const file of files.filter(isWorkbook)) opened.push(await openWorkbook(file));
+  if (opened.length > 0) {
+    setWorkbookNotice(
+      opened.map(({ message }) => message).join(" "),
+      opened.some(({ unmatched }) => unmatched),
+    );
+  }
 }
