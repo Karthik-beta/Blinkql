@@ -112,6 +112,17 @@ describe("saving and opening workbooks", () => {
     });
   });
 
+  it("keeps the columns of a table whose name isn't a plain word", async () => {
+    const tables: Workbook["tables"] = [
+      { name: "order lines", columns: { sku: "VARCHAR" } },
+      { name: "año", columns: { total: "DOUBLE" } },
+    ];
+    const queries = [{ name: "Q", sql: 'SELECT * FROM "Order lines", "año"', params: {} }];
+    await openFiles([file(serializeWorkbook({ tables, queries }))]);
+    await saveWorkbook();
+    expect(parseWorkbook((await saved?.text()) ?? "").tables).toEqual(tables);
+  });
+
   it("says why a file can't be opened, and changes nothing", async () => {
     const before = getTabs();
     const big = file(" ".repeat(MAX_WORKBOOK_BYTES + 1), "big.blinkql");

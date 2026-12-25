@@ -114,25 +114,25 @@ function Commands({
   handles: { queryPanel, catalogPanel, templates, exportButtons, share, summarise, combine },
   onShowChart,
   onClearDeviceData,
+  onRerun,
   disabled,
 }: {
   handles: Handles;
   onShowChart: (show: boolean) => void;
   onClearDeviceData: () => void;
+  onRerun: () => void;
   disabled: boolean;
 }) {
   const queryRun = useSyncExternalStore(subscribeToQueryRun, getQueryRun);
   const catalog = useSyncExternalStore(subscribeToCatalog, getCatalog);
-  const { tabs } = useSyncExternalStore(subscribeToTabs, getTabs);
+  const { tabs, workbookTables } = useSyncExternalStore(subscribeToTabs, getTabs);
   const workbookInput = useRef<HTMLInputElement>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [shortcutsDialog, setShortcutsDialog] = useState<
-    typeof import("@/features/commands/ShortcutsDialog") | string
-  >();
+  const [shortcutsDialog, setShortcutsDialog] = useState<typeof import("./on-demand") | string>();
 
   async function openShortcutsDialog() {
     try {
-      setShortcutsDialog(await import("@/features/commands/ShortcutsDialog"));
+      setShortcutsDialog(await import("./on-demand"));
       setShortcutsOpen(true);
     } catch (error) {
       setShortcutsDialog(String(error));
@@ -207,6 +207,12 @@ function Commands({
       label: "Open workbook",
       run: () => workbookInput.current?.click(),
     },
+    {
+      id: "rerun-workbook",
+      label: "Re-run a workbook on a new file",
+      disabled: !workbookTables?.length,
+      run: onRerun,
+    },
     { id: "templates", label: "Browse templates", run: () => templates.current?.open() },
     { id: "summarise", label: "Group and summarise", run: () => summarise.current?.open() },
     { id: "combine", label: "Combine tables", run: () => combine.current?.open() },
@@ -261,9 +267,9 @@ export function App() {
   const [narrow, setNarrow] = useState(isNarrowScreen);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [clearDataOpen, setClearDataOpen] = useState(false);
-  const [clearDataDialog, setClearDataDialog] = useState<
-    typeof import("./ClearDeviceDataDialog") | string
-  >();
+  const [clearDataDialog, setClearDataDialog] = useState<typeof import("./on-demand") | string>();
+  const [rerunOpen, setRerunOpen] = useState(false);
+  const [rerunDialog, setRerunDialog] = useState<typeof import("./on-demand") | string>();
   const tablesButton = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLElement>(null);
 
@@ -335,10 +341,19 @@ export function App() {
 
   async function openClearDataDialog() {
     try {
-      setClearDataDialog(await import("./ClearDeviceDataDialog"));
+      setClearDataDialog(await import("./on-demand"));
       setClearDataOpen(true);
     } catch (error) {
       setClearDataDialog(String(error));
+    }
+  }
+
+  async function openRerunDialog() {
+    try {
+      setRerunDialog(await import("./on-demand"));
+      setRerunOpen(true);
+    } catch (error) {
+      setRerunDialog(String(error));
     }
   }
 
@@ -391,6 +406,7 @@ export function App() {
             handles={handles}
             onShowChart={setShowChart}
             onClearDeviceData={openClearDataDialog}
+            onRerun={openRerunDialog}
             disabled={clearDataOpen}
           />
           <SummariseDialog ref={handles.summarise} />
@@ -467,7 +483,7 @@ export function App() {
           )}
         </main>
       </div>
-      <WorkbookNotice />
+      <WorkbookNotice onRerun={openRerunDialog} />
       <footer className="flex h-7 shrink-0 items-center gap-2 border-t bg-chrome px-4 pointer-coarse:h-auto pointer-coarse:min-h-7 pointer-coarse:flex-wrap pointer-coarse:py-0.5">
         <p
           role="status"
@@ -494,6 +510,14 @@ export function App() {
       </footer>
       <FileDropOverlay />
       <Tour />
+      {rerunDialog &&
+        (typeof rerunDialog === "string" ? (
+          <p role="alert" className="border-t px-4 py-2 text-xs text-destructive">
+            Couldn't open the form that matches a new file. {rerunDialog}
+          </p>
+        ) : (
+          <rerunDialog.RerunDialog open={rerunOpen} onOpenChange={setRerunOpen} />
+        ))}
       {clearDataDialog &&
         (typeof clearDataDialog === "string" ? (
           <p role="alert" className="border-t px-4 py-2 text-xs text-destructive">

@@ -69,3 +69,15 @@
 </ol>
 <p>For each tab with SQL in it, a workbook holds the tab's name, the query, the values in its parameter boxes and the settings of the last chart drawn from that query. It also lists the names and column types of the imported tables the queries mention. It holds no rows, but values written into a query or typed into a parameter box are part of it, so read the file before you send it.</p>
 <p>A workbook can hold up to 100 queries and 256 KB. If a query from a workbook or a share link reads files or web addresses, or changes settings, the workbench asks before it runs, because such a query could send data from your tables to another website. Run it only if you trust whoever wrote it.</p>
+
+<h3>Re-run a workbook on a new file</h3>
+<p>A workbook made on one month's export works on the next month's, even if the table has another name or some columns were renamed.</p>
+<ol>
+  <li>Open the workbook and import the new file, in either order.</li>
+  <li>Select <strong>Match a new file</strong> in the message at the bottom of the workbench, or choose <strong>Re-run a workbook on a new file</strong> in the command palette.</li>
+  <li>For each table the workbook needs, check the table and columns to read instead. Names that match apart from capitals, spaces, underscores and hyphens are filled in. Where two match equally well, neither is, so choose one. The form points out columns whose type has changed.</li>
+  <li>Select <strong>Use these tables</strong>, then run the queries.</li>
+</ol>
+<p>Your queries aren't changed. Blinkql makes an SQL view with the old table's name, which reads the new table and gives the matched columns their old names. The view appears under <strong>Tables</strong>, and your files stay as they are. If you leave a column unmatched, only the queries that use it fail.</p>
+<p>Blinkql never replaces a table you already have. If the workbook's table name is in use by last month's file, forget that table first. If the new file itself took the name but its columns were renamed, import it again, so it gets another name such as <code>sales_2</code>, then forget the first copy.</p>
+<p>Like any view made in SQL, it lasts until you reload the page or restart the engine. Your imported files, the query tabs and the workbook's table details are kept, so choose the command again to match them again.</p>

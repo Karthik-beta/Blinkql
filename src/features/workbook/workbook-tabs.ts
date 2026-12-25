@@ -1,8 +1,9 @@
 // Saves the query tabs as a workbook file, and opens one as new tabs. Loaded the first time either
 // is used (workbook-files.ts).
 import { getCatalog } from "@/features/catalog/catalog";
-import { addTabs, getTabs } from "@/features/editor/tabs";
+import { addTabs, getTabs, setWorkbookTables } from "@/features/editor/tabs";
 import { downloadBlob, exportFileName } from "@/features/results/export";
+import { needsMatching } from "./rerun";
 import {
   checkWorkbookSize,
   parseWorkbook,
@@ -10,21 +11,21 @@ import {
   type WorkbookTable,
 } from "./workbook";
 
-// Tables of the workbooks opened, so saving one again before its files are imported keeps them.
-// shortcut: a reload forgets them, keep them with the tabs once re-running on a new file needs it.
-const opened = new Map<string, WorkbookTable>();
+/** Those of `tables` whose names appear in the tabs' SQL. Of two with one name, the later. */
+function mentioned(tables: readonly WorkbookTable[]): WorkbookTable[] {
+  const sql = getTabs()
+    .tabs.map((tab) => tab.sql.toLowerCase())
+    .join("\n");
+  const words = new Set(sql.match(/\w+/g));
+  const byName = new Map(tables.map((table) => [table.name, table]));
+  return [...byName.values()].filter(({ name }) =>
+    /\W/.test(name) ? sql.includes(name.toLowerCase()) : words.has(name.toLowerCase()),
+  );
+}
 
-/** The tables whose names appear in `sql`, from the catalog or else a workbook opened before. */
-function tablesIn(sql: string): WorkbookTable[] {
-  const words = new Set(sql.toLowerCase().match(/\w+/g));
-  const known = new Map(opened);
-  for (const { name, columns } of getCatalog().tables) {
-    known.set(name, {
-      name,
-      columns: Object.fromEntries(columns.map((column) => [column.name, column.type])),
-    });
-  }
-  return [...known.values()].filter(({ name }) => words.has(name.toLowerCase()));
+/** The tables the opened workbooks' queries were written for, as those workbooks describe them. */
+export function openedTables(): WorkbookTable[] {
+  return mentioned(getTabs().workbookTables ?? []);
 }
 
 /** Downloads every tab that has SQL in it as a workbook, and returns the file's name. */
@@ -37,7 +38,13 @@ export function saveWorkbook(): string {
       return { name, sql, params, chart: settings };
     });
   const text = serializeWorkbook({
-    tables: tablesIn(queries.map(({ sql }) => sql).join("\n")),
+    tables: mentioned([
+      ...openedTables(),
+      ...getCatalog().tables.map(({ name, columns }) => ({
+        name,
+        columns: Object.fromEntries(columns.map((column) => [column.name, column.type])),
+      })),
+    ]),
     queries,
   });
   // A file that couldn't be opened again would lose the user's work.
@@ -47,11 +54,13 @@ export function saveWorkbook(): string {
   return name;
 }
 
-/** Opens each of the workbook's queries in a new tab, without running it, and counts them. */
-export async function openWorkbook(file: File): Promise<number> {
+/**
+ * Opens each of the workbook's queries in a new tab, without running it. Returns how many there
+ * are, and whether a table they were written for isn't loaded.
+ */
+export async function openWorkbook(file: File): Promise<{ count: number; unmatched: boolean }> {
   checkWorkbookSize(file.size);
   const { tables, queries } = parseWorkbook(await file.text());
-  for (const table of tables) opened.set(table.name, table);
   addTabs(
     queries.map(({ chart, ...query }) => ({
       ...query,
@@ -59,5 +68,6 @@ export async function openWorkbook(file: File): Promise<number> {
       ...(chart && { chart: { sql: query.sql.trim(), ...chart }, opensInChart: true }),
     })),
   );
-  return queries.length;
+  setWorkbookTables(mentioned([...(getTabs().workbookTables ?? []), ...tables]));
+  return { count: queries.length, unmatched: needsMatching(mentioned(tables), getCatalog()) };
 }

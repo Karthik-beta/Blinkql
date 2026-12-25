@@ -1,6 +1,7 @@
 // The query tabs: each has its own SQL and parameter values. The editor shows the active one.
 // Each browser tab keeps its own set in local storage across reloads.
 import type { ChartPreset } from "@/features/charts/chart-preset";
+import type { WorkbookTable } from "@/features/workbook/workbook";
 import { TAB_SNAPSHOT_PREFIX, writeDeviceStorage } from "@/lib/device-storage";
 
 export type QueryTab = {
@@ -20,7 +21,12 @@ export type QueryTab = {
   shared?: string;
 };
 
-export type Tabs = { tabs: QueryTab[]; activeId: string };
+export type Tabs = {
+  tabs: QueryTab[];
+  activeId: string;
+  /** The tables the workbooks opened were written for, to match a new file to them. */
+  workbookTables?: WorkbookTable[];
+};
 
 const KEY = "blinkql-tabs";
 const PREFIX = TAB_SNAPSHOT_PREFIX;
@@ -62,6 +68,16 @@ function isTab(value: unknown): value is QueryTab {
   );
 }
 
+function isWorkbookTable(value: unknown): value is WorkbookTable {
+  const table = value as WorkbookTable;
+  return (
+    typeof table?.name === "string" &&
+    typeof table.columns === "object" &&
+    table.columns !== null &&
+    Object.values(table.columns).every((type) => typeof type === "string")
+  );
+}
+
 function read(value: string | null): { state: Tabs; savedAt: number } | undefined {
   if (value === null) return;
   let stored: (Partial<Tabs> & { savedAt?: number }) | null;
@@ -75,6 +91,7 @@ function read(value: string | null): { state: Tabs; savedAt: number } | undefine
   if (!Array.isArray(tabs) || !tabs.every(isTab) || !tabs[0]) return;
   const activeId = stored?.activeId;
   const savedAt = stored?.savedAt;
+  const workbookTables = stored?.workbookTables;
   return {
     state: {
       tabs,
@@ -82,6 +99,8 @@ function read(value: string | null): { state: Tabs; savedAt: number } | undefine
         typeof activeId === "string" && tabs.some(({ id }) => id === activeId)
           ? activeId
           : tabs[0].id,
+      ...(Array.isArray(workbookTables) &&
+        workbookTables.every(isWorkbookTable) && { workbookTables }),
     },
     savedAt: typeof savedAt === "number" && Number.isFinite(savedAt) ? savedAt : 0,
   };
@@ -234,15 +253,15 @@ export function saveNow(): void {
   if (saveTimer !== undefined) save();
 }
 
-function set(next: Tabs): void {
-  state = next;
+function set(change: Partial<Tabs>): void {
+  state = { ...state, ...change };
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, SAVE_DELAY_MS);
   for (const listener of listeners) listener();
 }
 
 export function updateTab(id: string, change: Partial<QueryTab>): void {
-  set({ ...state, tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, ...change } : tab)) });
+  set({ tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, ...change } : tab)) });
 }
 
 /** Claims this window's id and restores its tabs before the workbench starts. */
@@ -315,6 +334,10 @@ export function addTabs(added: readonly Omit<QueryTab, "id">[]): void {
   if (tabs[0]) set({ tabs: [...state.tabs, ...tabs], activeId: tabs[0].id });
 }
 
+export function setWorkbookTables(workbookTables: WorkbookTable[]): void {
+  set({ workbookTables });
+}
+
 /** Closes a tab, unless it's the only one. Closing the active tab selects the one after it. */
 export function closeTab(id: string): void {
   const index = state.tabs.findIndex((tab) => tab.id === id);
@@ -343,8 +366,7 @@ export function reopenClosedTab(): void {
 }
 
 export function selectTab(id: string): void {
-  if (id !== state.activeId && state.tabs.some((tab) => tab.id === id))
-    set({ ...state, activeId: id });
+  if (id !== state.activeId && state.tabs.some((tab) => tab.id === id)) set({ activeId: id });
 }
 
 /** Selects the tab `offset` places from the active one, wrapping around at either end. */

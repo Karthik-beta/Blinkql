@@ -70,6 +70,7 @@ describe("docs pages that list what the workbench has", () => {
     for (const command of [
       "Save workbook",
       "Open workbook",
+      "Re-run a workbook on a new file",
       "Browse templates",
       "Group and summarise",
       "Combine tables",
