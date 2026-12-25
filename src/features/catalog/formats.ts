@@ -7,14 +7,7 @@ import { keywords } from "@/features/editor/duckdb-words";
  * "duckdb" and "sqlite" are database files, which hold any number of tables.
  */
 export type FileFormat =
-  | "csv"
-  | "tsv"
-  | "parquet"
-  | "json"
-  | "jsonl"
-  | "xlsx"
-  | "duckdb"
-  | "sqlite";
+  "csv" | "tsv" | "parquet" | "json" | "jsonl" | "xlsx" | "duckdb" | "sqlite";
 
 const formatsByExtension: Readonly<Record<string, FileFormat>> = {
   csv: "csv",

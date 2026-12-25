@@ -25,15 +25,7 @@ export const measureKinds: readonly {
 ];
 
 export type FilterOperator =
-  | "="
-  | "<>"
-  | ">"
-  | ">="
-  | "<"
-  | "<="
-  | "contains"
-  | "is empty"
-  | "is not empty";
+  "=" | "<>" | ">" | ">=" | "<" | "<=" | "contains" | "is empty" | "is not empty";
 
 export const filterOperators: readonly { operator: FilterOperator; label: string }[] = [
   { operator: "=", label: "is" },
