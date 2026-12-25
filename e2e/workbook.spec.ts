@@ -165,6 +165,69 @@ test.describe("workbooks", () => {
     await expect.poll(() => requests.length).toBeGreaterThan(0);
   });
 
+  test("re-runs on a file with renamed columns, then opens from a link", async ({
+    page,
+    browser,
+    makeAxeBuilder,
+  }) => {
+    // It starts the engine twice.
+    test.slow();
+    await openWorkbench(page);
+    const sql = "SELECT region, sum(amount) AS total FROM sales GROUP BY region ORDER BY region";
+    await openWorkbook(
+      page,
+      "monthly.blinkql",
+      JSON.stringify({
+        format: "blinkql-workbook",
+        version: 1,
+        tables: [{ name: "sales", columns: { region: "VARCHAR", amount: "BIGINT" } }],
+        queries: [{ name: "Regions", sql: [sql] }],
+      }),
+    );
+    await page.getByLabel("Import files").setInputFiles({
+      name: "december.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("Region,Net sales\nNorth,10\nSouth,5\nNorth,7\n"),
+    });
+
+    await page.getByRole("button", { name: "Match a new file" }).click();
+    const matching = page.getByRole("dialog", { name: "Re-run a workbook on a new file" });
+    await expect(matching.getByLabel("Table", { exact: true })).toHaveValue("december", {
+      timeout: ENGINE_TIMEOUT,
+    });
+    await expect(matching.getByLabel("region", { exact: true })).toHaveValue("Region");
+    await matching.getByLabel("amount", { exact: true }).selectOption("Net sales");
+    const scan = await makeAxeBuilder().include('[role="dialog"]').analyze();
+    expect(scan.violations).toEqual([]);
+    await matching.getByRole("button", { name: "Use these tables" }).click();
+    await expect(matching).toBeHidden();
+    await expect(results(page)).toHaveCount(0);
+
+    await page.getByRole("button", { name: /^Run/ }).click();
+    const cells = results(page).getByRole("gridcell");
+    await expect(cells).toHaveText(["North", "17", "South", "5"]);
+    await expect(editor(page)).toHaveText(sql);
+
+    await runCommand(page, "share workbook");
+    const link = await page
+      .getByRole("dialog", { name: "Share workbook" })
+      .getByLabel("Link", { exact: true })
+      .inputValue();
+    expect(link).toContain("/app/#workbook=1.");
+
+    const context = await browser.newContext();
+    const recipient = await context.newPage();
+    await recipient.goto(link, { waitUntil: "domcontentloaded" });
+    await expect(recipient.getByRole("tab", { name: "Regions" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(editor(recipient)).toHaveText(sql);
+    await expect(results(recipient)).toHaveCount(0);
+    expect(new URL(recipient.url()).hash).toBe("");
+    await context.close();
+  });
+
   test("explains a damaged workbook and leaves the tabs alone", async ({
     page,
     makeAxeBuilder,

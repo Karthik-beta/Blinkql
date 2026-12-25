@@ -43,7 +43,8 @@ type Session = {
 
 let state: Tabs = fresh();
 const listeners = new Set<() => void>();
-const closedTabs: { tab: QueryTab; index: number }[] = [];
+/** `tables` are the workbook tables that only this tab still mentioned. */
+const closedTabs: { tab: QueryTab; index: number; tables: WorkbookTable[] }[] = [];
 let session: Session | undefined;
 let legacyValue: string | null = null;
 
@@ -338,6 +339,18 @@ export function setWorkbookTables(workbookTables: WorkbookTable[]): void {
   set({ workbookTables });
 }
 
+/** Those of `tables` whose names appear in the SQL of `tabs`. */
+export function mentionedTables(
+  tables: readonly WorkbookTable[],
+  tabs: readonly QueryTab[],
+): WorkbookTable[] {
+  const sql = tabs.map((tab) => tab.sql.toLowerCase()).join("\n");
+  const words = new Set(sql.match(/\w+/g));
+  return tables.filter(({ name }) =>
+    /\W/.test(name) ? sql.includes(name.toLowerCase()) : words.has(name.toLowerCase()),
+  );
+}
+
 /** Closes a tab, unless it's the only one. Closing the active tab selects the one after it. */
 export function closeTab(id: string): void {
   const index = state.tabs.findIndex((tab) => tab.id === id);
@@ -346,9 +359,12 @@ export function closeTab(id: string): void {
   const tabs = state.tabs.filter((tab) => tab.id !== id);
   const activeId =
     id === state.activeId ? (tabs[Math.min(index, tabs.length - 1)]?.id ?? "") : state.activeId;
-  closedTabs.push({ tab, index });
+  const { workbookTables = [] } = state;
+  const kept = mentionedTables(workbookTables, tabs);
+  const dropped = workbookTables.filter((table) => !kept.includes(table));
+  closedTabs.push({ tab, index, tables: dropped });
   if (closedTabs.length > CLOSED_TAB_LIMIT) closedTabs.shift();
-  set({ tabs, activeId });
+  set({ tabs, activeId, workbookTables: kept });
 }
 
 export function canReopenTab(): boolean {
@@ -359,10 +375,14 @@ export function canReopenTab(): boolean {
 export function reopenClosedTab(): void {
   const closed = closedTabs.pop();
   if (!closed) return;
-  const { tab, index } = closed;
+  const { tab, index, tables } = closed;
   const tabs = [...state.tabs];
   tabs.splice(index, 0, tab);
-  set({ tabs, activeId: tab.id });
+  set({
+    tabs,
+    activeId: tab.id,
+    workbookTables: [...tables, ...(state.workbookTables ?? [])],
+  });
 }
 
 export function selectTab(id: string): void {

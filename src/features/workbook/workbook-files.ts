@@ -1,8 +1,11 @@
 // Opening and saving workbooks from the workbench, and what to tell the user about it. The format
-// itself loads only when a workbook is first saved or opened.
+// itself loads only when a workbook is first saved, shared or opened.
 import { importFiles } from "@/features/catalog/catalog";
+import { pageAddress } from "@/features/share/share-link";
 
 export const WORKBOOK_EXTENSION = ".blinkql";
+/** How a workbook link's fragment starts. */
+export const WORKBOOK_LINK_PREFIX = "#workbook=";
 
 let notice: string | null = null;
 let offersRerun = false;
@@ -41,15 +44,37 @@ export async function saveWorkbook(): Promise<void> {
   }
 }
 
-async function openWorkbook(file: File): Promise<{ message: string; unmatched: boolean }> {
+type Outcome = { message: string; unmatched: boolean };
+
+/** Runs `open` on the lazily loaded workbook code and says how it went for `source`. */
+async function openFrom(
+  source: string,
+  open: (
+    tabs: typeof import("./workbook-tabs"),
+  ) => Promise<{ count: number; unmatched: boolean }> | { count: number; unmatched: boolean },
+): Promise<Outcome> {
   try {
-    const { openWorkbook } = await import("./workbook-tabs");
-    const { count, unmatched } = await openWorkbook(file);
-    const message = `Opened ${count === 1 ? "1 query" : `${count} queries`} from ${file.name}. Run them once their data is loaded.`;
+    const { count, unmatched } = await open(await import("./workbook-tabs"));
+    const message =
+      count === 1
+        ? `Opened 1 query from ${source}. Run it once its data is loaded.`
+        : `Opened ${count} queries from ${source}. Run them once their data is loaded.`;
     return { message, unmatched };
   } catch (error) {
-    return { message: `Couldn't open ${file.name}. ${reason(error)}`, unmatched: false };
+    return { message: `Couldn't open ${source}. ${reason(error)}`, unmatched: false };
   }
+}
+
+/** Opens the workbook link in the page's address, if there is one, as query tabs. */
+export async function openLinkedWorkbook(): Promise<void> {
+  const { hash } = location;
+  if (!hash.startsWith(WORKBOOK_LINK_PREFIX)) return;
+  // As with a share link: a reload mustn't open the queries again.
+  history.replaceState(history.state, "", pageAddress());
+  const { message, unmatched } = await openFrom("the workbook link", (tabs) =>
+    tabs.openWorkbookLink(hash),
+  );
+  setWorkbookNotice(message, unmatched);
 }
 
 /** Opens the workbooks among `files` as query tabs and imports the others as tables. */
@@ -57,8 +82,10 @@ export async function openFiles(files: readonly File[]): Promise<void> {
   const isWorkbook = (file: File) => file.name.toLowerCase().endsWith(WORKBOOK_EXTENSION);
   const tables = files.filter((file) => !isWorkbook(file));
   if (tables.length > 0) void importFiles(tables);
-  const opened: Awaited<ReturnType<typeof openWorkbook>>[] = [];
-  for (const file of files.filter(isWorkbook)) opened.push(await openWorkbook(file));
+  const opened: Outcome[] = [];
+  for (const file of files.filter(isWorkbook)) {
+    opened.push(await openFrom(file.name, (tabs) => tabs.openWorkbook(file)));
+  }
   if (opened.length > 0) {
     setWorkbookNotice(
       opened.map(({ message }) => message).join(" "),

@@ -58,7 +58,12 @@ import { TemplatesDialog, type TemplatesHandle } from "@/features/templates/Temp
 import { Tour, TourInvite } from "@/features/tour/Tour";
 import { startTour } from "@/features/tour/tour-step";
 import { WorkbookNotice } from "@/features/workbook/WorkbookNotice";
-import { openFiles, saveWorkbook, WORKBOOK_EXTENSION } from "@/features/workbook/workbook-files";
+import {
+  openFiles,
+  openLinkedWorkbook,
+  saveWorkbook,
+  WORKBOOK_EXTENSION,
+} from "@/features/workbook/workbook-files";
 import { afterNextPaint, markOnce, marks, recordCommit } from "@/lib/user-timing";
 import wordmarkDark from "../../brand/logo/blinkql-wordmark-dark.svg";
 import wordmarkLight from "../../brand/logo/blinkql-wordmark-light.svg";
@@ -130,6 +135,18 @@ function Commands({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [shortcutsDialog, setShortcutsDialog] = useState<typeof import("./on-demand") | string>();
 
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkDialog, setLinkDialog] = useState<typeof import("./on-demand") | string>();
+
+  async function openLinkDialog() {
+    try {
+      setLinkDialog(await import("./on-demand"));
+      setLinkOpen(true);
+    } catch (error) {
+      setLinkDialog(String(error));
+    }
+  }
+
   async function openShortcutsDialog() {
     try {
       setShortcutsDialog(await import("./on-demand"));
@@ -197,6 +214,12 @@ function Commands({
       run: () => share.current?.open(),
     },
     {
+      id: "share-workbook",
+      label: "Share workbook",
+      disabled: !tabs.some(({ sql }) => sql.trim()),
+      run: openLinkDialog,
+    },
+    {
       id: "save-workbook",
       label: "Save workbook",
       disabled: !tabs.some(({ sql }) => sql.trim()),
@@ -245,6 +268,14 @@ function Commands({
           void openFiles(files);
         }}
       />
+      {linkDialog &&
+        (typeof linkDialog === "string" ? (
+          <p role="alert" className="text-destructive text-xs">
+            Couldn't open the workbook link. {linkDialog}
+          </p>
+        ) : (
+          <linkDialog.WorkbookLinkDialog open={linkOpen} onOpenChange={setLinkOpen} />
+        ))}
       {shortcutsDialog &&
         (typeof shortcutsDialog === "string" ? (
           <p role="alert" className="text-destructive text-xs">
@@ -326,6 +357,7 @@ export function App() {
   useEffect(() => {
     // Benchmarked as "time to app shell" (bench/scenarios/time-to-app-shell.ts).
     markOnce(marks.appShell);
+    void openLinkedWorkbook();
     void restoreDatasets();
     void startHistory();
     const unfollow = followQueries();
