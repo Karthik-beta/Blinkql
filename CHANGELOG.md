@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.8.2](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.1...blinkql-v1.8.2) (2026-12-23)
+
+
+### Bug fixes
+
+* **share:** ask about shared queries more thoroughly ([#331](https://github.com/Karthik-beta/Blinkql/issues/331)) ([8afd770](https://github.com/Karthik-beta/Blinkql/commit/8afd77087387462455ff8153c81542f393c36cda))
+
+## [1.8.1](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.0...blinkql-v1.8.1) (2026-12-23)
+
+
+### Bug fixes
+
+* **app:** install the offline copy only after the engine has started ([#327](https://github.com/Karthik-beta/Blinkql/issues/327)) ([7108eba](https://github.com/Karthik-beta/Blinkql/commit/7108eba6b8548cd3c44e53f0c294540170bbae6d))
+
 ## [1.8.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.7.1...blinkql-v1.8.0) (2026-12-23)
 
 
