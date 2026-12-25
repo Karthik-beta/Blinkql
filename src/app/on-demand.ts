@@ -6,4 +6,5 @@ export { ShortcutsDialog } from "@/features/commands/ShortcutsDialog";
 export { CombineForm } from "@/features/summarise/CombineForm";
 export { TemplatesContent } from "@/features/templates/TemplatesContent";
 export { RerunDialog } from "@/features/workbook/RerunDialog";
+export { WorkbookLinkDialog } from "@/features/workbook/WorkbookLinkDialog";
 export { ClearDeviceDataDialog } from "./ClearDeviceDataDialog";

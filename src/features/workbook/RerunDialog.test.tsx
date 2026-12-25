@@ -1,9 +1,12 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Catalog } from "@/features/catalog/catalog";
+import { setEditorFocuser } from "@/features/editor/insert";
 import { activeTab, resetTabs, setTabSql, setWorkbookTables } from "@/features/editor/tabs";
 import { RerunDialog } from "./RerunDialog";
+import { WorkbookNotice } from "./WorkbookNotice";
 import { getWorkbookNotice, setWorkbookNotice } from "./workbook-files";
 
 const catalog = vi.hoisted(() => {
@@ -85,6 +88,35 @@ describe("RerunDialog", () => {
     expect(getWorkbookNotice()).toBe(
       "Until you reload the page, sales now reads sales_dec. Run the queries when you're ready.",
     );
+  });
+
+  it("moves the focus to the editor once done, and back to what opened it on Cancel", async () => {
+    catalog.set({ tables: [table("sales_dec", { region: "VARCHAR", total: "DOUBLE" })] });
+    function Workbench() {
+      const [shown, setShown] = useState(false);
+      return (
+        <>
+          <textarea aria-label="Editor" />
+          <WorkbookNotice onRerun={() => setShown(true)} />
+          <RerunDialog open={shown} onOpenChange={setShown} />
+        </>
+      );
+    }
+    setWorkbookNotice("Opened 1 query.", true);
+    const user = userEvent.setup();
+    render(<Workbench />);
+    setEditorFocuser(() => screen.getByLabelText("Editor").focus());
+    const opener = screen.getByRole("button", { name: "Match a new file" });
+
+    await user.click(opener);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(opener).toHaveFocus());
+
+    await user.click(opener);
+    await user.click(use());
+    await waitFor(() => expect(screen.getByLabelText("Editor")).toHaveFocus());
+    expect(opener).not.toBeInTheDocument();
+    setEditorFocuser(null);
   });
 
   it("never replaces a table that has the name", () => {

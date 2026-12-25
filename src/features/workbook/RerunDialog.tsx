@@ -1,7 +1,7 @@
 // "Re-run a workbook on a new file": matches the tables a workbook's queries were written for to
 // tables that are loaded now. It makes views and runs none of the queries, so a query that needs
 // agreeing to first still asks when it's run.
-import { type FormEvent, useId, useState, useSyncExternalStore } from "react";
+import { type FormEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,6 +17,7 @@ import {
   type ImportedTable,
   subscribeToCatalog,
 } from "@/features/catalog/catalog";
+import { focusEditor } from "@/features/editor/insert";
 import { parseEngineError } from "@/features/results/engine-error";
 import { TableFields } from "@/features/templates/TemplatesContent";
 import type { Mapping } from "@/features/templates/template";
@@ -171,16 +172,29 @@ export function RerunDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const done = useRef(false);
+  // The notice that says it's done replaces the one whose button may have opened the dialog.
+  const returnFocus = () => {
+    if (!done.current) return true;
+    done.current = false;
+    queueMicrotask(focusEditor);
+    return false;
+  };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85dvh] max-w-xl overflow-y-auto">
+      <DialogContent finalFocus={returnFocus} className="max-h-[85dvh] max-w-xl overflow-y-auto">
         <DialogTitle>Re-run a workbook on a new file</DialogTitle>
         <DialogDescription>
           Choose the table each of the workbook's tables should read now, and match its columns.
           This makes SQL views, which last until you reload the page. It doesn't change or run your
           queries.
         </DialogDescription>
-        <RerunForm onDone={() => onOpenChange(false)} />
+        <RerunForm
+          onDone={() => {
+            done.current = true;
+            onOpenChange(false);
+          }}
+        />
       </DialogContent>
     </Dialog>
   );

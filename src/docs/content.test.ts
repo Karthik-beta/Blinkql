@@ -47,6 +47,12 @@ describe("docs pages that list what the workbench has", () => {
     }
   });
 
+  it("says a workbook's chart settings can name a value from the data", () => {
+    for (const slug of ["privacy-and-storage", "share-and-export"]) {
+      expect(pageText(slug), slug).toMatch(/chart settings can include .* PIVOT/i);
+    }
+  });
+
   it("lists every analysis template by its title", () => {
     const text = pageText("templates");
     for (const template of templates) expect(text).toContain(template.title);
@@ -68,6 +74,7 @@ describe("docs pages that list what the workbench has", () => {
     const commands = rows.map(([command]) => command);
     let previous = -1;
     for (const command of [
+      "Share workbook",
       "Save workbook",
       "Open workbook",
       "Re-run a workbook on a new file",
