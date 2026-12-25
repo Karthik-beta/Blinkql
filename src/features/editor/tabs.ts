@@ -1,5 +1,7 @@
 // The query tabs: each has its own SQL and parameter values. The editor shows the active one.
 // Each browser tab keeps its own set in local storage across reloads.
+import type { ChartPreset } from "@/features/charts/chart-preset";
+import type { WorkbookTable } from "@/features/workbook/workbook";
 import { TAB_SNAPSHOT_PREFIX, writeDeviceStorage } from "@/lib/device-storage";
 
 export type QueryTab = {
@@ -8,6 +10,10 @@ export type QueryTab = {
   sql: string;
   /** The values typed for the query's parameters (params.ts), by name. */
   params: Record<string, string>;
+  /** The chart last drawn for this tab, with the SQL it was drawn from. */
+  chart?: ChartPreset;
+  /** Whether the tab's next run opens in `chart`, as after opening a workbook. */
+  opensInChart?: boolean;
   /**
    * The SQL as someone else wrote it, until it has been agreed to run (features/share/shared-sql.ts).
    * Kept with the tab so a reload doesn't forget where the query came from.
@@ -15,7 +21,12 @@ export type QueryTab = {
   shared?: string;
 };
 
-export type Tabs = { tabs: QueryTab[]; activeId: string };
+export type Tabs = {
+  tabs: QueryTab[];
+  activeId: string;
+  /** The tables the workbooks opened were written for, to match a new file to them. */
+  workbookTables?: WorkbookTable[];
+};
 
 const KEY = "blinkql-tabs";
 const PREFIX = TAB_SNAPSHOT_PREFIX;
@@ -32,7 +43,8 @@ type Session = {
 
 let state: Tabs = fresh();
 const listeners = new Set<() => void>();
-const closedTabs: { tab: QueryTab; index: number }[] = [];
+/** `tables` are the workbook tables that only this tab still mentioned. */
+const closedTabs: { tab: QueryTab; index: number; tables: WorkbookTable[] }[] = [];
 let session: Session | undefined;
 let legacyValue: string | null = null;
 
@@ -57,6 +69,16 @@ function isTab(value: unknown): value is QueryTab {
   );
 }
 
+function isWorkbookTable(value: unknown): value is WorkbookTable {
+  const table = value as WorkbookTable;
+  return (
+    typeof table?.name === "string" &&
+    typeof table.columns === "object" &&
+    table.columns !== null &&
+    Object.values(table.columns).every((type) => typeof type === "string")
+  );
+}
+
 function read(value: string | null): { state: Tabs; savedAt: number } | undefined {
   if (value === null) return;
   let stored: (Partial<Tabs> & { savedAt?: number }) | null;
@@ -70,6 +92,7 @@ function read(value: string | null): { state: Tabs; savedAt: number } | undefine
   if (!Array.isArray(tabs) || !tabs.every(isTab) || !tabs[0]) return;
   const activeId = stored?.activeId;
   const savedAt = stored?.savedAt;
+  const workbookTables = stored?.workbookTables;
   return {
     state: {
       tabs,
@@ -77,6 +100,8 @@ function read(value: string | null): { state: Tabs; savedAt: number } | undefine
         typeof activeId === "string" && tabs.some(({ id }) => id === activeId)
           ? activeId
           : tabs[0].id,
+      ...(Array.isArray(workbookTables) &&
+        workbookTables.every(isWorkbookTable) && { workbookTables }),
     },
     savedAt: typeof savedAt === "number" && Number.isFinite(savedAt) ? savedAt : 0,
   };
@@ -229,15 +254,15 @@ export function saveNow(): void {
   if (saveTimer !== undefined) save();
 }
 
-function set(next: Tabs): void {
-  state = next;
+function set(change: Partial<Tabs>): void {
+  state = { ...state, ...change };
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, SAVE_DELAY_MS);
   for (const listener of listeners) listener();
 }
 
 export function updateTab(id: string, change: Partial<QueryTab>): void {
-  set({ ...state, tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, ...change } : tab)) });
+  set({ tabs: state.tabs.map((tab) => (tab.id === id ? { ...tab, ...change } : tab)) });
 }
 
 /** Claims this window's id and restores its tabs before the workbench starts. */
@@ -304,6 +329,28 @@ export function addTab(sql = ""): void {
   set({ tabs: [...state.tabs, tab], activeId: tab.id });
 }
 
+/** Adds `added` after the other tabs and switches to the first of them. */
+export function addTabs(added: readonly Omit<QueryTab, "id">[]): void {
+  const tabs = added.map((tab) => ({ ...tab, id: crypto.randomUUID() }));
+  if (tabs[0]) set({ tabs: [...state.tabs, ...tabs], activeId: tabs[0].id });
+}
+
+export function setWorkbookTables(workbookTables: WorkbookTable[]): void {
+  set({ workbookTables });
+}
+
+/** Those of `tables` whose names appear in the SQL of `tabs`. */
+export function mentionedTables(
+  tables: readonly WorkbookTable[],
+  tabs: readonly QueryTab[],
+): WorkbookTable[] {
+  const sql = tabs.map((tab) => tab.sql.toLowerCase()).join("\n");
+  const words = new Set(sql.match(/\w+/g));
+  return tables.filter(({ name }) =>
+    /\W/.test(name) ? sql.includes(name.toLowerCase()) : words.has(name.toLowerCase()),
+  );
+}
+
 /** Closes a tab, unless it's the only one. Closing the active tab selects the one after it. */
 export function closeTab(id: string): void {
   const index = state.tabs.findIndex((tab) => tab.id === id);
@@ -312,9 +359,12 @@ export function closeTab(id: string): void {
   const tabs = state.tabs.filter((tab) => tab.id !== id);
   const activeId =
     id === state.activeId ? (tabs[Math.min(index, tabs.length - 1)]?.id ?? "") : state.activeId;
-  closedTabs.push({ tab, index });
+  const { workbookTables = [] } = state;
+  const kept = mentionedTables(workbookTables, tabs);
+  const dropped = workbookTables.filter((table) => !kept.includes(table));
+  closedTabs.push({ tab, index, tables: dropped });
   if (closedTabs.length > CLOSED_TAB_LIMIT) closedTabs.shift();
-  set({ tabs, activeId });
+  set({ tabs, activeId, workbookTables: kept });
 }
 
 export function canReopenTab(): boolean {
@@ -325,15 +375,18 @@ export function canReopenTab(): boolean {
 export function reopenClosedTab(): void {
   const closed = closedTabs.pop();
   if (!closed) return;
-  const { tab, index } = closed;
+  const { tab, index, tables } = closed;
   const tabs = [...state.tabs];
   tabs.splice(index, 0, tab);
-  set({ tabs, activeId: tab.id });
+  set({
+    tabs,
+    activeId: tab.id,
+    workbookTables: [...tables, ...(state.workbookTables ?? [])],
+  });
 }
 
 export function selectTab(id: string): void {
-  if (id !== state.activeId && state.tabs.some((tab) => tab.id === id))
-    set({ ...state, activeId: id });
+  if (id !== state.activeId && state.tabs.some((tab) => tab.id === id)) set({ activeId: id });
 }
 
 /** Selects the tab `offset` places from the active one, wrapping around at either end. */

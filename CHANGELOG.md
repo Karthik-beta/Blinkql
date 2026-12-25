@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.9.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.3...blinkql-v1.9.0) (2026-12-25)
+
+
+### Features
+
+* **workbook:** re-run a workbook on a new file with renamed columns ([ef4888e](https://github.com/Karthik-beta/Blinkql/commit/ef4888e4e1cd8d5bb629c8b3855ad9687d24c1e5))
+* **workbook:** save the query tabs as a workbook file and open one ([3742b5e](https://github.com/Karthik-beta/Blinkql/commit/3742b5e7f4ede626d742c347756d9051c960a28c))
+* **workbook:** share a small workbook as a link ([7a03992](https://github.com/Karthik-beta/Blinkql/commit/7a0399245ae25e1a873a902797bde4818bb57081))
+
+## [1.8.3](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.2...blinkql-v1.8.3) (2026-12-25)
+
+
+### Bug fixes
+
+* **engine:** retry a failed engine download ([#333](https://github.com/Karthik-beta/Blinkql/issues/333)) ([79a2dd2](https://github.com/Karthik-beta/Blinkql/commit/79a2dd2c0c6cebdc31fa43fbe4ef87769fcfb0c8))
+
 ## [1.8.2](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.1...blinkql-v1.8.2) (2026-12-23)
 
 
