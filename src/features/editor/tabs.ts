@@ -1,5 +1,6 @@
 // The query tabs: each has its own SQL and parameter values. The editor shows the active one.
 // Each browser tab keeps its own set in local storage across reloads.
+import type { ChartPreset } from "@/features/charts/chart-preset";
 import { TAB_SNAPSHOT_PREFIX, writeDeviceStorage } from "@/lib/device-storage";
 
 export type QueryTab = {
@@ -8,6 +9,10 @@ export type QueryTab = {
   sql: string;
   /** The values typed for the query's parameters (params.ts), by name. */
   params: Record<string, string>;
+  /** The chart last drawn for this tab, with the SQL it was drawn from. */
+  chart?: ChartPreset;
+  /** Whether the tab's next run opens in `chart`, as after opening a workbook. */
+  opensInChart?: boolean;
   /**
    * The SQL as someone else wrote it, until it has been agreed to run (features/share/shared-sql.ts).
    * Kept with the tab so a reload doesn't forget where the query came from.
@@ -302,6 +307,12 @@ export function addTab(sql = ""): void {
   const numbers = state.tabs.map(({ name }) => Number(/^Query (\d+)$/.exec(name)?.[1] ?? 0));
   const tab = newTab(`Query ${Math.max(0, ...numbers) + 1}`, sql);
   set({ tabs: [...state.tabs, tab], activeId: tab.id });
+}
+
+/** Adds `added` after the other tabs and switches to the first of them. */
+export function addTabs(added: readonly Omit<QueryTab, "id">[]): void {
+  const tabs = added.map((tab) => ({ ...tab, id: crypto.randomUUID() }));
+  if (tabs[0]) set({ tabs: [...state.tabs, ...tabs], activeId: tabs[0].id });
 }
 
 /** Closes a tab, unless it's the only one. Closing the active tab selects the one after it. */

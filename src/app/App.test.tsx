@@ -3,9 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineStatus } from "@/engine/engine";
 import { setChartPreset } from "@/features/charts/chart-preset";
+import { activeTab, resetTabs, setTabSql } from "@/features/editor/tabs";
 import { findSqlEditor } from "@/features/editor/test-utils";
 import { resetQueryRun, runQuery } from "@/features/results/query-run";
 import { endTour } from "@/features/tour/tour-step";
+import { serializeWorkbook } from "@/features/workbook/workbook";
+import { setWorkbookNotice } from "@/features/workbook/workbook-files";
 import { marks } from "@/lib/user-timing";
 import { App } from "./App";
 
@@ -183,6 +186,8 @@ describe("App shell", () => {
       "Export as NDJSON",
       "Export as HTML report",
       "Share query",
+      "Save workbook",
+      "Open workbook",
       "Browse templates",
       "Group and summarise",
       "Combine tables",
@@ -220,6 +225,7 @@ describe("App shell", () => {
       "Export as NDJSON",
       "Export as HTML report",
       "Share query",
+      "Save workbook",
     ]);
   });
 
@@ -254,6 +260,46 @@ describe("App shell", () => {
     await user.keyboard("{Control>}k{/Control}");
     await user.keyboard("shortcuts{Enter}");
     expect(await screen.findByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
+  });
+
+  it("saves the query tabs as a workbook from the command palette", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:workbook");
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const user = userEvent.setup();
+    render(<App />);
+    act(() => setTabSql(activeTab().id, "SELECT 1"));
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("save workbook{Enter}");
+
+    expect(await screen.findByText(/^Downloaded blinkql-workbook-/)).toBeInTheDocument();
+    expect(click).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(/^Downloaded/)).not.toBeInTheDocument();
+    act(() => resetTabs());
+  });
+
+  it("opens a workbook as query tabs from the command palette", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText<HTMLInputElement>("Open workbook");
+    const pick = vi.spyOn(input, "click");
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("open workbook{Enter}");
+    await waitFor(() => expect(pick).toHaveBeenCalledOnce());
+
+    const workbook = { tables: [], queries: [{ name: "Monthly", sql: "SELECT 1", params: {} }] };
+    const file = new File([serializeWorkbook(workbook)], "monthly.blinkql");
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(await screen.findByRole("tab", { name: "Monthly" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    act(() => {
+      resetTabs();
+      setWorkbookNotice(null);
+    });
   });
 
   describe("on a screen too narrow for the sidebar", () => {
