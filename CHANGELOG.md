@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.3](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.2...blinkql-v1.8.3) (2026-12-25)
+
+
+### Bug fixes
+
+* **engine:** retry a failed engine download ([#333](https://github.com/Karthik-beta/Blinkql/issues/333)) ([79a2dd2](https://github.com/Karthik-beta/Blinkql/commit/79a2dd2c0c6cebdc31fa43fbe4ef87769fcfb0c8))
+
 ## [1.8.2](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.1...blinkql-v1.8.2) (2026-12-23)
 
 
