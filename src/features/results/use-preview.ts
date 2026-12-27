@@ -10,19 +10,16 @@ export type Preview =
 
 /** Runs `sql` whenever it changes, for a form that says what it will do first; null runs nothing. */
 export function usePreview(sql: string | null): Preview | null {
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [latest, setLatest] = useState<{ sql: string; preview: Preview } | null>(null);
   useEffect(() => {
-    if (sql === null) {
-      setPreview(null);
-      return;
-    }
+    if (sql === null) return;
     let current = true;
-    setPreview({ state: "checking" });
+    const settle = (preview: Preview) => current && setLatest({ sql, preview });
+    settle({ state: "checking" });
     query(sql).then(
-      (result) => current && setPreview({ state: "done", row: result.toArray()[0] ?? {} }),
+      (result) => settle({ state: "done", row: result.toArray()[0] ?? {} }),
       (error: unknown) =>
-        current &&
-        setPreview({
+        settle({
           state: "failed",
           message: parseEngineError(error instanceof Error ? error : new Error(String(error)), sql)
             .message,
@@ -32,5 +29,7 @@ export function usePreview(sql: string | null): Preview | null {
       current = false;
     };
   }, [sql]);
-  return preview;
+  if (sql === null) return null;
+  // Never what an earlier query gave, which would be wrong until the new one starts.
+  return latest?.sql === sql ? latest.preview : { state: "checking" };
 }
