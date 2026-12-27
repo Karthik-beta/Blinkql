@@ -19,6 +19,8 @@ export type QueryTab = {
    * Kept with the tab so a reload doesn't forget where the query came from.
    */
   shared?: string;
+  /** Plain text to read before the query in the notebook, or on its own when the SQL is blank. */
+  text?: string;
 };
 
 export type Tabs = {
@@ -26,6 +28,9 @@ export type Tabs = {
   activeId: string;
   /** The tables the workbooks opened were written for, to match a new file to them. */
   workbookTables?: WorkbookTable[];
+  /** The notebook's title and introduction. */
+  title?: string;
+  intro?: string;
 };
 
 const KEY = "blinkql-tabs";
@@ -33,6 +38,9 @@ const PREFIX = TAB_SNAPSHOT_PREFIX;
 const SESSION_KEY = `${KEY}-session`;
 const SAVED_SETS = 10;
 const CLOSED_TAB_LIMIT = 10;
+
+/** Why the tabs aren't being saved: storage is full, or can't be used at all. */
+type SaveFailure = "full" | "unavailable";
 
 type Session = {
   id: string;
@@ -47,6 +55,7 @@ const listeners = new Set<() => void>();
 const closedTabs: { tab: QueryTab; index: number; tables: WorkbookTable[] }[] = [];
 let session: Session | undefined;
 let legacyValue: string | null = null;
+let saveWarning: SaveFailure | "dismissed" | null = null;
 
 function newTab(name: string, sql = ""): QueryTab {
   return { id: crypto.randomUUID(), name, sql, params: {} };
@@ -92,7 +101,7 @@ function read(value: string | null): { state: Tabs; savedAt: number } | undefine
   if (!Array.isArray(tabs) || !tabs.every(isTab) || !tabs[0]) return;
   const activeId = stored?.activeId;
   const savedAt = stored?.savedAt;
-  const workbookTables = stored?.workbookTables;
+  const { workbookTables, title, intro } = stored ?? {};
   return {
     state: {
       tabs,
@@ -102,6 +111,8 @@ function read(value: string | null): { state: Tabs; savedAt: number } | undefine
           : tabs[0].id,
       ...(Array.isArray(workbookTables) &&
         workbookTables.every(isWorkbookTable) && { workbookTables }),
+      ...(typeof title === "string" && { title }),
+      ...(typeof intro === "string" && { intro }),
     },
     savedAt: typeof savedAt === "number" && Number.isFinite(savedAt) ? savedAt : 0,
   };
@@ -125,6 +136,17 @@ function storageUnavailable(error: unknown): boolean {
     error instanceof DOMException &&
     (error.name === "SecurityError" || error.name === "QuotaExceededError")
   );
+}
+
+function reportSave(failure: SaveFailure | null): void {
+  if (failure === saveWarning || (failure && saveWarning === "dismissed")) return;
+  saveWarning = failure;
+  for (const listener of listeners) listener();
+}
+
+function reportFailedSave(error: unknown): void {
+  if (!storageUnavailable(error)) throw error;
+  reportSave((error as DOMException).name === "QuotaExceededError" ? "full" : "unavailable");
 }
 
 function watchSession(id: string): Session {
@@ -220,6 +242,7 @@ function saveSnapshot(): void {
       `${PREFIX}${session.id}`,
       JSON.stringify({ ...state, savedAt: Date.now() }),
     );
+    reportSave(null);
     if (legacyValue !== null && localStorage.getItem(KEY) === legacyValue) {
       localStorage.removeItem(KEY);
     }
@@ -233,7 +256,7 @@ function saveSnapshot(): void {
     }
   } catch (error) {
     // Unavailable storage still permits editing in this visit.
-    if (!storageUnavailable(error)) throw error;
+    reportFailedSave(error);
   }
 }
 
@@ -244,9 +267,7 @@ function save(): void {
     // A cached page may still need to reclaim a session after storage was unreadable.
     if (!session && !(await claimSession(null))) return;
     saveSnapshot();
-  }).catch((error) => {
-    if (!storageUnavailable(error)) throw error;
-  });
+  }).catch(reportFailedSave);
 }
 
 /** Flushes a pending edit, such as when the page is closed or hidden. */
@@ -303,6 +324,7 @@ export function resetTabs(): void {
   legacyValue = null;
   closedTabs.length = 0;
   state = fresh();
+  saveWarning = null;
   for (const listener of listeners) listener();
   for (const key of [KEY, ...storedKeys()]) localStorage.removeItem(key);
 }
@@ -312,7 +334,18 @@ export function getTabs(): Tabs {
   return state;
 }
 
-/** Calls `listener` whenever the tabs change; returns a function that unsubscribes. */
+/** Why saving the tabs is failing, or null if it isn't or the warning was dismissed. */
+export function getSaveWarning(): SaveFailure | null {
+  return saveWarning === "dismissed" ? null : saveWarning;
+}
+
+/** Hides the warning until a save has succeeded and a later one fails. */
+export function dismissSaveWarning(): void {
+  saveWarning = "dismissed";
+  for (const listener of listeners) listener();
+}
+
+/** Calls `listener` whenever the tabs or the save warning change; returns a function that unsubscribes. */
 export function subscribeToTabs(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -329,22 +362,29 @@ export function addTab(sql = ""): void {
   set({ tabs: [...state.tabs, tab], activeId: tab.id });
 }
 
-/** Adds `added` after the other tabs and switches to the first of them. */
+/** Adds `added` after the other tabs, or in place of a lone empty one, and selects the first. */
 export function addTabs(added: readonly Omit<QueryTab, "id">[]): void {
   const tabs = added.map((tab) => ({ ...tab, id: crypto.randomUUID() }));
-  if (tabs[0]) set({ tabs: [...state.tabs, ...tabs], activeId: tabs[0].id });
+  const [only, ...others] = state.tabs;
+  const isEmpty = others.length === 0 && !only?.sql.trim() && !only?.text?.trim();
+  if (tabs[0]) set({ tabs: [...(isEmpty ? [] : state.tabs), ...tabs], activeId: tabs[0].id });
 }
 
 export function setWorkbookTables(workbookTables: WorkbookTable[]): void {
   set({ workbookTables });
 }
 
+export function setNotebook(change: Pick<Tabs, "title" | "intro">): void {
+  set(change);
+}
+
 /** Those of `tables` whose names appear in the SQL of `tabs`. */
-export function mentionedTables(
-  tables: readonly WorkbookTable[],
-  tabs: readonly QueryTab[],
-): WorkbookTable[] {
-  const sql = tabs.map((tab) => tab.sql.toLowerCase()).join("\n");
+export function mentionedTables<T extends { name: string }>(
+  tables: readonly T[],
+  tabs: readonly { sql: string }[],
+): T[] {
+  // A quoted name doubles the quotes in it.
+  const sql = tabs.map((tab) => tab.sql.toLowerCase().replaceAll('""', '"')).join("\n");
   const words = new Set(sql.match(/\w+/g));
   return tables.filter(({ name }) =>
     /\W/.test(name) ? sql.includes(name.toLowerCase()) : words.has(name.toLowerCase()),
@@ -394,6 +434,17 @@ export function moveTab(offset: number): void {
   const { tabs } = state;
   const index = tabs.findIndex(({ id }) => id === state.activeId);
   selectTab(tabs[(index + offset + tabs.length) % tabs.length]?.id ?? "");
+}
+
+/** Moves a tab `offset` places among the others, as far as the first or last place. */
+export function shiftTab(id: string, offset: number): void {
+  const index = state.tabs.findIndex((tab) => tab.id === id);
+  const tab = state.tabs[index];
+  const target = Math.min(Math.max(index + offset, 0), state.tabs.length - 1);
+  if (!tab || target === index) return;
+  const tabs = state.tabs.filter((other) => other !== tab);
+  tabs.splice(target, 0, tab);
+  set({ tabs });
 }
 
 /** Renames a tab; a blank name is ignored. */

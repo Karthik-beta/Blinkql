@@ -2,6 +2,7 @@ import { tableFromArrays } from "apache-arrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { importFiles, resetCatalog } from "@/features/catalog/catalog";
 import { activeTab, addTabs, getTabs, resetTabs, setTabSql } from "@/features/editor/tabs";
+import { getView } from "@/features/notebook/view";
 import { resetQueryRun, runQuery } from "@/features/results/query-run";
 import { getResult } from "@/features/results/result-store";
 import { streamOf } from "@/features/results/test-utils";
@@ -118,6 +119,24 @@ describe("saving and opening workbooks", () => {
       ...workbook,
       queries: [{ name: "Query 1", sql: "SELECT 'mine'", params: {} }, ...workbook.queries],
     });
+  });
+
+  it("opens a notebook's text, and keeps the title of one that's already open", async () => {
+    const queries = [
+      { name: "Sales", sql: "FROM sales", params: {}, text: "Up." },
+      { name: "End", sql: "", params: {}, text: "Done." },
+    ];
+    const notebook = { title: "November", intro: "What changed.", tables: [], queries };
+    await openFiles([file(serializeWorkbook(notebook))]);
+    expect(getTabs()).toMatchObject({ title: "November", intro: "What changed." });
+    expect(getView()).toBe("notebook");
+    await saveWorkbook();
+    expect(parseWorkbook((await saved?.text()) ?? "")).toEqual(notebook);
+
+    await openFiles([file(serializeWorkbook({ ...notebook, title: "December" }))]);
+    expect(getTabs().title).toBe("November");
+    expect(activeTab().text).toBe("December\n\nWhat changed.\n\nUp.");
+    expect(getTabs().tabs.at(-1)?.shared).toBeUndefined();
   });
 
   it("keeps the columns of a table whose name isn't a plain word", async () => {

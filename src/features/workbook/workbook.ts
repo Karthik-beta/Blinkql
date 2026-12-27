@@ -1,5 +1,5 @@
-// The .blinkql workbook file: queries with their parameter values and chart settings, and the
-// names and types of the columns they were written for, never rows. It's JSON, with each query's
+// The .blinkql workbook file: queries with their parameter values, chart settings and the text
+// that goes with them, and the names and types of the columns they were written for, never rows. It's JSON, with each query's
 // SQL as a list of lines so it reads and diffs line by line. A workbook may come from a stranger,
 // so parseWorkbook checks everything and drops fields it doesn't know.
 import type { ChartSettings } from "@/features/charts/chart-settings";
@@ -17,9 +17,16 @@ export type WorkbookQuery = {
   sql: string;
   params: Record<string, string>;
   chart?: ChartSettings;
+  /** Plain text to read before the query, or on its own when the SQL is blank. */
+  text?: string;
 };
 
-export type Workbook = { tables: WorkbookTable[]; queries: WorkbookQuery[] };
+export type Workbook = {
+  title?: string;
+  intro?: string;
+  tables: WorkbookTable[];
+  queries: WorkbookQuery[];
+};
 
 const FORMAT = "blinkql-workbook";
 /** Raised only for a change older versions would misread; they ignore fields they don't know. */
@@ -48,18 +55,23 @@ function usedParams(sql: string, params: Record<string, string>): Record<string,
   );
 }
 
-export function serializeWorkbook({ tables, queries }: Workbook): string {
+export function serializeWorkbook({ title, intro, tables, queries }: Workbook): string {
+  // JSON leaves out what's undefined, so a workbook without text has no fields for it.
+  const lines = (text?: string) => (text?.trim() ? text.split("\n") : undefined);
   const file = {
     format: FORMAT,
     version: VERSION,
+    title: title?.trim() || undefined,
+    intro: lines(intro),
     tables: tables.map(({ name, columns }) => ({
       name,
       columns: Object.fromEntries(
         Object.entries(columns).map(([column, type]) => [column, withoutEnumValues(type)]),
       ),
     })),
-    queries: queries.map(({ name, sql, params, chart }) => ({
+    queries: queries.map(({ name, sql, params, chart, text }) => ({
       name,
+      text: lines(text),
       sql: sql.split("\n"),
       params: usedParams(sql, params),
       chart,
@@ -76,6 +88,12 @@ const isString = (value: unknown): value is string => typeof value === "string";
 const isStrings = (value: unknown): value is Record<string, string> =>
   isFields(value) && Object.values(value).every(isString);
 
+/** Text kept as a list of lines, with the line breaks the editor uses, or null if it's damaged. */
+function readLines(value: unknown): string | null {
+  if (!Array.isArray(value) || !value.every(isString)) return null;
+  return value.join("\n").replace(/\r\n?/g, "\n");
+}
+
 function readName(value: unknown): string | null {
   if (!isString(value)) return null;
   return value.replace(/\s+/g, " ").trim().slice(0, MAX_NAME_LENGTH) || null;
@@ -89,12 +107,13 @@ function readTable(value: unknown): WorkbookTable | null {
 function readQuery(value: unknown): WorkbookQuery | null {
   if (!isFields(value)) return null;
   const name = readName(value.name);
-  const { sql: lines, params = {}, chart } = value;
-  if (!name || !Array.isArray(lines) || !lines.every(isString) || !isStrings(params)) return null;
+  const { params = {}, chart } = value;
   // As the editor breaks lines, so the SQL still matches its chart once it has been there.
-  const sql = lines.join("\n").replace(/\r\n?/g, "\n");
-  if (!sql.trim()) return null;
-  const query = { name, sql, params: usedParams(sql, params) };
+  const sql = readLines(value.sql);
+  const text = readLines(value.text ?? []);
+  if (!name || sql === null || text === null || !isStrings(params)) return null;
+  if (!sql.trim() && !text.trim()) return null;
+  const query = { name, sql, params: usedParams(sql, params), ...(text.trim() && { text }) };
   if (chart === undefined) return query;
   const settings = readChart(chart);
   return settings && { ...query, chart: settings };
@@ -138,5 +157,13 @@ export function parseWorkbook(text: string): Workbook {
   if (queries.length > MAX_QUERIES) {
     throw new Error(`A workbook can hold at most ${MAX_QUERIES} queries.`);
   }
-  return { tables: readAll(file.tables ?? [], "tables", readTable), queries };
+  const title = file.title === undefined ? undefined : readName(file.title);
+  const intro = readLines(file.intro ?? []);
+  if (title === null || intro === null) throw new Error("Its title or introduction is damaged.");
+  return {
+    ...(title && { title }),
+    ...(intro.trim() && { intro }),
+    tables: readAll(file.tables ?? [], "tables", readTable),
+    queries,
+  };
 }

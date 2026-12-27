@@ -4,6 +4,8 @@
 
 export { CleanForm } from "@/features/clean/CleanForm";
 export { ShortcutsDialog } from "@/features/commands/ShortcutsDialog";
+export { NotebookView } from "@/features/notebook/NotebookView";
+export { runNotebook } from "@/features/notebook/notebook-run";
 export { CombineForm } from "@/features/summarise/CombineForm";
 export { TemplatesContent } from "@/features/templates/TemplatesContent";
 export { RerunDialog } from "@/features/workbook/RerunDialog";

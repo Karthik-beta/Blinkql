@@ -113,7 +113,8 @@ test.describe("workbooks", () => {
       "aria-selected",
       "true",
     );
-    await expect(recipient.getByRole("tab")).toHaveCount(2);
+    // In place of the empty tab the workbench starts with.
+    await expect(recipient.getByRole("tab")).toHaveCount(1);
     await expect(editor(recipient)).toHaveText(SQL);
     await expect(recipient.getByText(/^Press .+ to run the query\.$/)).toBeVisible();
     await expect(results(recipient)).toHaveCount(0);

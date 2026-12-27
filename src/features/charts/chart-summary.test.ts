@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ChartData } from "./ChartPanel";
+import type { ChartData } from "./chart-data";
 import type { ChartSpec } from "./chart-sql";
 import { chartSummary, formatValue } from "./chart-summary";
 

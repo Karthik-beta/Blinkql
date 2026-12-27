@@ -1,0 +1,52 @@
+<h2>Show the notebook</h2>
+<p>A notebook shows all your query tabs on one page, in order, with text, charts and results between them. Use one to tell the story of an analysis, then send it as a single report. It's another view of the same tabs, so there's nothing to convert or copy.</p>
+<p>To switch, select <strong>Notebook</strong> or <strong>Query</strong> at the top of the workspace. A workbook that has text in it opens as a notebook.</p>
+
+<h2>Write the text</h2>
+<ul>
+  <li><strong>Title</strong> and <strong>Introduction</strong> go at the top.</li>
+  <li>Each query has a box for text above it, to say what it shows or why it's there.</li>
+</ul>
+<p>Text is plain, and a blank line starts a new paragraph. To end with a closing remark, select <strong>Add a query</strong> and write only its text. The text is kept in your browser with your tabs, and saved in the workbook.</p>
+
+<h2>Build on an earlier query</h2>
+<p>A query can read the result of an earlier tab by the tab's name, as if it were a table. This lets you take an analysis in small steps. For example, on the Shipments sample, name a tab <code>Late</code>:</p>
+<pre><code class="language-sql">SELECT * FROM shipments
+WHERE delivered_date &gt; promised_date</code></pre>
+<p>Then read it in the next tab:</p>
+<pre><code class="language-sql">SELECT carrier, count(*) AS late
+FROM Late
+GROUP BY carrier</code></pre>
+<ul>
+  <li>Put a name with spaces in double quotes, such as <code>FROM "Late shipments"</code>. Autocomplete suggests the names and adds the quotes.</li>
+  <li>Only tabs to the left of the current one count, which are the ones above it in the notebook. If two have the same name, the nearest one is read. Give tabs that build on each other different names.</li>
+  <li>A loaded table with the same name is read instead of the tab. The notebook points this out, and renaming the tab solves it.</li>
+  <li>Both tabs must hold one statement that only reads, such as a <code>SELECT</code>. A <code>CREATE TABLE</code> can't read another tab.</li>
+</ul>
+<p>It works in the Query view too. Blinkql puts the earlier query in front of yours as a <code>WITH</code> clause and runs them as one, so you always get an up-to-date result. A share link holds that whole query.</p>
+
+<h2>Run the notebook</h2>
+<ol>
+  <li>Select <strong>Run all</strong>. The queries run from top to bottom, and a message says which one is running.</li>
+  <li>To stop, press <kbd>Esc</kbd> or select <strong>Cancel</strong>. The results that are complete stay.</li>
+</ol>
+<p>Running a query in the Query view cancels the notebook's run. If a query fails, the run stops there and shows the error under that query. To run a single query, select <strong>Run</strong> beside its name.</p>
+<p>Each result shows its first 100 rows and the full number of rows. If you then change a query, or replace a table it may read, its result is marked <strong>Out of date</strong> until you run it again. Runs in the notebook aren't added to the history. Results aren't kept, so after a reload you see the queries and text and run them again.</p>
+
+<h2>Edit, chart and reorder</h2>
+<ul>
+  <li>To change a query or see its whole result, select <strong>Edit</strong>. It opens in the Query view.</li>
+  <li>To add a chart, open the query in the Query view, run it, select <strong>Chart</strong> and set it up. The notebook draws the last chart you made for each query. If you change the SQL afterwards, set up the chart again.</li>
+  <li>To move a query, use the arrows beside its name. Keep it below the queries it reads.</li>
+</ul>
+
+<h2>Export it as one report</h2>
+<ol>
+  <li>Select <strong>Run all</strong>. The report needs an up-to-date result for every query.</li>
+  <li>Select <strong>Export report</strong>.</li>
+</ol>
+<p>The report is one HTML file that opens in any browser, offline too. It shows the title, introduction and, for each query, its text, its chart and up to 1,000 rows of its result. The SQL is folded away under each result. The file is named like <code>blinkql-notebook-2026-12-27-090503.html</code>.</p>
+<aside class="note"><p>A report holds data from your files, and says so at the top. Check it before you send it.</p></aside>
+
+<h2>Use it again next month</h2>
+<p>Save the notebook with <strong>Save workbook</strong> in the command palette. The workbook holds the queries, text and chart settings, but no rows. Next month, open it, <a href="/docs/share-and-export/">match it to the new file</a>, select <strong>Run all</strong> and export the new report. Read your text again before you send it, because it still describes last month.</p>

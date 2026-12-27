@@ -4,16 +4,21 @@ import {
   addTab,
   canReopenTab,
   closeTab,
+  dismissSaveWarning,
+  getSaveWarning,
   getTabs,
   loadTabs,
   moveTab,
   renameTab,
   reopenClosedTab,
   resetTabs,
+  saveNow,
   selectTab,
+  setNotebook,
   setTabParam,
   setTabSql,
   setWorkbookTables,
+  shiftTab,
   subscribeToTabs,
 } from "./tabs";
 
@@ -86,16 +91,21 @@ describe("query tabs", () => {
     expect(activeTab()).toMatchObject({ sql: "SELECT $a", params: { a: "1" } });
   });
 
-  it("keeps the opened workbooks' tables across a reload, unless they're damaged", async () => {
+  it("keeps the notebook's title and the workbooks' tables across a reload, unless damaged", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const tables = [{ name: "sales", columns: { region: "VARCHAR" } }];
     setWorkbookTables(tables);
+    setNotebook({ title: "November", intro: "What changed." });
     addTab();
     await vi.advanceTimersByTimeAsync(300);
     const stored = JSON.parse(localStorage.getItem(currentKey()) ?? "");
     expect(stored.workbookTables).toEqual(tables);
     await loadTabs();
-    expect(getTabs().workbookTables).toEqual(tables);
+    expect(getTabs()).toMatchObject({
+      workbookTables: tables,
+      title: "November",
+      intro: "What changed.",
+    });
 
     localStorage.setItem(currentKey(), JSON.stringify({ ...stored, workbookTables: [{}] }));
     await loadTabs();
@@ -326,12 +336,89 @@ describe("query tabs", () => {
     expect(getTabs()).toEqual(JSON.parse(legacy));
     expect(localStorage.getItem(KEY)).toBe(legacy);
     expect(localStorage.getItem(currentKey())).toBeNull();
+    expect(getSaveWarning()).toBe("full");
     write.mockRestore();
 
     setTabSql(activeTab().id, "SELECT 42");
     window.dispatchEvent(new Event("pagehide"));
+    expect(getSaveWarning()).toBeNull();
     expect(localStorage.getItem(currentKey())).toContain("SELECT 42");
     expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("moves a tab among the others, as far as either end", () => {
+    addTab();
+    addTab();
+    const names = () => getTabs().tabs.map(({ name }) => name);
+    const id = activeTab().id;
+    shiftTab(id, -1);
+    expect(names()).toEqual(["Query 1", "Query 3", "Query 2"]);
+    shiftTab(id, -5);
+    expect(names()).toEqual(["Query 3", "Query 1", "Query 2"]);
+    expect(activeTab().id).toBe(id);
+    const before = getTabs();
+    shiftTab(id, -1);
+    expect(getTabs()).toBe(before);
+  });
+
+  function edit(sql: string): void {
+    setTabSql(activeTab().id, sql);
+    saveNow();
+  }
+
+  function failWrites(name: string) {
+    return vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("No room", name);
+    });
+  }
+
+  it.each([
+    ["QuotaExceededError", "full"],
+    ["SecurityError", "unavailable"],
+  ])("reports a save that fails with %s until one succeeds", (name, warning) => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeToTabs(listener);
+    const write = failWrites(name);
+    edit("SELECT 1");
+    expect(getSaveWarning()).toBe(warning);
+    // Once for the edit and once for the warning; a repeated failure adds nothing.
+    expect(listener).toHaveBeenCalledTimes(2);
+    edit("SELECT 2");
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    write.mockRestore();
+    edit("SELECT 3");
+    expect(getSaveWarning()).toBeNull();
+    expect(listener).toHaveBeenCalledTimes(5);
+    unsubscribe();
+  });
+
+  it("keeps a dismissed warning hidden until saving has worked and fails again", () => {
+    let write = failWrites("QuotaExceededError");
+    edit("SELECT 1");
+    const listener = vi.fn();
+    const unsubscribe = subscribeToTabs(listener);
+    dismissSaveWarning();
+    unsubscribe();
+    expect(listener).toHaveBeenCalledOnce();
+    expect(getSaveWarning()).toBeNull();
+    edit("SELECT 2");
+    expect(getSaveWarning()).toBeNull();
+
+    write.mockRestore();
+    edit("SELECT 3");
+    write = failWrites("QuotaExceededError");
+    edit("SELECT 4");
+    expect(getSaveWarning()).toBe("full");
+    write.mockRestore();
+  });
+
+  it("clears the save warning on reset", () => {
+    const write = failWrites("QuotaExceededError");
+    edit("SELECT 1");
+    resetTabs();
+    expect(getSaveWarning()).toBeNull();
+    write.mockRestore();
   });
 
   it("copies the latest saved set into a new window and keeps only the ten newest", async () => {
@@ -427,6 +514,7 @@ describe("query tabs", () => {
     setTabSql(activeTab().id, "SELECT 2");
     expect(activeTab().sql).toBe("SELECT 2");
     window.dispatchEvent(new Event("pagehide"));
+    await vi.waitFor(() => expect(getSaveWarning()).toBe("unavailable"));
     expect(localStorage.getItem(key)).toBe(saved);
     expect(Object.keys(localStorage)).toEqual([key]);
 

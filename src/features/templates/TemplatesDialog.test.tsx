@@ -24,7 +24,10 @@ const catalog = vi.hoisted(() => {
   };
 });
 vi.mock("@/features/catalog/catalog", () => catalog);
-const queryRun = vi.hoisted(() => ({ runQuery: vi.fn(async (_sql: string) => {}) }));
+const queryRun = vi.hoisted(() => ({
+  subscribeToQueryRun: vi.fn(),
+  runQuery: vi.fn(async (_sql: string) => {}),
+}));
 vi.mock("@/features/results/query-run", () => queryRun);
 const samples = vi.hoisted(() => ({ samples: [], loadSample: vi.fn(async (_name: string) => {}) }));
 vi.mock("@/features/samples/samples", () => samples);

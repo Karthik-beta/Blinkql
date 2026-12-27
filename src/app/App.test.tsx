@@ -5,6 +5,7 @@ import type { EngineStatus } from "@/engine/engine";
 import { setChartPreset } from "@/features/charts/chart-preset";
 import { activeTab, resetTabs, setTabSql } from "@/features/editor/tabs";
 import { findSqlEditor } from "@/features/editor/test-utils";
+import { showQuery } from "@/features/notebook/view";
 import { resetQueryRun, runQuery } from "@/features/results/query-run";
 import { endTour } from "@/features/tour/tour-step";
 import { serializeWorkbook } from "@/features/workbook/workbook";
@@ -49,6 +50,7 @@ describe("App shell", () => {
   });
 
   afterEach(() => {
+    showQuery();
     performance.clearMarks();
   });
 
@@ -162,6 +164,19 @@ describe("App shell", () => {
     act(() => setChartPreset(null));
   });
 
+  it("switches to the notebook and back, and shows the results of a query run meanwhile", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Notebook" }));
+    // It loads on demand, which can take a while the first time.
+    await screen.findByRole("region", { name: "Notebook" }, { timeout: 10_000 });
+    expect(screen.queryByRole("region", { name: "Query" })).toBeNull();
+
+    act(() => void runQuery("SELECT 1"));
+    expect(screen.getByRole("region", { name: "Query" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Notebook" })).toBeNull();
+    act(() => resetQueryRun());
+  }, 15_000);
+
   it("reaches every core action from the command palette", async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -177,6 +192,9 @@ describe("App shell", () => {
       "Close query tab",
       "Next query tabAlt+Page Down",
       "Previous query tabAlt+Page Up",
+      "Show notebook",
+      "Show query view",
+      "Run the whole notebook",
       "Show table",
       "Show chart",
       "Export as CSV",
@@ -220,6 +238,7 @@ describe("App shell", () => {
       "Close query tab",
       "Next query tabAlt+Page Down",
       "Previous query tabAlt+Page Up",
+      "Run the whole notebook",
       "Export as CSV",
       "Export as Parquet",
       "Export as Excel",
