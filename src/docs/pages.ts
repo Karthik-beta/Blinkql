@@ -57,6 +57,13 @@ export const docsPages: readonly DocsPage[] = [
   },
   {
     section: "Guides",
+    slug: "notebooks",
+    title: "Notebooks",
+    description:
+      "Put your queries on one page with text, charts and results, build each step on the one before, and export it all as one report.",
+  },
+  {
+    section: "Guides",
     slug: "share-and-export",
     title: "Share and export",
     description:

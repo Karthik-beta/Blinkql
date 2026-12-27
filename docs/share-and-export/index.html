@@ -1,14 +1,15 @@
 <h2>Choose what to hand over</h2>
-<p>Every way out of the workbench except a workbook and its link uses the query you ran last, once it has finished without an error. While a query runs, or after one fails, the export buttons and <strong>Share</strong> are unavailable. Pick by what the other person needs and what they should see.</p>
+<p>Every way out of the workbench except a notebook report, a workbook and its link uses the query you ran last, once it has finished without an error. While a query runs, or after one fails, the export buttons and <strong>Share</strong> are unavailable. Pick by what the other person needs and what they should see.</p>
 <table>
   <thead><tr><th scope="col">What you make</th><th scope="col">What it holds</th><th scope="col">Holds data</th></tr></thead>
   <tbody>
     <tr><td>CSV, Parquet, Excel or JSON file</td><td>Every row of the result</td><td>Yes</td></tr>
     <tr><td>HTML report</td><td>The query, the chart on screen and up to 1,000 rows</td><td>Yes</td></tr>
+    <tr><td>Notebook report</td><td>Every query with its text, chart and up to 1,000 rows</td><td>Yes</td></tr>
     <tr><td>PNG image</td><td>The chart on screen</td><td>What the chart shows</td></tr>
     <tr><td>Copied cells</td><td>The cells you selected</td><td>Yes</td></tr>
     <tr><td>Share link</td><td>The query and the chart's settings</td><td>No</td></tr>
-    <tr><td>Workbook</td><td>The queries in all your tabs, with their parameter values and chart settings</td><td>No</td></tr>
+    <tr><td>Workbook</td><td>The queries in all your tabs, with their text, parameter values and chart settings</td><td>No</td></tr>
     <tr><td>Workbook link</td><td>The same as a workbook, in a link</td><td>No</td></tr>
   </tbody>
 </table>
@@ -43,6 +44,7 @@
   <li>Select <strong>HTML report</strong>.</li>
 </ol>
 <p>The report is titled "Blinkql report" and says when it was made and how many rows the result has. It shows the query, the chart if one was on screen, and the first 1,000 rows of the result. A longer result is labelled, for example "Result: first 1,000 of 2,500 rows". The chart is drawn in light and dark colours, and the report shows the one that matches the reader's setting. It prints in light colours. The file is named like <code>blinkql-report-2026-10-25-090503.html</code>.</p>
+<p>To put several queries and your own text in one report, use a <a href="/docs/notebooks/">notebook</a>.</p>
 <aside class="note"><p>A report holds data from your file. Check its rows before you send it.</p></aside>
 
 <h2>Copy cells and queries</h2>
@@ -65,10 +67,10 @@
 <p>A workbook is a <code>.blinkql</code> file that holds the queries in all your tabs. Use one to keep an analysis, or to give a colleague more than one query. It's plain text, so you can read it in any text editor and keep it in version control.</p>
 <ol>
   <li>Open the command palette with <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) and choose <strong>Save workbook</strong>. The browser downloads a file named like <code>blinkql-workbook-2026-10-25-090503.blinkql</code>.</li>
-  <li>To open it again, choose <strong>Open workbook</strong> in the command palette, or drop the file anywhere on the workbench. Each query opens in a new tab, and the tabs you already have stay as they are.</li>
+  <li>To open it again, choose <strong>Open workbook</strong> in the command palette, or drop the file anywhere on the workbench. Each query opens in a new tab, and the tabs you already have stay as they are. If you already have a notebook title, it stays, and the workbook's title and introduction go above its first query.</li>
   <li>Load the files the queries read, then select <strong>Run</strong> in each tab. Nothing runs by itself.</li>
 </ol>
-<p>For each tab with SQL in it, a workbook holds the tab's name, the query, the values in its parameter boxes and the settings of the last chart drawn from that query. It also lists the names and column types of the imported tables the queries mention. It holds no rows, but values written into a query or typed into a parameter box are part of it. Chart settings can include a result column's name, which after a <code>PIVOT</code> can be a value from your data. Read the file before you send it.</p>
+<p>A workbook holds the notebook's title and introduction and, for each tab with SQL or text in it, the tab's name, its text, the query, the values in its parameter boxes and the settings of the last chart drawn from that query. It also lists the names and column types of the imported tables the queries mention. It holds no rows, but values written into a query or typed into a parameter box are part of it. Chart settings can include a result column's name, which after a <code>PIVOT</code> can be a value from your data. Read the file before you send it.</p>
 <p>A workbook can hold up to 100 queries and 256 KB. If a query from a workbook, a workbook link or a share link reads files or web addresses, or changes settings, the workbench asks before it runs, because such a query could send data from your tables to another website. Run it only if you trust whoever wrote it.</p>
 
 <h3>Share a workbook as a link</h3>
@@ -77,7 +79,7 @@
   <li>Open the command palette and choose <strong>Share workbook</strong>.</li>
   <li>Select <strong>Copy link</strong>.</li>
 </ol>
-<p>The link holds what the workbook file would: the queries in your tabs, their names and parameter values, chart settings, and the names and column types of the tables they mention. It holds no rows or results. Anyone with the link can read all of it, including values written into the queries and any in the chart settings.</p>
+<p>The link holds what the workbook file would: the queries in your tabs, their names, text and parameter values, chart settings, and the names and column types of the tables they mention. It holds no rows or results. Anyone with the link can read all of it, including values written into the queries and any in the chart settings.</p>
 <p>A link can be up to 8,000 characters. For longer workbooks the dialog offers <strong>Download workbook</strong> instead. Opening a link adds each query in a new tab, keeps the tabs already there and runs nothing. A link that's been cut short or changed opens nothing, and the workbench says why.</p>
 
 <h3>Re-run a workbook on a new file</h3>

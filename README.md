@@ -43,6 +43,7 @@ It's built for the exports teams live with, such as online-shop orders, website 
 - **Run analysis templates**: revenue by month, conversion funnel, and monthly recurring revenue and churn; two-file reconciliation and data-quality checks for any export; on-time delivery, lead time and cost per kg for logistics; and OEE, downtime Pareto, MTTR and MTBF, output by shift and reject rate for factory data. Each maps itself to your columns, and you can adjust the mapping. See [Use Cases](https://github.com/Karthik-beta/Blinkql/wiki/Use-Cases) for examples.
 - **Learn on sample data**: an online shop's orders, website events and software subscriptions, plus shipments and a factory's week, all made up and generated in the browser, and a three-step tour that takes you from sample data to a chart.
 - **Work from the keyboard** with the command palette (Ctrl+K, or ⌘K on a Mac) and a keyboard shortcut reference.
+- **Tell the whole story in a notebook**: your queries on one page with text, charts and results, each able to build on the one before. Run them in order, then export one HTML report.
 - **Share a query** as a link that carries the SQL and chart settings, never the data.
 - **Work offline** once the app has loaded.
 - **Use it by keyboard or screen reader**: the workbench targets WCAG 2.2 AA, with automated accessibility checks in light and dark themes, and the theme follows your system's setting.
