@@ -10,7 +10,7 @@ SELECT * FROM orders WHERE region = $region
 ),
 -- Trim spaces: city
 step_1 AS (
-  SELECT * REPLACE (trim(city) AS city)
+  SELECT * REPLACE (trim(CAST(city AS VARCHAR)) AS city)
   FROM step_0
 )
 SELECT * FROM step_1`;
@@ -27,7 +27,7 @@ describe("addStep", () => {
         `,
 -- Change case: city
 step_2 AS (
-  SELECT * REPLACE (upper(city) AS city)
+  SELECT * REPLACE (upper(CAST(city AS VARCHAR)) AS city)
   FROM step_1
 )
 SELECT * FROM step_2`,

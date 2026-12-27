@@ -43,9 +43,15 @@ function describe(cleanUp: CleanUp, preview: Preview | null): string {
     case "split":
       return `Found “${cleanUp.at}” in ${of}. The most parts in one value is ${count.format(Number(row.most_parts))}.`;
     case "type": {
-      if (affected === 0) return "Every value can be converted.";
-      const examples = [...((row.examples as Iterable<string> | null) ?? [])];
-      return `${of} can't be converted and will become NULL, such as ${examples.map((value) => `“${value}”`).join(", ")}.`;
+      const such = (examples: unknown) =>
+        `such as ${[...((examples as Iterable<string> | null) ?? [])].map((value) => `“${value}”`).join(", ")}`;
+      const failed =
+        affected === 0
+          ? "Every value can be converted."
+          : `${of} can't be converted and will become NULL, ${such(row.examples)}.`;
+      const lossy = Number(row.lossy ?? 0);
+      if (lossy === 0) return failed;
+      return `${failed} ${count.format(lossy)} of ${formatRows(total)} will lose digits or leading zeros, ${such(row.lossy_examples)}. Leave codes and long numbers as text.`;
     }
     case "duplicates":
       return `${formatRows(affected)} will be removed, leaving ${formatRows(total - affected)}.`;

@@ -118,6 +118,26 @@ describe("CleanForm", () => {
     expect(engine.query.mock.lastCall?.[0]).toContain("%d/%m/%Y");
   });
 
+  it("warns about numbers that would lose digits or leading zeros", async () => {
+    engine.query.mockResolvedValue({
+      toArray: () => [{ total: 5n, affected: 0n, lossy: 2n, lossy_examples: ["00123"] }],
+    });
+    const user = await open("SELECT * FROM t");
+    await user.selectOptions(screen.getByLabelText("What to do"), "Change type");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Every value can be converted. 2 of 5 rows will lose digits or leading zeros, such as “00123”. Leave codes and long numbers as text.",
+    );
+  });
+
+  it("keeps the first duplicate as the grid is sorted", async () => {
+    const user = await open("SELECT * FROM t");
+    act(() => setGridView({ ...getGridView(), sort: { column: "city", direction: "desc" } }));
+    await user.selectOptions(screen.getByLabelText("What to do"), "Remove duplicate rows");
+    await user.selectOptions(screen.getByLabelText("Duplicates have"), "the same city");
+    await user.click(screen.getByRole("button", { name: "Add step" }));
+    expect(getGridView().sql).toContain("row_number() OVER (ORDER BY city DESC)");
+  });
+
   it("offers only what fits the column, and says what's missing", async () => {
     const user = await open("SELECT * FROM t", new Float64());
     const kinds = screen.getByLabelText("What to do");
