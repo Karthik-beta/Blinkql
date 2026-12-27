@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.10.0...blinkql-v2.0.0) (2026-12-27)
+
+
+### Features
+
+* **results:** clean up columns and compare two tables or results ([#342](https://github.com/Karthik-beta/Blinkql/issues/342)) ([827bdb9](https://github.com/Karthik-beta/Blinkql/commit/827bdb96f020e2f845d2f579965a8396b9fc8cd3))
+
 ## [1.10.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.9.0...blinkql-v1.10.0) (2026-12-27)
 
 
