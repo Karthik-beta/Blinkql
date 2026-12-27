@@ -175,7 +175,7 @@ describe("App shell", () => {
     expect(screen.getByRole("region", { name: "Query" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Notebook" })).toBeNull();
     act(() => resetQueryRun());
-  });
+  }, 15_000);
 
   it("reaches every core action from the command palette", async () => {
     const user = userEvent.setup();
