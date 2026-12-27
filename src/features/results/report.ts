@@ -1,5 +1,5 @@
 // An analysis as one HTML file to hand to someone: the SQL, the chart and the first rows of the
-// result. It loads nothing from elsewhere (its Content Security Policy allows inline styles and
+// result, for one query or a whole notebook. It loads nothing from elsewhere (its Content Security Policy allows inline styles and
 // data: images only), so it reads the same offline, in any browser.
 import type { ChartPicture } from "@/features/charts/chart-settings";
 import { formatRows } from "./format";
@@ -7,10 +7,8 @@ import { formatRows } from "./format";
 /** The most rows a report shows; the rest are only counted. */
 export const REPORT_ROWS = 1_000;
 
-/** What a report shows, already formatted as text. */
-export type Report = {
-  title: string;
-  createdAt: Date;
+/** A query and its result as a report shows them, already formatted as text. */
+export type ReportSection = {
   sql: string;
   /** Numeric columns line up on the right, as in the workbench. */
   columns: readonly { name: string; numeric: boolean }[];
@@ -18,8 +16,23 @@ export type Report = {
   rows: readonly (readonly (string | null)[])[];
   /** How many rows the whole result has. */
   rowCount: number;
-  /** The chart on screen when the report was made, if one was. */
+  /** The result's chart, if it has one. */
   chart: ChartPicture | null;
+};
+
+/** One query's report; its chart is the one on screen when it was made. */
+export type Report = ReportSection & { title: string; createdAt: Date };
+
+export type NotebookReport = {
+  title: string;
+  intro: string;
+  createdAt: Date;
+  sections: readonly {
+    name: string;
+    text: string;
+    /** Null for one that's only text. */
+    query: ReportSection | null;
+  }[];
 };
 
 const ESCAPES: Record<string, string> = {
@@ -79,7 +92,11 @@ pre {
   border: 1px solid var(--border);
   border-radius: 0.375rem;
 }
-figure { margin: 0; }
+.text { max-width: 45rem; white-space: pre-line; }
+section { margin-top: 2rem; }
+details { margin-top: 0.5rem; }
+summary { color: var(--muted-foreground); }
+figure { margin: 0 0 0.75rem; }
 img { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); }
 img.dark { display: none; }
 @media screen and (prefers-color-scheme: dark) {
@@ -116,7 +133,8 @@ function caption(shown: number, rowCount: number): string {
     : `Result: ${formatRows(rowCount)}`;
 }
 
-function tableHtml({ columns, rows, rowCount }: Report): string {
+/** The result as a table. `label` is the attribute that names it to screen readers. */
+function tableHtml({ columns, rows, rowCount }: ReportSection, label: string): string {
   const shown = rows.slice(0, REPORT_ROWS);
   const head = columns.map(
     ({ name, numeric }) =>
@@ -131,7 +149,7 @@ function tableHtml({ columns, rows, rowCount }: Report): string {
     return `<tr>${cells.join("")}</tr>`;
   });
   // A wide table scrolls on its own, so the region takes focus for the keyboard to scroll it.
-  return `<div class="table" role="region" aria-labelledby="result" tabindex="0">
+  return `<div class="table" role="region" ${label} tabindex="0">
 <table>
 <caption>${escapeHtml(caption(shown.length, rowCount))}</caption>
 <thead><tr>${head.join("")}</tr></thead>
@@ -142,18 +160,26 @@ ${body.join("\n")}
 </div>`;
 }
 
-/** The report as a complete HTML document. */
-export function reportHtml(report: Report): string {
-  const { title, createdAt, sql, rowCount, chart } = report;
-  // The chart in both themes; the style shows the one that matches the page's colours.
-  const chartSection = chart
-    ? `<h2>Chart</h2>
-<figure>
-<img class="light" src="${escapeHtml(chart.light)}" alt="${escapeHtml(chart.description)}">
-<img class="dark" src="${escapeHtml(chart.dark)}" alt="${escapeHtml(chart.description)}">
+/** The chart in both themes; the style shows the one that matches the page's colours. */
+function figureHtml({ light, dark, description }: ChartPicture): string {
+  return `<figure>
+<img class="light" src="${escapeHtml(light)}" alt="${escapeHtml(description)}">
+<img class="dark" src="${escapeHtml(dark)}" alt="${escapeHtml(description)}">
 </figure>
-`
-    : "";
+`;
+}
+
+/** `text` with a paragraph for each part between blank lines. */
+function paragraphsHtml(text: string): string {
+  return text
+    .split(/\n\s*\n/)
+    .filter((part) => part.trim())
+    .map((part) => `<p class="text">${escapeHtml(part.trim())}</p>\n`)
+    .join("");
+}
+
+/** A complete HTML document. `note` and `main` are HTML. */
+function pageHtml(title: string, createdAt: Date, note: string, main: string): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -166,16 +192,44 @@ export function reportHtml(report: Report): string {
 <body>
 <header>
 <h1>${escapeHtml(title)}</h1>
-<p>Made on <time datetime="${createdAt.toISOString()}">${escapeHtml(longDate.format(createdAt))}</time> · ${escapeHtml(formatRows(rowCount))}</p>
+<p>Made on <time datetime="${createdAt.toISOString()}">${escapeHtml(longDate.format(createdAt))}</time> · ${note}</p>
 </header>
 <main>
-<h2>Query</h2>
-<pre><code>${escapeHtml(sql)}</code></pre>
-${chartSection}<h2 id="result">Result</h2>
-${tableHtml(report)}
+${main}
 </main>
 <footer>Made with <a href="https://blinkql.karthik.nz">Blinkql</a></footer>
 </body>
 </html>
 `;
+}
+
+/** One query's report. */
+export function reportHtml(report: Report): string {
+  const { title, createdAt, sql, rowCount, chart } = report;
+  return pageHtml(
+    title,
+    createdAt,
+    escapeHtml(formatRows(rowCount)),
+    `<h2>Query</h2>
+<pre><code>${escapeHtml(sql)}</code></pre>
+${chart ? `<h2>Chart</h2>\n${figureHtml(chart)}` : ""}<h2 id="result">Result</h2>
+${tableHtml(report, 'aria-labelledby="result"')}`,
+  );
+}
+
+/** A whole notebook's report: each query's text, chart and first rows, with its SQL folded away. */
+export function notebookHtml({ title, intro, createdAt, sections }: NotebookReport): string {
+  const main = sections.map(({ name, text, query }) => {
+    if (!query) return `<section>\n${paragraphsHtml(text)}</section>`;
+    return `<section>
+<h2>${escapeHtml(name)}</h2>
+${paragraphsHtml(text)}${query.chart ? figureHtml(query.chart) : ""}${tableHtml(query, `aria-label="Result of ${escapeHtml(name)}"`)}
+<details>
+<summary>SQL</summary>
+<pre><code>${escapeHtml(query.sql)}</code></pre>
+</details>
+</section>`;
+  });
+  const note = "This report contains data from the results.";
+  return pageHtml(title, createdAt, note, `${paragraphsHtml(intro)}${main.join("\n")}`);
 }

@@ -1,9 +1,12 @@
-import { ArrowDown, ArrowUp, Pencil, Play, Plus, Square } from "lucide-react";
-import { memo, useId, useState, useSyncExternalStore } from "react";
+import { ArrowDown, ArrowUp, FileDown, Pencil, Play, Plus, Square } from "lucide-react";
+import { memo, useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { getCatalog, subscribeToCatalog } from "@/features/catalog/catalog";
 import { nameKey } from "@/features/catalog/formats";
+import { ChartCanvas } from "@/features/charts/ChartCanvas";
+import { type ChartData, loadChart, specFor } from "@/features/charts/chart-data";
+import type { ChartSettings } from "@/features/charts/chart-settings";
 import { focusEditor } from "@/features/editor/insert";
 import { QueryParams } from "@/features/editor/QueryParams";
 import {
@@ -18,9 +21,10 @@ import {
 } from "@/features/editor/tabs";
 import { displayFor, isNumeric, resultColumns } from "@/features/results/cells";
 import { ErrorPanel } from "@/features/results/ErrorPanel";
-import { errorInOwnSql } from "@/features/results/engine-error";
+import { describeFailure, errorInOwnSql } from "@/features/results/engine-error";
 import { formatDuration, formatRows } from "@/features/results/format";
 import { useEscape } from "@/lib/use-escape";
+import { canExportNotebook, chartOf, exportNotebook } from "./notebook-report";
 import {
   type CellResult,
   cancelNotebook,
@@ -131,6 +135,32 @@ const ResultPreview = memo(function ResultPreview({
   );
 });
 
+/** The chart last drawn for the query in the query view, drawn from this result. */
+function CellChart({ result, settings }: { result: Done; settings: ChartSettings }) {
+  const [chart, setChart] = useState<ChartData | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const spec = useMemo(
+    () => specFor(settings, resultColumns(result.table)),
+    [settings, result.table],
+  );
+  useEffect(() => {
+    setChart(null);
+    setProblem(spec ? null : "The result no longer has the chart's columns.");
+    if (!spec) return;
+    let isLatest = true;
+    loadChart(result.sql, spec).then(
+      (chart) => isLatest && setChart(chart),
+      (cause: unknown) => isLatest && setProblem(describeFailure(cause).title),
+    );
+    return () => {
+      isLatest = false;
+    };
+  }, [result, spec]);
+  if (problem) return <p className="border-b px-3 py-1.5 text-xs">No chart: {problem}</p>;
+  // Holds the chart's space while it's computed, so what follows doesn't move.
+  return <div className="flex h-72 flex-col border-b">{chart && <ChartCanvas data={chart} />}</div>;
+}
+
 function CellOutput({ result, tab }: { result: CellResult | undefined; tab: QueryTab }) {
   if (!result) return <p className="px-3 py-1.5 text-muted-foreground text-xs">Not run yet.</p>;
   if (result.state === "running") {
@@ -140,13 +170,16 @@ function CellOutput({ result, tab }: { result: CellResult | undefined; tab: Quer
     const { sql, own } = result.query;
     return <ErrorPanel {...errorInOwnSql(result.error, sql, own)} />;
   }
+  const isUpToDate = isCurrent(result, tab);
+  const chart = chartOf(tab);
   return (
     <>
-      {!isCurrent(result, tab) && (
+      {!isUpToDate && (
         <p className="border-b px-3 py-1.5 text-xs">
           Out of date: the query or its data has changed since this result.
         </p>
       )}
+      {isUpToDate && chart && <CellChart result={result} settings={chart} />}
       <ResultPreview result={result} name={tab.name} />
     </>
   );
@@ -279,6 +312,7 @@ export function NotebookView() {
   );
   const { tables, created } = useSyncExternalStore(subscribeToCatalog, getCatalog);
   const [moved, setMoved] = useState("");
+  const [exported, setExported] = useState("");
   const tableKeys = new Set([...tables, ...created].map(({ name }) => nameKey(name)));
 
   useEscape(running, cancelNotebook);
@@ -306,6 +340,25 @@ export function NotebookView() {
         <p aria-live="polite" className="sr-only">
           {moved}
         </p>
+        <p aria-live="polite" className="ml-auto text-xs">
+          {exported}
+        </p>
+        <Button
+          variant="outline"
+          focusableWhenDisabled
+          disabled={!canExportNotebook()}
+          title="Everything above as one HTML file. Run all first."
+          onClick={() =>
+            void exportNotebook().then(
+              (name) => setExported(`Exported ${name}.`),
+              (cause: unknown) =>
+                setExported(`Not exported. ${cause instanceof Error ? cause.message : cause}`),
+            )
+          }
+        >
+          <FileDown data-icon="inline-start" aria-hidden />
+          Export report
+        </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-5xl flex-col gap-6 px-3 py-4">

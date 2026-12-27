@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
@@ -20,6 +21,7 @@ const notebook = {
       name: "By shop",
       text: ["Shop 2 leads."],
       sql: ["SELECT shop, sum(total)::INT AS total FROM Sales GROUP BY shop ORDER BY shop"],
+      chart: { type: "bar", x: "shop", y: "total", aggregate: "sum" },
     },
     { name: "Best", sql: ['SELECT max(total) AS best FROM "By shop"'] },
   ],
@@ -61,6 +63,35 @@ test.describe("notebook", () => {
       "Best",
       "By shop",
     ]);
+  });
+
+  test("draws a query's chart and exports the whole notebook as one report", async ({
+    page,
+    context,
+  }) => {
+    await openNotebook(page);
+    await page.getByRole("button", { name: "Run all" }).click();
+    await expect(
+      page.getByRole("img", { name: /^Bar chart of sum\(total\) by shop/ }),
+    ).toBeVisible();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export report" }).click();
+    const html = await readFile(await (await download).path(), "utf8");
+
+    const report = await context.newPage();
+    await report.setContent(html);
+    await expect(report.getByRole("heading", { level: 1 })).toHaveText("November");
+    await expect(report.getByRole("heading", { level: 2 })).toHaveText([
+      "Sales",
+      "By shop",
+      "Best",
+    ]);
+    await expect(report.getByText("Shop 2 leads.")).toBeVisible();
+    await expect(report.getByText("Result: first 1,000 of 3,000 rows")).toBeVisible();
+    const chart = report.getByRole("img", { name: /^Bar chart of sum\(total\) by shop/ });
+    await expect(chart).toHaveJSProperty("naturalWidth", 1920);
+    const { violations } = await new AxeBuilder({ page: report }).analyze();
+    expect(violations).toEqual([]);
   });
 
   test("has no accessibility violations, also on a phone", async ({ page, makeAxeBuilder }) => {

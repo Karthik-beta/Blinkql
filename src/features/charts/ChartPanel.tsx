@@ -1,24 +1,10 @@
 // A chart of the last query's result. Its points are computed by the engine (chart-sql.ts) and
 // drawn by ECharts, which loads the first time a chart is drawn.
-import type { Table } from "apache-arrow";
-import {
-  type RefObject,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
-import { query } from "@/engine/engine";
 import { completeQuery } from "@/features/editor/earlier-queries";
 import { activeTab, getTabs, updateTab } from "@/features/editor/tabs";
-import {
-  describeError,
-  type ErrorDescription,
-  parseEngineError,
-} from "@/features/results/engine-error";
+import { describeFailure, type ErrorDescription } from "@/features/results/engine-error";
 import { download, exportFileName } from "@/features/results/export";
 import { getGridView } from "@/features/results/grid-view";
 import { getQueryRun, subscribeToQueryRun } from "@/features/results/query-run";
@@ -28,6 +14,8 @@ import {
   readCell,
   subscribeToResult,
 } from "@/features/results/result-store";
+import { ChartCanvas } from "./ChartCanvas";
+import { type ChartData, loadChart } from "./chart-data";
 import { getChartPreset, subscribeToChartPreset } from "./chart-preset";
 import {
   type ChartPicture,
@@ -41,63 +29,10 @@ import {
   type ChartSpec,
   type ChartType,
   chartLabel,
-  chartSql,
   columnKind,
-  downsampling,
-  LINE_POINTS,
-  lineSeriesSql,
   measureName,
 } from "./chart-sql";
-import { chartSummary, formatValue } from "./chart-summary";
-import { lttb } from "./lttb";
-
-/** A chart's points, as its query returned them (see chartSql). */
-export type ChartData = {
-  spec: ChartSpec;
-  /** The chart's accessible name: what it shows, then a summary of its data. */
-  label: string;
-  rows: {
-    x: (string | number | null)[];
-    y: (number | null)[];
-    xEnd: (number | null)[];
-    cumulative: (number | null)[];
-  };
-  /** When the spec was chosen (a `performance.now()` time), for the chart-render measure. */
-  startedAt: number;
-};
-
-/** Read once: switching strategy means reloading the page with another `?downsample=`. */
-const DOWNSAMPLING = downsampling(location.search);
-
-/** Whether `spec` is a line chart whose points are fetched one per row and reduced here. */
-function downsamplesHere(spec: ChartSpec): boolean {
-  return (
-    DOWNSAMPLING === "client" &&
-    spec.type === "line" &&
-    spec.y !== null &&
-    spec.aggregate !== "count"
-  );
-}
-
-/** `spec`'s chart, from the engine's query and, when it downsamples here, LTTB. */
-async function chartRows(source: string, spec: ChartSpec): Promise<ChartData["rows"]> {
-  if (downsamplesHere(spec)) {
-    const table = await query(lineSeriesSql(source, spec));
-    const { x, y } = lttb(
-      table.getChild("x")?.toArray() ?? [],
-      table.getChild("y")?.toArray() ?? [],
-      LINE_POINTS,
-    );
-    return { x, y, xEnd: [], cumulative: [] };
-  }
-  const table = await query(chartSql(source, spec));
-  return {
-    x: column(table, "x"),
-    y: column(table, "y"),
-    xEnd: column(table, "x_end"),
-    cumulative: column(table, "cumulative_pct"),
-  };
-}
+import { formatValue } from "./chart-summary";
 
 const CHART_TYPES: { value: ChartType; label: string }[] = [
   { value: "bar", label: "Bar" },
@@ -143,10 +78,6 @@ function groupedBy(result: Result, name: string): boolean {
   return true;
 }
 
-function column<T>(table: Table, name: string): T[] {
-  return Array.from(table.getChild(name) ?? []) as T[];
-}
-
 function Select({
   label,
   value,
@@ -178,21 +109,6 @@ function Select({
       </select>
     </span>
   );
-}
-
-function ChartCanvas({ data, ref }: { data: ChartData; ref: RefObject<HTMLDivElement | null> }) {
-  useEffect(() => {
-    let cleanUp: (() => void) | undefined;
-    let removed = false;
-    void import("./draw-chart").then(({ drawChart }) => {
-      if (!removed && ref.current) cleanUp = drawChart(ref.current, data);
-    });
-    return () => {
-      removed = true;
-      cleanUp?.();
-    };
-  }, [data, ref]);
-  return <div ref={ref} className="min-h-0 flex-1" />;
 }
 
 /** The chart's points as a table, for those who can't see the canvas. */
@@ -332,23 +248,16 @@ export function ChartPanel() {
       return;
     }
     let current = true;
-    const startedAt = performance.now();
-    chartRows(source, spec).then(
-      (rows) => {
+    loadChart(source, spec).then(
+      (chart) => {
         if (!current) return;
         setError(null);
-        setChart({
-          spec,
-          label: `${chartLabel(spec)}, ${chartSummary({ spec, rows })}`,
-          rows,
-          startedAt,
-        });
+        setChart(chart);
       },
       (failure: unknown) => {
         if (!current) return;
         setChart(null);
-        const problem = failure instanceof Error ? failure : new Error(String(failure));
-        setError(describeError(parseEngineError(problem, "")));
+        setError(describeFailure(failure));
       },
     );
     return () => {

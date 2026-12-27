@@ -285,3 +285,9 @@ export function errorInOwnSql(
     isOwn: true,
   };
 }
+
+/** What went wrong in `cause`, whatever was thrown, for an error shown without its SQL. */
+export function describeFailure(cause: unknown): ErrorDescription {
+  const error = cause instanceof Error ? cause : new Error(String(cause));
+  return describeError(parseEngineError(error, ""));
+}

@@ -1,9 +1,16 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { tableFromArrays } from "apache-arrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { importFiles, resetCatalog } from "@/features/catalog/catalog";
-import { activeTab, addTabs, getTabs, resetTabs, setTabSql } from "@/features/editor/tabs";
+import { createView, importFiles, resetCatalog } from "@/features/catalog/catalog";
+import {
+  activeTab,
+  addTabs,
+  getTabs,
+  resetTabs,
+  setTabSql,
+  updateTab,
+} from "@/features/editor/tabs";
 import { streamOf } from "@/features/results/test-utils";
 import { NotebookView } from "./NotebookView";
 import { cancelNotebook, getNotebookRun, runNotebook } from "./notebook-run";
@@ -16,6 +23,11 @@ const engine = vi.hoisted(() => ({
   streamQuery: vi.fn(),
 }));
 vi.mock("@/engine/engine", () => engine);
+const draw = vi.hoisted(() => ({
+  drawChart: vi.fn(() => () => {}),
+  chartPicture: vi.fn(() => ({ light: "data:light", dark: "data:dark", description: "A chart" })),
+}));
+vi.mock("@/features/charts/draw-chart", () => draw);
 
 const numbers = (count: number) =>
   streamOf(tableFromArrays({ n: Int32Array.from({ length: count }, (_, i) => i) }));
@@ -119,6 +131,27 @@ describe("notebook", () => {
     expect(await screen.findAllByText(/^Out of date/)).toHaveLength(2);
   });
 
+  it("says when a view a result read was replaced, but not after its own run's changes", async () => {
+    const made = ["sales", "made"].map((name) => ({
+      table_catalog: "memory",
+      table_schema: "main",
+      table_name: name,
+      table_type: "VIEW",
+      column_name: "n",
+      data_type: "INTEGER",
+    }));
+    engine.query.mockResolvedValue({ toArray: () => made });
+    await createView("sales", "FROM november");
+    open(["First", "FROM sales"], ["Make", "CREATE TABLE made AS SELECT 1"]);
+    render(<NotebookView />);
+    await userEvent.click(screen.getByRole("button", { name: "Run all" }));
+    await screen.findByText(/^Ran 2/);
+    expect(screen.queryByText(/^Out of date/)).toBeNull();
+
+    await act(() => createView("sales", "FROM december"));
+    expect(await screen.findAllByText(/^Out of date/)).toHaveLength(1);
+  });
+
   it("runs nothing when a query someone else shared is declined, wherever it is", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const web = "FROM read_csv('https://a.example/')";
@@ -178,6 +211,56 @@ describe("notebook", () => {
     open(["Sales", "SELECT 1"]);
     render(<NotebookView />);
     expect(screen.getByText(/^A loaded table is also called Sales/)).toBeInTheDocument();
+  });
+
+  const points = tableFromArrays({ x: ["a", "b"], y: [1, 2] });
+
+  it("draws the chart kept with a query, from its result", async () => {
+    engine.query.mockResolvedValue(points);
+    open(["A", "FROM t"], ["B", "FROM u"]);
+    const [a, b] = getTabs().tabs;
+    updateTab(a?.id ?? "", { chart: { sql: "FROM t", type: "bar", x: "n", aggregate: "count" } });
+    updateTab(b?.id ?? "", {
+      chart: { sql: "FROM u", type: "bar", x: "gone", aggregate: "count" },
+    });
+    render(<NotebookView />);
+    await userEvent.click(screen.getByRole("button", { name: "Run all" }));
+    await waitFor(() => expect(draw.drawChart).toHaveBeenCalledOnce());
+    expect(engine.query).toHaveBeenCalledWith(expect.stringContaining("FROM t"));
+    expect(cell("B").getByText(/no longer has the chart's columns/)).toBeInTheDocument();
+  });
+
+  it("exports a report, once every query has an up-to-date result", async () => {
+    let saved: Blob | undefined;
+    URL.createObjectURL = vi.fn((blob) => {
+      saved = blob as Blob;
+      return "blob:report";
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    engine.query.mockResolvedValue(points);
+    open(["A", "SELECT n FROM t WHERE n < $most"], ["End", ""]);
+    const [a, end] = getTabs().tabs;
+    updateTab(a?.id ?? "", {
+      params: { most: "9" },
+      chart: { sql: a?.sql ?? "", type: "bar", x: "n", aggregate: "count" },
+    });
+    updateTab(end?.id ?? "", { text: "That's all." });
+    render(<NotebookView />);
+    const button = screen.getByRole("button", { name: "Export report" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Run all" }));
+    await screen.findByText(/^Ran A in /);
+    await userEvent.click(button);
+    expect(await screen.findByText(/^Exported blinkql-notebook-.*\.html\.$/)).toBeInTheDocument();
+
+    const doc = new DOMParser().parseFromString((await saved?.text()) ?? "", "text/html");
+    expect(doc.querySelector("pre")?.textContent).toBe("SELECT n FROM t WHERE n < 9");
+    expect(doc.querySelectorAll("tbody tr")).toHaveLength(3);
+    expect(doc.querySelector("img")?.getAttribute("alt")).toBe("A chart");
+    expect(doc.body.textContent).toContain("That's all.");
+
+    act(() => setTabSql(a?.id ?? "", "SELECT 2"));
+    expect(button).toHaveAttribute("aria-disabled", "true");
   });
 
   it("opens a query in the query view", async () => {

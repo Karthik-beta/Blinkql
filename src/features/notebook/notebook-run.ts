@@ -16,7 +16,7 @@ export type CellResult =
   | {
       state: "done";
       sql: string;
-      /** The files or URLs behind the loaded tables it read. */
+      /** What it read: files or URLs behind loaded tables, and tables and views made in SQL. */
       sources: readonly unknown[];
       /** The result's first rows, as many as a report shows. */
       table: Table;
@@ -59,23 +59,46 @@ export function subscribeToNotebookRun(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** The files or URLs behind the loaded tables `sql` reads. */
+/**
+ * What `sql` reads: the files or URLs behind loaded tables, and tables and views made in SQL,
+ * which the catalog lists as new objects after anything that may have changed one.
+ */
 function sourcesOf(sql: string): unknown[] {
   const names = tableNames(sql);
-  return getCatalog()
-    .tables.filter(({ name }) => names.has(nameKey(name)))
-    .map(({ source }) => source);
+  const { tables, created } = getCatalog();
+  return [
+    ...tables.filter(({ name }) => names.has(nameKey(name))).map(({ source }) => source),
+    ...created.filter(({ name }) => names.has(nameKey(name))),
+  ];
 }
 
 /** Whether `result` is of the tab's query as it is now, on the files that are loaded now. */
 export function isCurrent(result: CellResult | undefined, tab: QueryTab): boolean {
   if (result?.state !== "done") return false;
   const { sql } = completeQuery(tab.sql, tab.params, tab.id);
-  if (result.sql !== sql) return false;
-  const sources = sourcesOf(sql);
+  return result.sql === sql && hasSameSources(result);
+}
+
+function hasSameSources(result: { sql: string; sources: readonly unknown[] }): boolean {
+  const sources = sourcesOf(result.sql);
   return (
     sources.length === result.sources.length && sources.every((it, i) => it === result.sources[i])
   );
+}
+
+/** Lists the tables a query of the notebook may have changed, which dates none of its results. */
+async function refreshTables(): Promise<void> {
+  const before = [...run.results].filter(
+    ([, result]) => result.state === "done" && hasSameSources(result),
+  );
+  await refreshCreatedTables();
+  const results = new Map(run.results);
+  for (const [id, result] of before) {
+    if (result.state === "done" && results.get(id) === result) {
+      results.set(id, { ...result, sources: sourcesOf(result.sql) });
+    }
+  }
+  set({ results });
 }
 
 async function runCell(id: string, query: CompleteQuery, signal: AbortSignal): Promise<boolean> {
@@ -107,7 +130,7 @@ async function runCell(id: string, query: CompleteQuery, signal: AbortSignal): P
     return false;
   } finally {
     // It may have made, changed or dropped a table, even if it failed.
-    if (!isSingleRead(query.sql)) await refreshCreatedTables();
+    if (!isSingleRead(query.sql)) await refreshTables();
   }
 }
 
