@@ -12,7 +12,7 @@ import {
 } from "react";
 import { Button } from "@/components/ui/button";
 import { query } from "@/engine/engine";
-import { substituteParams } from "@/features/editor/params";
+import { completeQuery } from "@/features/editor/earlier-queries";
 import { activeTab, getTabs, updateTab } from "@/features/editor/tabs";
 import {
   describeError,
@@ -238,7 +238,7 @@ function ChartTable({ data: { spec, rows } }: { data: ChartData }) {
 function keepWithTab(settings: ChartSettings): void {
   const { sql: ran } = getGridView();
   const tab = [activeTab(), ...getTabs().tabs].find(
-    ({ sql, params }) => sql.trim() && substituteParams(sql.trim(), params) === ran,
+    ({ id, sql, params }) => sql.trim() && completeQuery(sql.trim(), params, id).sql === ran,
   );
   if (!tab) return;
   updateTab(tab.id, { chart: { sql: tab.sql.trim(), ...settings }, opensInChart: undefined });

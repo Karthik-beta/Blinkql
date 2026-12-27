@@ -8,7 +8,7 @@ import { resetQueryRun, runQuery } from "@/features/results/query-run";
 import { streamOf } from "@/features/results/test-utils";
 import { editorContents, insertIntoEditor, replaceEditorContents } from "./insert";
 import { QueryPanel, type QueryPanelHandle } from "./QueryPanel";
-import { activeTab, addTabs, closeTab, resetTabs } from "./tabs";
+import { activeTab, addTabs, closeTab, getTabs, resetTabs, selectTab } from "./tabs";
 import { findSqlEditor } from "./test-utils";
 
 // Each query waits until the test settles it.
@@ -211,6 +211,32 @@ describe("QueryPanel", () => {
     });
     expect(screen.getByRole("alert")).toHaveTextContent('Syntax error near "SELEC"');
     expect(screen.getByText(/^Failed after \d+ ms$/)).toBeInTheDocument();
+  });
+
+  it("points at an error in the query itself, not in the earlier query it reads", async () => {
+    addTabs([
+      { name: "Totals", sql: "SELECT 1 AS a", params: {} },
+      { name: "Next", sql: "SELECT nope\nFROM Totals", params: {} },
+    ]);
+    selectTab(getTabs().tabs.at(-1)?.id ?? "");
+    render(<QueryPanel />);
+    await findSqlEditor();
+    const failAt = async (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name: "Run" }));
+      const sql = engine.streamQuery.mock.lastCall?.[0] ?? "";
+      const position = String(sql.indexOf(name));
+      await act(async () =>
+        engine.fail(new Error(JSON.stringify({ exception_type: "Binder", position }))),
+      );
+    };
+
+    await failAt("nope");
+    expect(screen.getByText("Line 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Go to error" })).toBeInTheDocument();
+
+    await failAt("1 AS a");
+    expect(screen.getByRole("alert")).toHaveTextContent("SELECT 1 AS a");
+    expect(screen.queryByRole("button", { name: "Go to error" })).not.toBeInTheDocument();
   });
 
   it("shows an input for each parameter and runs with their values as literals", async () => {

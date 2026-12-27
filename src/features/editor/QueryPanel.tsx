@@ -109,12 +109,15 @@ export function QueryPanel({ ref, onRestart }: Props) {
 
   const failure = useMemo(() => {
     if (run.state !== "failed") return null;
-    const error = parseEngineError(run.error, run.sql);
-    const range: SqlRange | null =
-      error.position === undefined
-        ? null
-        : { sql: run.sql, from: run.editorOffset, ...errorSpan(run.sql, error.position) };
-    return { error, range };
+    const whole = parseEngineError(run.error, run.sql);
+    const { start, end } = run.own ?? { start: 0, end: run.sql.length };
+    // An error in an earlier query the run read isn't in the editor, so it's shown in the whole SQL.
+    const isOwn = whole.position !== undefined && whole.position >= start && whole.position <= end;
+    if (!isOwn) return { error: whole, sql: run.sql, range: null };
+    const sql = run.sql.slice(start, end);
+    const position = (whole.position ?? 0) - start;
+    const range: SqlRange = { sql, from: run.editorOffset, ...errorSpan(sql, position) };
+    return { error: { ...whole, position }, sql, range };
   }, [run]);
 
   // Underline the error in the editor; whether "Go to error" can work depends on it.
@@ -173,9 +176,9 @@ export function QueryPanel({ ref, onRestart }: Props) {
 
   const runSql = ({ sql, from }: { sql: string; from: number }) => {
     const { params, chart, opensInChart } = activeTab();
-    runUnlessDeclined(sql, params, (filledIn) => {
-      if (opensInChart && chart?.sql === sql) setChartPreset({ ...chart, sql: filledIn });
-      void runQuery(filledIn, from);
+    runUnlessDeclined(sql, params, (complete) => {
+      if (opensInChart && chart?.sql === sql) setChartPreset({ ...chart, sql: complete.sql });
+      void runQuery(complete.sql, from, complete.own);
     });
   };
   const runEditor = () => editor.current && runSql(editor.current.sqlToRun());
@@ -285,7 +288,7 @@ export function QueryPanel({ ref, onRestart }: Props) {
       {run.state === "failed" && failure && (
         <ErrorPanel
           error={failure.error}
-          sql={run.sql}
+          sql={failure.sql}
           onGoTo={
             marked && failure.range
               ? () => failure.range && editor.current?.goTo(failure.range)

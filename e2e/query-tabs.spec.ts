@@ -164,6 +164,25 @@ test.describe("query tabs, parameters and formatting", () => {
     await expect(page.getByRole("gridcell", { name: "42" })).toBeVisible();
   });
 
+  test("reads an earlier tab's result by its name", async ({ page }) => {
+    await openWorkbench(page);
+    await editor(page).click();
+    await page.keyboard.insertText("SELECT i % 2 AS shop, i AS total FROM range(4) t(i)");
+    await tab(page, "Query 1").dblclick();
+    await page.getByRole("textbox", { name: "Name" }).fill("All sales");
+    await page.keyboard.press("Enter");
+
+    await page.getByRole("button", { name: "New tab" }).click();
+    await editor(page).click();
+    await page.keyboard.insertText('PIVOT "All sales" ON shop USING sum(total)');
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(summary(page)).toHaveText(/^1 row in /);
+    await expect(page.getByRole("grid", { name: "Results" }).getByRole("gridcell")).toHaveText([
+      "2",
+      "4",
+    ]);
+  });
+
   test("formats the SQL with Shift+Alt+F, undone in one step", async ({ page }) => {
     await page.goto("/app/");
     await editor(page).click();
