@@ -422,8 +422,8 @@ export const ResultsTable = memo(function ResultsTable() {
       const nextId = getResult()?.id;
       const grid = gridRef.current;
       if (grid && nextId !== undefined && id !== nextId) {
-        // Reset against the current grid before React commits new rows. Reading or writing the
-        // offsets just after that commit makes the browser lay out the new grid synchronously.
+        // Reset against the current grid before React commits new rows, so they're laid out once,
+        // already at the top.
         if (grid.scrollTop !== 0) grid.scrollTop = 0;
         if (grid.scrollLeft !== 0) grid.scrollLeft = 0;
       }
@@ -488,8 +488,14 @@ export const ResultsTable = memo(function ResultsTable() {
     [columns, displays, sampled],
   );
 
-  // Timed for the benchmark: each result's first rows on screen, then all of them.
   const { startedAt, firstRowsAt, finishedAt } = results ?? {};
+  // Reading a position makes the browser lay out the new rows now, in the time left before its next
+  // frame. Left to that frame, the layout can make the rows show a frame later.
+  useLayoutEffect(() => {
+    if (firstRowsAt !== undefined) gridRef.current?.getBoundingClientRect();
+  }, [firstRowsAt]);
+
+  // Timed for the benchmark: each result's first rows on screen, then all of them.
   useEffect(() => {
     if (startedAt === undefined || firstRowsAt === undefined) return;
     return afterNextPaint(() => {
