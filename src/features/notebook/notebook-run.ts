@@ -4,10 +4,10 @@ import { type RecordBatch, Table } from "apache-arrow";
 import { streamQuery } from "@/engine/engine";
 import { isSingleRead } from "@/engine/read-only";
 import { getCatalog, refreshCreatedTables } from "@/features/catalog/catalog";
-import { nameKey } from "@/features/catalog/formats";
-import { type CompleteQuery, completeQuery, tableNames } from "@/features/editor/earlier-queries";
-import { getTabs, type QueryTab } from "@/features/editor/tabs";
+import { type CompleteQuery, completeQuery } from "@/features/editor/earlier-queries";
+import { getTabs, mentionedTables, type QueryTab } from "@/features/editor/tabs";
 import { formatDuration } from "@/features/results/format";
+import { getQueryRun, subscribeToQueryRun } from "@/features/results/query-run";
 import { REPORT_ROWS } from "@/features/results/report";
 import { completeUnlessDeclined } from "@/features/share/shared-sql";
 
@@ -60,16 +60,21 @@ export function subscribeToNotebookRun(listener: () => void): () => void {
 }
 
 /**
- * What `sql` reads: the files or URLs behind loaded tables, and tables and views made in SQL,
- * which the catalog lists as new objects after anything that may have changed one.
+ * What `sql` may read: the files or URLs behind loaded tables, and tables and views made in SQL,
+ * which the catalog lists as new objects after anything that may have changed one. Every table
+ * the SQL mentions counts, as a result wrongly called out of date does less harm than an old one
+ * that isn't.
  */
 function sourcesOf(sql: string): unknown[] {
-  const names = tableNames(sql);
   const { tables, created } = getCatalog();
-  return [
-    ...tables.filter(({ name }) => names.has(nameKey(name))).map(({ source }) => source),
-    ...created.filter(({ name }) => names.has(nameKey(name))),
-  ];
+  const made = mentionedTables(created, [{ sql }]);
+  // A view can read any table.
+  const read = made.some(({ kind }) => kind === "view")
+    ? tables
+    : mentionedTables(tables, [{ sql }]);
+  // SQL can change a SQLite table, after which the created tables are listed afresh.
+  const canChange = read.some(({ format }) => format === "sqlite");
+  return [...read.map(({ source }) => source), ...made, ...(canChange ? [created] : [])];
 }
 
 /** Whether `result` is of the tab's query as it is now, on the files that are loaded now. */
@@ -86,10 +91,13 @@ function hasSameSources(result: { sql: string; sources: readonly unknown[] }): b
   );
 }
 
-/** Lists the tables a query of the notebook may have changed, which dates none of its results. */
-async function refreshTables(): Promise<void> {
+/**
+ * Lists the tables a query may have changed, which dates none of the results of `ran`, the tabs
+ * that ran along with it.
+ */
+async function refreshTables(ran: ReadonlySet<string>): Promise<void> {
   const before = [...run.results].filter(
-    ([, result]) => result.state === "done" && hasSameSources(result),
+    ([id, result]) => ran.has(id) && result.state === "done" && hasSameSources(result),
   );
   await refreshCreatedTables();
   const results = new Map(run.results);
@@ -101,7 +109,13 @@ async function refreshTables(): Promise<void> {
   set({ results });
 }
 
-async function runCell(id: string, query: CompleteQuery, signal: AbortSignal): Promise<boolean> {
+async function runCell(
+  id: string,
+  query: CompleteQuery,
+  signal: AbortSignal,
+  ran: Set<string>,
+): Promise<boolean> {
+  ran.add(id);
   setResult(id, { state: "running" });
   const startedAt = performance.now();
   const sources = sourcesOf(query.sql);
@@ -130,7 +144,7 @@ async function runCell(id: string, query: CompleteQuery, signal: AbortSignal): P
     return false;
   } finally {
     // It may have made, changed or dropped a table, even if it failed.
-    if (!isSingleRead(query.sql)) await refreshTables();
+    if (!isSingleRead(query.sql)) await refreshTables(ran);
   }
 }
 
@@ -146,7 +160,7 @@ export async function runNotebook(tabs: readonly QueryTab[] = getTabs().tabs): P
   controller = own;
   const startedAt = performance.now();
   set({ running: true, message: "Running…" });
-  const queries = await completeUnlessDeclined(cells);
+  const queries = await completeUnlessDeclined(cells, own.signal);
   if (own.signal.aborted) return;
   if (!queries) {
     set({ running: false, message: "Not run." });
@@ -155,11 +169,12 @@ export async function runNotebook(tabs: readonly QueryTab[] = getTabs().tabs): P
   const results = new Map(run.results);
   for (const { id } of cells) results.delete(id);
   set({ results });
+  const ran = new Set<string>();
   for (const [i, { id, name }] of cells.entries()) {
     const query = queries[i];
     if (!query) return;
     if (cells.length > 1) set({ message: `Running ${name}, ${i + 1} of ${cells.length}…` });
-    const succeeded = await runCell(id, query, own.signal);
+    const succeeded = await runCell(id, query, own.signal, ran);
     if (own.signal.aborted) return;
     if (!succeeded) {
       const rest = cells.length - i - 1;
@@ -168,10 +183,10 @@ export async function runNotebook(tabs: readonly QueryTab[] = getTabs().tabs): P
       return;
     }
   }
-  const ran = cells.length === 1 ? (cells[0]?.name ?? "") : `${cells.length} queries`;
+  const what = cells.length === 1 ? (cells[0]?.name ?? "") : `${cells.length} queries`;
   set({
     running: false,
-    message: `Ran ${ran} in ${formatDuration(performance.now() - startedAt)}.`,
+    message: `Ran ${what} in ${formatDuration(performance.now() - startedAt)}.`,
   });
 }
 
@@ -182,3 +197,9 @@ export function cancelNotebook(): void {
   const results = new Map([...run.results].filter(([, { state }]) => state !== "running"));
   set({ running: false, message: "Cancelled.", results });
 }
+
+// The query view's next query would wait for the notebook's, and a restarted engine never answers.
+subscribeToQueryRun(() => {
+  const { state } = getQueryRun();
+  if (state === "running" || state === "idle") cancelNotebook();
+});

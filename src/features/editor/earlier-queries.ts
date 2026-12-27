@@ -16,7 +16,11 @@ const TOKENS =
 const NOT_CODE = /^(?:'|--|\/\*|\$)/;
 const NAME = /^["\p{L}_]/u;
 /** Each comes right before a table. */
-const BEFORE_TABLE = /^(?:from|join|pivot|unpivot|summarize|describe)$/i;
+const BEFORE_TABLE = /^(?:from|join|table|pivot|unpivot|summarize|describe)$/i;
+/** Of those, the ones a list of tables can follow. */
+const BEFORE_TABLES = /^(?:from|join)$/i;
+/** Their arguments can hold a FROM of their own, as in `extract(year FROM day)`. */
+const FROM_IN_ARGUMENTS = /^(?:extract|overlay|position|substring|trim)$/i;
 /** Each ends a list of tables, where a comma comes before another one. */
 const AFTER_TABLES =
   /^(?:select|where|group|having|window|qualify|order|limit|offset|union|intersect|except)$/i;
@@ -26,23 +30,26 @@ export function tableNames(sql: string): Set<string> {
   const tokens = (sql.match(TOKENS) ?? []).filter((token) => !NOT_CODE.test(token));
   const names = new Set<string>();
   const defined = new Set<string>();
-  /** Whether a table comes next, and whether a comma would come before another. */
-  let state = { expects: false, lists: false };
+  /** Whether a table comes next, a comma would come before another, and FROM is an argument's. */
+  let state = { expects: false, lists: false, inCall: false };
   const outer: (typeof state)[] = [];
   tokens.forEach((token, i) => {
     const next = tokens[i + 1] ?? "";
     if (token === "(") {
-      outer.push({ expects: false, lists: state.lists });
-      state = { expects: state.expects, lists: state.expects };
+      outer.push({ ...state, expects: false });
+      const inCall = FROM_IN_ARGUMENTS.test(tokens[i - 1] ?? "");
+      state = { expects: state.expects, lists: state.expects, inCall };
     } else if (token === ")") {
-      state = outer.pop() ?? { expects: false, lists: false };
+      state = outer.pop() ?? { expects: false, lists: false, inCall: false };
     } else if (token === ",") {
       state.expects = state.lists;
     } else if (BEFORE_TABLE.test(token)) {
       // `a IS DISTINCT FROM b` compares two values.
-      if (!/^distinct$/i.test(tokens[i - 1] ?? "")) state = { expects: true, lists: true };
+      if (!state.inCall && !/^distinct$/i.test(tokens[i - 1] ?? "")) {
+        state = { expects: true, lists: BEFORE_TABLES.test(token), inCall: false };
+      }
     } else if (AFTER_TABLES.test(token)) {
-      state = { expects: false, lists: false };
+      state = { expects: false, lists: false, inCall: false };
     } else if (NAME.test(token)) {
       const name = token.startsWith('"') ? token.slice(1, -1).replaceAll('""', '"') : token;
       if (/^as$/i.test(next) && /^(?:\(|not|materialized)$/i.test(tokens[i + 2] ?? "")) {

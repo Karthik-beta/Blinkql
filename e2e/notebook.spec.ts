@@ -27,13 +27,13 @@ const notebook = {
   ],
 };
 
-async function openNotebook(page: Page) {
+async function openNotebook(page: Page, book: object = notebook) {
   await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
   await page.locator('input[aria-label="Open workbook"]').setInputFiles({
     name: "november.blinkql",
     mimeType: "application/json",
-    buffer: Buffer.from(JSON.stringify(notebook)),
+    buffer: Buffer.from(JSON.stringify(book)),
   });
 }
 
@@ -92,6 +92,40 @@ test.describe("notebook", () => {
     await expect(chart).toHaveJSProperty("naturalWidth", 1920);
     const { violations } = await new AxeBuilder({ page: report }).analyze();
     expect(violations).toEqual([]);
+  });
+
+  test("runs again on a file with another name and renamed columns", async ({ page }) => {
+    const book = {
+      ...notebook,
+      tables: [{ name: "november", columns: { shop: "BIGINT", total: "BIGINT" } }],
+      queries: [
+        {
+          name: "By shop",
+          sql: ["SELECT shop, sum(total)::INT AS sold FROM november GROUP BY shop"],
+        },
+        { name: "Best", sql: ['SELECT max(sold) AS best FROM "By shop"'] },
+      ],
+    };
+    await openNotebook(page, book);
+    await page.getByLabel("Import files", { exact: true }).setInputFiles({
+      name: "december.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("store,revenue\n1,40\n2,3"),
+    });
+    await expect(page.getByRole("button", { name: "Forget december" })).toBeVisible();
+    await page.getByRole("button", { name: "Match a new file" }).click();
+    const matching = page.getByRole("dialog", { name: "Re-run a workbook on a new file" });
+    await matching.getByLabel("Table", { exact: true }).selectOption("december");
+    await matching.getByLabel("shop", { exact: true }).selectOption("store");
+    await matching.getByLabel("total", { exact: true }).selectOption("revenue");
+    await matching.getByRole("button", { name: "Use these tables" }).click();
+    await expect(matching).toBeHidden();
+
+    await page.getByRole("button", { name: "Run all" }).click();
+    await expect(page.getByText(/^Ran 2 queries in /)).toBeVisible();
+    const best = page.getByRole("region", { name: "Result of Best" });
+    await expect(best.getByRole("cell")).toHaveText("40");
+    await expect(page.getByText(/^Out of date/)).toHaveCount(0);
   });
 
   test("has no accessibility violations, also on a phone", async ({ page, makeAxeBuilder }) => {

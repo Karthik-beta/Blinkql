@@ -114,6 +114,9 @@ describe("tableNames", () => {
     ],
     ["SELECT 'FROM a', $$ FROM b $$ /* FROM c */ FROM main.d, read_csv('e'), g", ["g"]],
     ["WITH a AS (SELECT 1), b AS MATERIALIZED (FROM c) SELECT * FROM a, b", ["c"]],
+    ["TABLE a", ["a"]],
+    ["PIVOT a ON b, c USING sum(d)", ["a"]],
+    ["SELECT extract(year FROM a), trim(both ' ' FROM b) FROM c, d", ["c", "d"]],
     ["SELECT * FROM a UNION ALL SELECT b, c FROM (SELECT d, e FROM f)", ["a", "f"]],
   ])("finds the tables %s reads", (sql, expected) => {
     expect([...tableNames(sql)]).toEqual(expected);

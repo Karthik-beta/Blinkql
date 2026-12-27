@@ -19,9 +19,9 @@ FROM Late
 GROUP BY carrier</code></pre>
 <ul>
   <li>Put a name with spaces in double quotes, such as <code>FROM "Late shipments"</code>. Autocomplete suggests the names and adds the quotes.</li>
-  <li>Only tabs to the left of the current one count, which are the ones above it in the notebook. If two have the same name, the nearest one is read.</li>
+  <li>Only tabs to the left of the current one count, which are the ones above it in the notebook. If two have the same name, the nearest one is read. Give tabs that build on each other different names.</li>
   <li>A loaded table with the same name is read instead of the tab. The notebook points this out, and renaming the tab solves it.</li>
-  <li>The earlier tab must hold one statement that only reads, such as a <code>SELECT</code>.</li>
+  <li>Both tabs must hold one statement that only reads, such as a <code>SELECT</code>. A <code>CREATE TABLE</code> can't read another tab.</li>
 </ul>
 <p>It works in the Query view too. Blinkql puts the earlier query in front of yours as a <code>WITH</code> clause and runs them as one, so you always get an up-to-date result. A share link holds that whole query.</p>
 
@@ -30,8 +30,8 @@ GROUP BY carrier</code></pre>
   <li>Select <strong>Run all</strong>. The queries run from top to bottom, and a message says which one is running.</li>
   <li>To stop, press <kbd>Esc</kbd> or select <strong>Cancel</strong>. The results that are complete stay.</li>
 </ol>
-<p>If a query fails, the run stops there and shows the error under that query. To run a single query, select <strong>Run</strong> beside its name.</p>
-<p>Each result shows its first 100 rows and the full number of rows. If you then change a query, or replace a table it reads, its result is marked <strong>Out of date</strong> until you run it again. Runs in the notebook aren't added to the history. Results aren't kept, so after a reload you see the queries and text and run them again.</p>
+<p>Running a query in the Query view cancels the notebook's run. If a query fails, the run stops there and shows the error under that query. To run a single query, select <strong>Run</strong> beside its name.</p>
+<p>Each result shows its first 100 rows and the full number of rows. If you then change a query, or replace a table it may read, its result is marked <strong>Out of date</strong> until you run it again. Runs in the notebook aren't added to the history. Results aren't kept, so after a reload you see the queries and text and run them again.</p>
 
 <h2>Edit, chart and reorder</h2>
 <ul>

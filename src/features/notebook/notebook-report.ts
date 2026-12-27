@@ -31,7 +31,7 @@ async function pictureFor(tab: QueryTab): Promise<ChartPicture | null> {
   return chartPicture(await loadChart(result.sql, spec));
 }
 
-/** Downloads the notebook, with its results, as one HTML file and returns the file's name. */
+/** Downloads the notebook, with its results, as one HTML file and says what it exported. */
 export async function exportNotebook(): Promise<string> {
   const changed = "The notebook changed. Run it again, then export it.";
   if (!canExportNotebook()) throw new Error(changed);
@@ -39,6 +39,7 @@ export async function exportNotebook(): Promise<string> {
   const { tabs, title, intro = "" } = getTabs();
   const { results } = getNotebookRun();
   const sections: NotebookReport["sections"][number][] = [];
+  const undrawn: string[] = [];
   for (const tab of tabs) {
     const { name, text = "" } = tab;
     const result = results.get(tab.id);
@@ -54,7 +55,11 @@ export async function exportNotebook(): Promise<string> {
         columns.map(({ cell }) => cell(row)),
       ),
       rowCount: result.rowCount,
-      chart: await pictureFor(tab),
+      // The notebook shows why, so a chart that fails doesn't hold up the rest.
+      chart: await pictureFor(tab).catch(() => {
+        undrawn.push(name);
+        return null;
+      }),
     };
     sections.push({ name, text, query });
   }
@@ -68,5 +73,8 @@ export async function exportNotebook(): Promise<string> {
   });
   const name = exportFileName("html", createdAt, "notebook");
   downloadBlob(new Blob([html], { type: "text/html" }), name);
-  return name;
+  const without = undrawn.length
+    ? `, without the charts that couldn't be drawn: ${undrawn.join(", ")}`
+    : "";
+  return `Exported ${name}${without}.`;
 }

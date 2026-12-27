@@ -379,11 +379,12 @@ export function setNotebook(change: Pick<Tabs, "title" | "intro">): void {
 }
 
 /** Those of `tables` whose names appear in the SQL of `tabs`. */
-export function mentionedTables(
-  tables: readonly WorkbookTable[],
-  tabs: readonly QueryTab[],
-): WorkbookTable[] {
-  const sql = tabs.map((tab) => tab.sql.toLowerCase()).join("\n");
+export function mentionedTables<T extends { name: string }>(
+  tables: readonly T[],
+  tabs: readonly { sql: string }[],
+): T[] {
+  // A quoted name doubles the quotes in it.
+  const sql = tabs.map((tab) => tab.sql.toLowerCase().replaceAll('""', '"')).join("\n");
   const words = new Set(sql.match(/\w+/g));
   return tables.filter(({ name }) =>
     /\W/.test(name) ? sql.includes(name.toLowerCase()) : words.has(name.toLowerCase()),

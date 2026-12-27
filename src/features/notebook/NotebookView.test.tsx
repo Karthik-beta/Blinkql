@@ -2,15 +2,23 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { tableFromArrays } from "apache-arrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createView, importFiles, resetCatalog } from "@/features/catalog/catalog";
+import {
+  createView,
+  forgetTable,
+  getCatalog,
+  importFiles,
+  resetCatalog,
+} from "@/features/catalog/catalog";
 import {
   activeTab,
   addTabs,
+  closeTab,
   getTabs,
   resetTabs,
   setTabSql,
   updateTab,
 } from "@/features/editor/tabs";
+import { resetQueryRun, runQuery } from "@/features/results/query-run";
 import { streamOf } from "@/features/results/test-utils";
 import { NotebookView } from "./NotebookView";
 import { cancelNotebook, getNotebookRun, runNotebook } from "./notebook-run";
@@ -149,7 +157,124 @@ describe("notebook", () => {
     expect(screen.queryByText(/^Out of date/)).toBeNull();
 
     await act(() => createView("sales", "FROM december"));
-    expect(await screen.findAllByText(/^Out of date/)).toHaveLength(1);
+    expect(await cell("First").findByText(/^Out of date/)).toBeInTheDocument();
+  });
+
+  it("asks about a shared query even if its tab is closed while an earlier one is checked", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const checks: (() => void)[] = [];
+    engine.query.mockImplementation(
+      () => new Promise((_, reject) => checks.push(() => reject(new Error("Can't be checked")))),
+    );
+    const remote = "FROM read_csv('https://example.invalid')";
+    open(["First", "FROM a", "FROM a"], ["Remote", remote, remote]);
+    confirm.mockReturnValueOnce(true);
+    const running = runNotebook();
+    act(() => closeTab(getTabs().tabs[1]?.id ?? ""));
+    checks.shift()?.();
+    await vi.waitFor(() => expect(checks).toHaveLength(1));
+    checks.shift()?.();
+    await running;
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(sent()).toEqual([]);
+  });
+
+  it("asks nothing more once it's cancelled", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    let answer = () => {};
+    engine.query.mockImplementation(
+      () => new Promise((_, reject) => (answer = () => reject(new Error("Can't be checked")))),
+    );
+    open(["Remote", "FROM read_csv('x')", "FROM read_csv('x')"]);
+    const running = runNotebook();
+    cancelNotebook();
+    answer();
+    await running;
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("dates a result when only the query that makes its table runs again", async () => {
+    const made = {
+      table_catalog: "memory",
+      table_schema: "main",
+      table_name: "late",
+      table_type: "BASE TABLE",
+      column_name: "n",
+      data_type: "INTEGER",
+    };
+    engine.query.mockResolvedValue({ toArray: () => [made] });
+    open(["Make", "CREATE OR REPLACE TABLE late AS SELECT 1 AS n"], ["Count", "FROM late"]);
+    render(<NotebookView />);
+    await userEvent.click(screen.getByRole("button", { name: "Run all" }));
+    await screen.findByText(/^Ran 2/);
+    expect(screen.queryByText(/^Out of date/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Run Make" }));
+    await screen.findByText(/^Ran Make/);
+    expect(cell("Count").getByText(/^Out of date/)).toBeInTheDocument();
+    expect(cell("Make").queryByText(/^Out of date/)).toBeNull();
+  });
+
+  it.each([
+    ["its own WITH of the same name", "WITH sales AS (FROM sales) FROM sales"],
+    ["its schema", "SELECT * FROM main.sales"],
+    ["TABLE", "TABLE sales"],
+    ["a view made in SQL", "FROM recent"],
+  ])("dates a result that reads a replaced file through %s", async (_, sql) => {
+    const view = {
+      table_catalog: "memory",
+      table_schema: "main",
+      table_name: "recent",
+      table_type: "VIEW",
+      column_name: "n",
+      data_type: "INTEGER",
+    };
+    engine.query.mockResolvedValue({ toArray: () => [view] });
+    const file = () => new File(["n\n1"], "sales.csv");
+    await importFiles([file()]);
+    await createView("recent", "FROM sales");
+    open(["Read", sql]);
+    render(<NotebookView />);
+    await userEvent.click(screen.getByRole("button", { name: "Run all" }));
+    await screen.findByText(/^Ran Read/);
+    expect(screen.queryByText(/^Out of date/)).toBeNull();
+    await act(async () => {
+      const [table] = getCatalog().tables;
+      if (table) await forgetTable(table.name);
+      await importFiles([file()]);
+    });
+    expect(await screen.findByText(/^Out of date/)).toBeInTheDocument();
+  });
+
+  it("exports the report without a chart that can't be drawn, and says so", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:report");
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    engine.query.mockRejectedValue(new Error("No function matches sum(VARCHAR)"));
+    open(["A", "SELECT n FROM t"]);
+    updateTab(getTabs().tabs[0]?.id ?? "", {
+      chart: { sql: "SELECT n FROM t", type: "bar", x: "n", aggregate: "count" },
+    });
+    render(<NotebookView />);
+    await userEvent.click(screen.getByRole("button", { name: "Run all" }));
+    await screen.findByText(/^Ran A in /);
+    await userEvent.click(screen.getByRole("button", { name: "Export report" }));
+    expect(
+      await screen.findByText(
+        /^Exported .*\.html, without the charts that couldn't be drawn: A\.$/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("stops when a query runs in the query view, or the engine restarts", async () => {
+    for (const interrupt of [() => void runQuery("SELECT 2"), resetQueryRun]) {
+      engine.streamQuery.mockImplementation(() => new Promise(() => {}));
+      resetTabs();
+      open(["Slow", "SELECT 1"]);
+      void runNotebook();
+      await vi.waitFor(() => expect(getNotebookRun().running).toBe(true));
+      interrupt();
+      expect(getNotebookRun()).toMatchObject({ running: false, message: "Cancelled." });
+    }
+    resetQueryRun();
   });
 
   it("runs nothing when a query someone else shared is declined, wherever it is", async () => {

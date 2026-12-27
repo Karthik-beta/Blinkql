@@ -349,10 +349,8 @@ export function NotebookView() {
           disabled={!canExportNotebook()}
           title="Everything above as one HTML file. Run all first."
           onClick={() =>
-            void exportNotebook().then(
-              (name) => setExported(`Exported ${name}.`),
-              (cause: unknown) =>
-                setExported(`Not exported. ${cause instanceof Error ? cause.message : cause}`),
+            void exportNotebook().then(setExported, (cause: unknown) =>
+              setExported(`Not exported. ${cause instanceof Error ? cause.message : cause}`),
             )
           }
         >
