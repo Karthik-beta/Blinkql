@@ -228,6 +228,22 @@ describe("ResultsTable", () => {
     expect(onRender).toHaveBeenCalledTimes(2);
   });
 
+  it("lays out a new result's first rows without waiting for the next frame", async () => {
+    render(<ResultsTable />);
+    await run(machines);
+    const layout = vi.spyOn(grid(), "getBoundingClientRect");
+    let rows = 0;
+    layout.mockImplementation(() => {
+      rows = within(grid()).getAllByRole("row").length;
+      return new DOMRect();
+    });
+
+    await run(counting(1_000));
+    // Once, with the new rows in the page, and not again when the result is complete.
+    expect(layout).toHaveBeenCalledTimes(1);
+    expect(rows).toBe(20);
+  });
+
   it("shows the first rows before the rest arrive, and keeps the place as they do", async () => {
     render(<ResultsTable />);
     // Two batches of 2,000 rows, the second held back until the test lets it through.
