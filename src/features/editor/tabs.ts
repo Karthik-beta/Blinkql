@@ -19,6 +19,8 @@ export type QueryTab = {
    * Kept with the tab so a reload doesn't forget where the query came from.
    */
   shared?: string;
+  /** Plain text to read before the query in the notebook, or on its own when the SQL is blank. */
+  text?: string;
 };
 
 export type Tabs = {
@@ -26,6 +28,9 @@ export type Tabs = {
   activeId: string;
   /** The tables the workbooks opened were written for, to match a new file to them. */
   workbookTables?: WorkbookTable[];
+  /** The notebook's title and introduction. */
+  title?: string;
+  intro?: string;
 };
 
 const KEY = "blinkql-tabs";
@@ -92,7 +97,7 @@ function read(value: string | null): { state: Tabs; savedAt: number } | undefine
   if (!Array.isArray(tabs) || !tabs.every(isTab) || !tabs[0]) return;
   const activeId = stored?.activeId;
   const savedAt = stored?.savedAt;
-  const workbookTables = stored?.workbookTables;
+  const { workbookTables, title, intro } = stored ?? {};
   return {
     state: {
       tabs,
@@ -102,6 +107,8 @@ function read(value: string | null): { state: Tabs; savedAt: number } | undefine
           : tabs[0].id,
       ...(Array.isArray(workbookTables) &&
         workbookTables.every(isWorkbookTable) && { workbookTables }),
+      ...(typeof title === "string" && { title }),
+      ...(typeof intro === "string" && { intro }),
     },
     savedAt: typeof savedAt === "number" && Number.isFinite(savedAt) ? savedAt : 0,
   };
@@ -337,6 +344,10 @@ export function addTabs(added: readonly Omit<QueryTab, "id">[]): void {
 
 export function setWorkbookTables(workbookTables: WorkbookTable[]): void {
   set({ workbookTables });
+}
+
+export function setNotebook(change: Pick<Tabs, "title" | "intro">): void {
+  set(change);
 }
 
 /** Those of `tables` whose names appear in the SQL of `tabs`. */

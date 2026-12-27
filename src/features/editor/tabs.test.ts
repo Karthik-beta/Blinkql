@@ -11,6 +11,7 @@ import {
   reopenClosedTab,
   resetTabs,
   selectTab,
+  setNotebook,
   setTabParam,
   setTabSql,
   setWorkbookTables,
@@ -86,16 +87,21 @@ describe("query tabs", () => {
     expect(activeTab()).toMatchObject({ sql: "SELECT $a", params: { a: "1" } });
   });
 
-  it("keeps the opened workbooks' tables across a reload, unless they're damaged", async () => {
+  it("keeps the notebook's title and the workbooks' tables across a reload, unless damaged", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const tables = [{ name: "sales", columns: { region: "VARCHAR" } }];
     setWorkbookTables(tables);
+    setNotebook({ title: "November", intro: "What changed." });
     addTab();
     await vi.advanceTimersByTimeAsync(300);
     const stored = JSON.parse(localStorage.getItem(currentKey()) ?? "");
     expect(stored.workbookTables).toEqual(tables);
     await loadTabs();
-    expect(getTabs().workbookTables).toEqual(tables);
+    expect(getTabs()).toMatchObject({
+      workbookTables: tables,
+      title: "November",
+      intro: "What changed.",
+    });
 
     localStorage.setItem(currentKey(), JSON.stringify({ ...stored, workbookTables: [{}] }));
     await loadTabs();

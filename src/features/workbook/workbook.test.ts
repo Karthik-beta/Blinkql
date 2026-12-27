@@ -27,6 +27,21 @@ describe("the workbook format", () => {
     expect(serializeWorkbook(parseWorkbook(text))).toBe(text);
   });
 
+  it("round-trips the title, introduction and text, also without a query", () => {
+    const notebook: Workbook = {
+      title: "November",
+      intro: "What changed.\n\nAnd why.",
+      tables: [],
+      queries: [
+        { name: "Sales", sql: "FROM orders", params: {}, text: "Up on October:" },
+        { name: "End", sql: "", params: {}, text: "That's all." },
+      ],
+    };
+    const text = serializeWorkbook(notebook);
+    expect(text.split("\n")).toContain('    "And why."');
+    expect(parseWorkbook(text)).toEqual(notebook);
+  });
+
   it("writes each line of SQL on a line of its own", () => {
     expect(serializeWorkbook(workbook).split("\n")).toContain('        "FROM orders",');
   });
@@ -141,6 +156,7 @@ describe("the workbook format", () => {
     ["SQL that isn't a list of lines", queriesWith({ sql: "SELECT 1" })],
     ["a line that isn't text", queriesWith({ sql: ["SELECT", 1] })],
     ["blank SQL", queriesWith({ sql: [" ", ""] })],
+    ["text that isn't a list of lines", queriesWith({ text: "Hello" })],
     ["a blank name", queriesWith({ name: " " })],
     ["parameters that aren't text", queriesWith({ params: { a: { b: 1 } } })],
     ["parameters in a list", queriesWith({ params: ["a"] })],
@@ -151,6 +167,10 @@ describe("the workbook format", () => {
     expect(() => parseWorkbook(text)).toThrow(
       /^Item 1 in its list of (queries|tables) is damaged\.$/,
     );
+  });
+
+  it.each([{ title: 1 }, { intro: "Hello" }, { intro: [1] }])("rejects %j", (changes) => {
+    expect(() => parseWorkbook(fileWith(changes))).toThrow("Its title or introduction is damaged.");
   });
 
   it("rejects a file with no queries, too many or too much text", () => {
