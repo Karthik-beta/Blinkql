@@ -6,13 +6,7 @@ const GENERATION = "blinkql-device-storage-generation";
 const RESET_WAIT_MS = 30_000;
 
 type Phase =
-  | "active"
-  | "clearing"
-  | "peer-clearing"
-  | "suspended"
-  | "resuming"
-  | "unverified"
-  | "stale";
+  "active" | "clearing" | "peer-clearing" | "suspended" | "resuming" | "unverified" | "stale";
 
 let phase: Phase = "active";
 let coordinator:

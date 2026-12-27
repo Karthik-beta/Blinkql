@@ -27,7 +27,7 @@ const inputClass =
 /** Puts `sql` in the editor and runs it, with the active tab's parameter values, as Run would. */
 function openAndRun(sql: string): void {
   replaceEditorContents(sql);
-  runUnlessDeclined(sql, activeTab().params, (filledIn) => void runQuery(filledIn, 0));
+  runUnlessDeclined(sql, activeTab().params, (complete) => void runQuery(complete.sql, 0));
 }
 
 function Outcome({ entry }: { entry: HistoryEntry }) {

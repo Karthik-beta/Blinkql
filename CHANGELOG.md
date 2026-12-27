@@ -1,5 +1,48 @@
 # Changelog
 
+## [2.0.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.10.0...blinkql-v2.0.0) (2026-12-27)
+
+
+### Features
+
+* **results:** clean up columns and compare two tables or results ([#342](https://github.com/Karthik-beta/Blinkql/issues/342)) ([827bdb9](https://github.com/Karthik-beta/Blinkql/commit/827bdb96f020e2f845d2f579965a8396b9fc8cd3))
+
+## [1.10.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.9.0...blinkql-v1.10.0) (2026-12-27)
+
+
+### Features
+
+* **editor:** read an earlier query tab's result by its name ([#340](https://github.com/Karthik-beta/Blinkql/issues/340)) ([44077d7](https://github.com/Karthik-beta/Blinkql/commit/44077d745e0a65c2e75ff87af2036f097e4c4690))
+* **notebook:** show every query on one page, run them in order and export a report ([#346](https://github.com/Karthik-beta/Blinkql/issues/346)) ([0d25730](https://github.com/Karthik-beta/Blinkql/commit/0d257301d0a20d5914dc4506da322a2e60844836))
+
+
+### Bug fixes
+
+* **editor:** warn when the query tabs can't be saved ([#339](https://github.com/Karthik-beta/Blinkql/issues/339)) ([52ead4a](https://github.com/Karthik-beta/Blinkql/commit/52ead4a946674ce15212771a3dbb408db4612e7c))
+
+## [1.9.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.3...blinkql-v1.9.0) (2026-12-25)
+
+
+### Features
+
+* **workbook:** re-run a workbook on a new file with renamed columns ([ef4888e](https://github.com/Karthik-beta/Blinkql/commit/ef4888e4e1cd8d5bb629c8b3855ad9687d24c1e5))
+* **workbook:** save the query tabs as a workbook file and open one ([3742b5e](https://github.com/Karthik-beta/Blinkql/commit/3742b5e7f4ede626d742c347756d9051c960a28c))
+* **workbook:** share a small workbook as a link ([7a03992](https://github.com/Karthik-beta/Blinkql/commit/7a0399245ae25e1a873a902797bde4818bb57081))
+
+## [1.8.3](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.2...blinkql-v1.8.3) (2026-12-25)
+
+
+### Bug fixes
+
+* **engine:** retry a failed engine download ([#333](https://github.com/Karthik-beta/Blinkql/issues/333)) ([79a2dd2](https://github.com/Karthik-beta/Blinkql/commit/79a2dd2c0c6cebdc31fa43fbe4ef87769fcfb0c8))
+
+## [1.8.2](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.1...blinkql-v1.8.2) (2026-12-23)
+
+
+### Bug fixes
+
+* **share:** ask about shared queries more thoroughly ([#331](https://github.com/Karthik-beta/Blinkql/issues/331)) ([8afd770](https://github.com/Karthik-beta/Blinkql/commit/8afd77087387462455ff8153c81542f393c36cda))
+
 ## [1.8.1](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.0...blinkql-v1.8.1) (2026-12-23)
 
 

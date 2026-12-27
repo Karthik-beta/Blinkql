@@ -31,7 +31,9 @@ It's built for the exports teams live with, such as online-shop orders, website 
 - **Import files** in CSV, TSV, Excel (.xlsx: the first sheet as a table, the others with `read_xlsx` in SQL), Parquet, JSON, NDJSON, DuckDB databases (each of their tables, read-only) or SQLite databases (each of their tables, copied): drop them on the page, pick them, give an HTTPS address, or paste cells copied from a spreadsheet. Remote Parquet is read in ranges, so only the parts a query needs are downloaded.
 - **Keep your files** between visits, where the browser allows it, in storage only Blinkql can read. Convert a CSV table to Parquet in one click to make it smaller and faster to query.
 - **Browse and profile tables**: see every column and its type, and profile a table without writing SQL.
+- **Clean up messy columns**: trim, change case, fill blanks, split, change type or remove duplicates from a column's menu, with a count of what will change first. Each clean-up is a step in the SQL, so it runs again on the next file.
 - **Summarise and combine without SQL**: total a table by the columns you choose, with filters, or join two files on matching columns after a preview of how many rows match. The SQL is written into the editor, ready to change.
+- **Compare two tables or results**: see which columns and types differ and how many rows were added, removed or changed, then list every changed value.
 - **Write SQL** with autocomplete for DuckDB's keywords and functions and your own tables and columns. Ctrl+Enter runs the query, or just the selected part, and Escape cancels it. Shift+Alt+F formats it.
 - **Keep several queries open** in tabs, which are still there after a reload.
 - **Adjust a query without editing it**: a `$name` in the SQL gets an input box, and its value goes into the query when it runs.
@@ -43,6 +45,7 @@ It's built for the exports teams live with, such as online-shop orders, website 
 - **Run analysis templates**: revenue by month, conversion funnel, and monthly recurring revenue and churn; two-file reconciliation and data-quality checks for any export; on-time delivery, lead time and cost per kg for logistics; and OEE, downtime Pareto, MTTR and MTBF, output by shift and reject rate for factory data. Each maps itself to your columns, and you can adjust the mapping. See [Use Cases](https://github.com/Karthik-beta/Blinkql/wiki/Use-Cases) for examples.
 - **Learn on sample data**: an online shop's orders, website events and software subscriptions, plus shipments and a factory's week, all made up and generated in the browser, and a three-step tour that takes you from sample data to a chart.
 - **Work from the keyboard** with the command palette (Ctrl+K, or ⌘K on a Mac) and a keyboard shortcut reference.
+- **Tell the whole story in a notebook**: your queries on one page with text, charts and results, each able to build on the one before. Run them in order, then export one HTML report.
 - **Share a query** as a link that carries the SQL and chart settings, never the data.
 - **Work offline** once the app has loaded.
 - **Use it by keyboard or screen reader**: the workbench targets WCAG 2.2 AA, with automated accessibility checks in light and dark themes, and the theme follows your system's setting.

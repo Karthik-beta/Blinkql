@@ -3,17 +3,19 @@ import userEvent from "@testing-library/user-event";
 import { tableFromArrays } from "apache-arrow";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getChartPreset, setChartPreset } from "@/features/charts/chart-preset";
 import { resetQueryRun, runQuery } from "@/features/results/query-run";
 import { streamOf } from "@/features/results/test-utils";
 import { editorContents, insertIntoEditor, replaceEditorContents } from "./insert";
 import { QueryPanel, type QueryPanelHandle } from "./QueryPanel";
-import { activeTab, closeTab, resetTabs } from "./tabs";
+import { activeTab, addTabs, closeTab, getTabs, resetTabs, selectTab } from "./tabs";
 import { findSqlEditor } from "./test-utils";
 
 // Each query waits until the test settles it.
 const engine = vi.hoisted(() => {
   let settle: { resolve: (value: unknown) => void; reject: (error: Error) => void } | null = null;
   return {
+    query: vi.fn(),
     streamQuery: vi.fn(
       (_sql: string, signal?: AbortSignal) =>
         new Promise((resolve, reject) => {
@@ -49,6 +51,39 @@ describe("QueryPanel", () => {
       "Control+Enter",
     );
     expect(screen.getByText("Press Ctrl+Enter to run the query.")).toBeInTheDocument();
+  });
+
+  it("asks before running a shared tab's query, then opens its result in the tab's chart", async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    const sql = "SELECT * FROM read_csv($url)";
+    const chart = { sql, type: "bar", x: "a" } as const;
+    addTabs([
+      {
+        name: "Q",
+        sql,
+        params: { url: "https://a.example/" },
+        shared: sql,
+        chart,
+        opensInChart: true,
+      },
+    ]);
+    engine.query.mockResolvedValue(tableFromArrays({ sql: ['{"error":true}'] }));
+    render(<QueryPanel />);
+    await findSqlEditor();
+
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    expect(engine.streamQuery).not.toHaveBeenCalled();
+    expect(getChartPreset()).toBeNull();
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Run" }));
+    const ran = "SELECT * FROM read_csv('https://a.example/')";
+    await waitFor(() => expect(engine.streamQuery).toHaveBeenCalledWith(ran, expect.anything()));
+    expect(getChartPreset()).toEqual({ ...chart, sql: ran });
+    setChartPreset(null);
+    vi.unstubAllGlobals();
   });
 
   it("doesn't run an empty editor", async () => {
@@ -161,6 +196,15 @@ describe("QueryPanel", () => {
     expect(screen.getByText(/^Cancelled after \d+ ms$/)).toBeInTheDocument();
   });
 
+  it("cancels with Escape while the focus is still on Run", async () => {
+    render(<QueryPanel />);
+    await findSqlEditor();
+    act(() => replaceEditorContents("SELECT 1"));
+    await userEvent.click(screen.getByRole("button", { name: /^Run/ }));
+    await userEvent.keyboard("{Escape}");
+    expect(await screen.findByText(/^Cancelled after/)).toBeInTheDocument();
+  });
+
   it("says when a query failed, and why", async () => {
     render(<QueryPanel />);
     await findSqlEditor();
@@ -176,6 +220,32 @@ describe("QueryPanel", () => {
     });
     expect(screen.getByRole("alert")).toHaveTextContent('Syntax error near "SELEC"');
     expect(screen.getByText(/^Failed after \d+ ms$/)).toBeInTheDocument();
+  });
+
+  it("points at an error in the query itself, not in the earlier query it reads", async () => {
+    addTabs([
+      { name: "Totals", sql: "SELECT 1 AS a", params: {} },
+      { name: "Next", sql: "SELECT nope\nFROM Totals", params: {} },
+    ]);
+    selectTab(getTabs().tabs.at(-1)?.id ?? "");
+    render(<QueryPanel />);
+    await findSqlEditor();
+    const failAt = async (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name: "Run" }));
+      const sql = engine.streamQuery.mock.lastCall?.[0] ?? "";
+      const position = String(sql.indexOf(name));
+      await act(async () =>
+        engine.fail(new Error(JSON.stringify({ exception_type: "Binder", position }))),
+      );
+    };
+
+    await failAt("nope");
+    expect(screen.getByText("Line 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Go to error" })).toBeInTheDocument();
+
+    await failAt("1 AS a");
+    expect(screen.getByRole("alert")).toHaveTextContent("SELECT 1 AS a");
+    expect(screen.queryByRole("button", { name: "Go to error" })).not.toBeInTheDocument();
   });
 
   it("shows an input for each parameter and runs with their values as literals", async () => {

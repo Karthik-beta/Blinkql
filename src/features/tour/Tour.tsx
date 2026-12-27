@@ -118,7 +118,11 @@ function TourPanel({ step }: { step: TourStep }) {
         }
         return;
       case "run":
-        runUnlessDeclined(editorContents(), activeTab().params, (sql) => void runQuery(sql));
+        runUnlessDeclined(
+          editorContents(),
+          activeTab().params,
+          (complete) => void runQuery(complete.sql),
+        );
         return;
       case "chart": {
         const last = getQueryRun();

@@ -25,16 +25,11 @@ import { editorContents, replaceEditorContents } from "@/features/editor/insert"
 import { activeTab, addTab } from "@/features/editor/tabs";
 import { getQueryRun, type QueryRun, subscribeToQueryRun } from "@/features/results/query-run";
 import { literalValues } from "./literals";
-import { decodeShareLink, encodeShareLink, SHARE_PREFIX } from "./share-link";
+import { decodeShareLink, encodeShareLink, pageAddress, SHARE_PREFIX } from "./share-link";
 import { rememberSharedSql } from "./shared-sql";
 
 /** The most literal values the warning lists; a query full of them would fill the dialog. */
 const MAX_LISTED = 10;
-
-/** The page's address without its fragment. */
-function pageAddress(): string {
-  return location.href.slice(0, location.href.length - location.hash.length);
-}
 
 /**
  * Opens the share link in the page's address, if there is one: its query goes into the editor and
@@ -55,16 +50,11 @@ function openSharedQuery(): string | null {
   return "Opened a shared query. Run it once its data is loaded.";
 }
 
-function ShareContent({ sql }: { sql: string }) {
+/** A link to copy, with its button, and a line that says how copying went. */
+export function LinkField({ link }: { link: string }) {
   const id = useId();
   const field = useRef<HTMLInputElement>(null);
-  // Read once: the dialog covers the chart, so its settings can't change while it's open.
-  const [link] = useState(() => {
-    const chart = getShownChart();
-    return pageAddress() + encodeShareLink(chart ? { sql, chart } : { sql });
-  });
   const [copied, setCopied] = useState<string | null>(null);
-  const literals = literalValues(sql);
 
   const copy = async () => {
     try {
@@ -77,32 +67,45 @@ function ShareContent({ sql }: { sql: string }) {
   };
 
   return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={`${id}-link`}>Link</label>
+      <div className="flex gap-2">
+        <input
+          ref={field}
+          id={`${id}-link`}
+          readOnly
+          value={link}
+          className="h-7 min-w-0 flex-1 rounded-md border border-input bg-background px-1.5 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+          onFocus={(event) => event.currentTarget.select()}
+        />
+        <Button size="sm" onClick={() => void copy()}>
+          <Copy data-icon="inline-start" aria-hidden />
+          Copy link
+        </Button>
+      </div>
+      <p aria-live="polite" className="min-h-4 text-muted-foreground">
+        {copied}
+      </p>
+    </div>
+  );
+}
+
+function ShareContent({ sql }: { sql: string }) {
+  // Read once: the dialog covers the chart, so its settings can't change while it's open.
+  const [link] = useState(() => {
+    const chart = getShownChart();
+    return pageAddress() + encodeShareLink(chart ? { sql, chart } : { sql });
+  });
+  const literals = literalValues(sql);
+
+  return (
     <>
       <DialogTitle>Share query</DialogTitle>
       <DialogDescription>
         The link holds the query and chart settings, but no data. Whoever opens it runs the query on
         their own files.
       </DialogDescription>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-link`}>Link</label>
-        <div className="flex gap-2">
-          <input
-            ref={field}
-            id={`${id}-link`}
-            readOnly
-            value={link}
-            className="h-7 min-w-0 flex-1 rounded-md border border-input bg-background px-1.5 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-            onFocus={(event) => event.currentTarget.select()}
-          />
-          <Button size="sm" onClick={() => void copy()}>
-            <Copy data-icon="inline-start" aria-hidden />
-            Copy link
-          </Button>
-        </div>
-        <p aria-live="polite" className="min-h-4 text-muted-foreground">
-          {copied}
-        </p>
-      </div>
+      <LinkField link={link} />
       {literals.length > 0 && (
         <div className="flex flex-col gap-1.5 rounded-md bg-warning p-3 text-warning-foreground">
           <p className="flex items-start gap-1.5 font-medium">

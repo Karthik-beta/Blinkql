@@ -22,6 +22,7 @@ import {
   detectFormat,
   type FileFormat,
   isSqlite,
+  nameKey,
   quoteIdentifier,
   quoteString,
   readerFor,
@@ -138,11 +139,6 @@ export function getCatalog(): Catalog {
 export function subscribeToCatalog(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
-}
-
-/** `name` as DuckDB compares names: ignoring the case of A to Z, but not of other letters. */
-function nameKey(name: string): string {
-  return name.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 }
 
 function displayName(source: File | URL): string {
@@ -710,7 +706,7 @@ const CREATED_TABLES_SQL =
 let refreshes = 0;
 
 /** Asks the engine which tables and views have been made in SQL, and lists them. */
-async function refreshCreatedTables(): Promise<void> {
+export async function refreshCreatedTables(): Promise<void> {
   const refresh = ++refreshes;
   let rows: Record<string, unknown>[];
   try {
@@ -777,6 +773,12 @@ export function followQueries(): () => void {
     replaced = false;
     void refreshCreatedTables();
   });
+}
+
+/** Makes view `name` from the query `select`, and lists it. Fails if there's already one. */
+export async function createView(name: string, select: string): Promise<void> {
+  await query(`CREATE VIEW ${quoteIdentifier(name)} AS ${select}`);
+  await refreshCreatedTables();
 }
 
 /** Drops table or view `name`, made in SQL, from the engine and the catalog. */

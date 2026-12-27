@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { describe, expect, it } from "vitest";
-import { streamModuleFromFetch, transferFileBuffer } from "./vite-plugin";
+import { describe, expect, it, vi } from "vitest";
+import { retryModuleLoad, streamModuleFromFetch, transferFileBuffer } from "./vite-plugin";
 
 const require = createRequire(import.meta.url);
 const worker = (name: string) =>
@@ -28,6 +28,65 @@ describe("streamModuleFromFetch", () => {
 
   it("fails the build when the worker no longer matches", () => {
     expect(() => streamModuleFromFetch("return fetch(url)")).toThrow(/found 0/);
+  });
+});
+
+describe("retryModuleLoad", () => {
+  const load =
+    "WebAssembly.instantiateStreaming(a,e).then(l=>{t(l.instance,l.module)})}else{console.warn()";
+
+  /** Runs the rewritten load, whose attempts to instantiate the module end as `attempts` say. */
+  async function run(...attempts: Promise<object>[]) {
+    const scope = {
+      WebAssembly: { instantiateStreaming: vi.fn(() => attempts.shift()) },
+      fetch: vi.fn(),
+      setTimeout: vi.fn(),
+      t: vi.fn(),
+      a: "first response",
+      e: "imports",
+    };
+    const body = `return ${retryModuleLoad(load).split("}else{")[0]}`;
+    await new Function(...Object.keys(scope), body).apply(
+      { mainModuleURL: "/engine.wasm" },
+      Object.values(scope),
+    );
+    return scope;
+  }
+  const loaded = { instance: "instance", module: "module" };
+
+  it.each(["eh", "mvp"])("rewrites the %s worker's load", (name) => {
+    expect(retryModuleLoad(worker(name))).toContain('{cache:"no-store"}');
+  });
+
+  it("downloads the module once when that works", async () => {
+    const { fetch, t } = await run(Promise.resolve(loaded));
+
+    expect(fetch).not.toHaveBeenCalled();
+    expect(t).toHaveBeenCalledExactlyOnceWith("instance", "module");
+  });
+
+  it("downloads it again past the HTTP cache when the first download fails", async () => {
+    const { fetch, t, setTimeout } = await run(
+      Promise.reject(new TypeError("network error")),
+      Promise.resolve(loaded),
+    );
+
+    expect(fetch).toHaveBeenCalledExactlyOnceWith("/engine.wasm", { cache: "no-store" });
+    expect(t).toHaveBeenCalledExactlyOnceWith("instance", "module");
+    expect(setTimeout).not.toHaveBeenCalled();
+  });
+
+  it("throws outside the promise when both fail, so the page's worker gets an error event", async () => {
+    const error = new TypeError("Failed to fetch");
+    const { t, setTimeout } = await run(Promise.reject(new Error("first")), Promise.reject(error));
+
+    expect(t).not.toHaveBeenCalled();
+    expect(setTimeout).toHaveBeenCalledOnce();
+    expect(setTimeout.mock.calls[0]?.[0]).toThrow(error);
+  });
+
+  it("fails the build when the worker no longer matches", () => {
+    expect(() => retryModuleLoad("WebAssembly.instantiate(a,e)")).toThrow(/found 0/);
   });
 });
 

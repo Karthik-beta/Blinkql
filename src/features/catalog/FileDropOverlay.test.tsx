@@ -1,5 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { getWorkbookNotice, setWorkbookNotice } from "@/features/workbook/workbook-files";
+// Loaded up front, so the test that drops a workbook doesn't wait for the lazy import.
+import "@/features/workbook/workbook-tabs";
 import { importFiles, importPastedTable } from "./catalog";
 import { FileDropOverlay } from "./FileDropOverlay";
 
@@ -63,6 +66,19 @@ describe("FileDropOverlay", () => {
     drag("drop", ["Files"], [file]);
     expect(hint()).not.toBeInTheDocument();
     expect(importFiles).toHaveBeenCalledWith([file]);
+  });
+
+  it("opens a dropped workbook instead of importing it", async () => {
+    render(<FileDropOverlay />);
+    const data = new File(["id\n1\n"], "orders.csv");
+
+    drag("drop", ["Files"], [new File(["not a workbook"], "Monthly.BLINKQL"), data]);
+
+    expect(importFiles).toHaveBeenCalledWith([data]);
+    await vi.waitFor(() =>
+      expect(getWorkbookNotice()).toMatch(/^Couldn't open Monthly\.BLINKQL\./),
+    );
+    setWorkbookNotice(null);
   });
 
   /** Pastes `text` into `target`. jsdom has no ClipboardEvent, so the data is attached by hand. */

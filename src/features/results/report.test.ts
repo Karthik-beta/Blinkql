@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REPORT_ROWS, type Report, reportHtml } from "./report";
+import { type NotebookReport, notebookHtml, REPORT_ROWS, type Report, reportHtml } from "./report";
 
 const createdAt = new Date("2026-10-29T09:05:03Z");
 
@@ -167,5 +167,63 @@ describe("reportHtml", () => {
     const doc = parse(reportHtml(report()));
 
     expect(doc.querySelector("footer a")?.getAttribute("href")).toBe("https://blinkql.karthik.nz");
+  });
+});
+
+describe("notebookHtml", () => {
+  const { title: _title, createdAt: _createdAt, ...query } = report();
+  const notebook: NotebookReport = {
+    title: "November",
+    intro: "What changed.\n\nAnd why:\nprices.",
+    createdAt,
+    sections: [
+      { name: "Plants", text: "Two plants.", query },
+      { name: "Again", text: "", query: { ...query, rowCount: 2_500 } },
+      { name: "End", text: "That's all.", query: null },
+    ],
+  };
+
+  it("shows each query's text and result in order, with its SQL folded away", () => {
+    const doc = parse(notebookHtml(notebook));
+    expect(doc.querySelector("h1")?.textContent).toBe("November");
+    expect(doc.querySelector("header")?.textContent).toContain("contains data from the results");
+    expect([...doc.querySelectorAll(".text")].map((p) => p.textContent)).toEqual([
+      "What changed.",
+      "And why:\nprices.",
+      "Two plants.",
+      "That's all.",
+    ]);
+    expect([...doc.querySelectorAll("h2")].map((h2) => h2.textContent)).toEqual([
+      "Plants",
+      "Again",
+    ]);
+    expect([...doc.querySelectorAll("caption")].map((caption) => caption.textContent)).toEqual([
+      "Result: 2 rows",
+      "Result: first 2 of 2,500 rows",
+    ]);
+    const details = doc.querySelector("details");
+    expect(details?.open).toBe(false);
+    expect(details?.querySelector("pre")?.textContent).toBe(query.sql);
+    const names = [...doc.querySelectorAll('[role="region"]')].map((region) =>
+      region.getAttribute("aria-label"),
+    );
+    expect(names).toEqual(["Result of Plants", "Result of Again"]);
+  });
+
+  it("escapes its names and text, and can't load anything from elsewhere", () => {
+    const hostile = `"><img src=x onerror=alert(1)>`;
+    const html = notebookHtml({
+      ...notebook,
+      title: hostile,
+      intro: hostile,
+      sections: [{ name: hostile, text: hostile, query }],
+    });
+    const doc = parse(html);
+    expect(html).not.toContain("<img src=x");
+    expect(doc.querySelectorAll("img, script")).toHaveLength(0);
+    expect(doc.querySelector('[role="region"]')?.getAttribute("aria-label")).toBe(
+      `Result of ${hostile}`,
+    );
+    expect(doc.querySelector('meta[http-equiv="Content-Security-Policy"]')).not.toBeNull();
   });
 });

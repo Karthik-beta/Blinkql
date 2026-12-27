@@ -10,6 +10,8 @@ import {
   vectorFromArray,
 } from "apache-arrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { addTabs, getTabs, resetTabs, selectTab } from "@/features/editor/tabs";
+import { setGridView } from "@/features/results/grid-view";
 import { ChartPanel } from "./ChartPanel";
 import { setChartPreset } from "./chart-preset";
 import { getShownChart, getShownChartPicture } from "./chart-settings";
@@ -283,6 +285,30 @@ describe("ChartPanel", () => {
 
     unmount();
     expect(getShownChart()).toBeNull();
+  });
+
+  it("keeps the drawn chart with the tab whose query it's for", async () => {
+    engine.query.mockResolvedValue(chartRows);
+    setGridView({ sql: "SELECT * FROM readings WHERE v > 2", sort: null, filters: [], search: "" });
+    addTabs([
+      { name: "Readings", sql: "SELECT * FROM readings WHERE v > $min\n", params: { min: "2" } },
+      { name: "Other", sql: "SELECT 1", params: {} },
+    ]);
+    const { tabs } = getTabs();
+    selectTab(tabs.at(-1)?.id ?? "");
+
+    render(<ChartPanel />);
+
+    await vi.waitFor(() =>
+      expect(getTabs().tabs.at(-2)?.chart).toEqual({
+        sql: "SELECT * FROM readings WHERE v > $min",
+        type: "bar",
+        x: "weekday",
+        aggregate: "count",
+      }),
+    );
+    expect(getTabs().tabs.at(-1)?.chart).toBeUndefined();
+    resetTabs();
   });
 
   it("pictures the drawn chart for a report while it's on screen, but not as a table", async () => {

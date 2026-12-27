@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   convertTable,
+  createView,
   dropTable,
   followQueries,
   forgetTable,
@@ -1125,6 +1126,15 @@ describe("catalog", () => {
       );
       const listing = engine.query.mock.calls.find(([sql]) => sql.includes("information_schema"));
       expect(listing?.[0]).toContain("ORDER BY lower(table_name), ");
+    });
+
+    it("makes a view and lists it without replacing anything", async () => {
+      engine.tables = madeInSql("sales", "VIEW", ["region", "VARCHAR"]);
+      await createView("sales", 'SELECT "Region" AS "region" FROM "sales_dec"');
+      expect(engine.query).toHaveBeenCalledWith(
+        'CREATE VIEW "sales" AS SELECT "Region" AS "region" FROM "sales_dec"',
+      );
+      expect(getCatalog().created).toMatchObject([{ name: "sales", kind: "view" }]);
     });
 
     it("keeps names apart that differ in the case of letters other than A to Z", async () => {

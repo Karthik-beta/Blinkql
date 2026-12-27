@@ -112,6 +112,17 @@ export function withoutFinalSemicolon(sql: string): string {
   return sql.trim().replace(/;(\s|--[^\n]*(?![^\n])|\/\*(?:(?!\*\/)[\s\S])*\*\/)*$/, "");
 }
 
+/**
+ * `sql` on lines of its own as the body of a named subquery (WITH … AS), which has to be a SELECT:
+ * DESCRIBE, SHOW and SUMMARIZE only work inside one.
+ */
+export function subqueryBody(sql: string): string {
+  const query = withoutFinalSemicolon(sql);
+  return /^\s*(?:select|with|from|values)\b/i.test(query)
+    ? `\n${query}\n`
+    : `\nSELECT * FROM (\n${query}\n)\n`;
+}
+
 function fromSource(source: string): string {
   // The source becomes a subquery: without its final semicolon, and on lines of its own, so a
   // comment on its last line doesn't swallow the closing parenthesis.

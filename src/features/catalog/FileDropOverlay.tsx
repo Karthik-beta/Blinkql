@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { importFiles, importPastedTable, isPastedTable } from "./catalog";
+import { openFiles } from "@/features/workbook/workbook-files";
+import { importPastedTable, isPastedTable } from "./catalog";
 
 function carriesFiles(event: DragEvent): boolean {
   return event.dataTransfer?.types.includes("Files") ?? false;
@@ -7,7 +8,8 @@ function carriesFiles(event: DragEvent): boolean {
 
 /**
  * Makes the whole window a drop target for files and shows a hint while files are dragged over it.
- * Dropped files are imported as tables. Spreadsheet paste works outside text fields and dialogs.
+ * Dropped files are imported as tables, and workbooks open as query tabs. Spreadsheet paste works
+ * outside text fields and dialogs.
  */
 export function FileDropOverlay() {
   const [dragging, setDragging] = useState(false);
@@ -39,7 +41,7 @@ export function FileDropOverlay() {
       event.preventDefault();
       depth = 0;
       setDragging(false);
-      void importFiles(Array.from(event.dataTransfer?.files ?? []));
+      void openFiles(Array.from(event.dataTransfer?.files ?? []));
     }
 
     function onPaste(event: ClipboardEvent) {

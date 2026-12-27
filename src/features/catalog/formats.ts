@@ -7,14 +7,7 @@ import { keywords } from "@/features/editor/duckdb-words";
  * "duckdb" and "sqlite" are database files, which hold any number of tables.
  */
 export type FileFormat =
-  | "csv"
-  | "tsv"
-  | "parquet"
-  | "json"
-  | "jsonl"
-  | "xlsx"
-  | "duckdb"
-  | "sqlite";
+  "csv" | "tsv" | "parquet" | "json" | "jsonl" | "xlsx" | "duckdb" | "sqlite";
 
 const formatsByExtension: Readonly<Record<string, FileFormat>> = {
   csv: "csv",
@@ -81,6 +74,11 @@ export function tableNameFor(fileName: string, taken: ReadonlySet<string>): stri
   let suffix = 2;
   while (taken.has(`${name}_${suffix}`)) suffix++;
   return `${name}_${suffix}`;
+}
+
+/** `name` as DuckDB compares names: ignoring the case of A to Z, but not of other letters. */
+export function nameKey(name: string): string {
+  return name.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 }
 
 /** Quotes a name for use as a SQL identifier. */

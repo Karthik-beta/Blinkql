@@ -109,7 +109,7 @@ export function fitsType(wanted: ColumnType, duckdbType: string): boolean {
 }
 
 /** A name compared case-, space-, underscore- and hyphen-insensitively. */
-function normalise(name: string): string {
+export function normalise(name: string): string {
   return name.toLowerCase().replace(/[\s_-]+/g, "");
 }
 

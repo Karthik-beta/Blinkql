@@ -153,7 +153,12 @@ test.describe("Keyboard", () => {
     if (browserName === "webkit") await skip.focus();
     else await pressUntilFocused(page, skip, "Tab", 1);
     await page.keyboard.press("Enter");
-    // The workspace starts with the query tabs (one stop for the whole tab list), New tab, then Run.
+    // The workspace starts with its two views, then the query tabs (one stop for the whole tab
+    // list), New tab and Run.
+    for (const view of ["Query", "Notebook"]) {
+      const button = page.getByRole("button", { name: view, exact: true });
+      await pressUntilFocused(page, button, "Tab", 1);
+    }
     await pressUntilFocused(page, page.getByRole("tab", { name: "Query 1" }), "Tab", 1);
     await pressUntilFocused(page, page.getByRole("button", { name: "New tab" }), "Tab", 1);
     await pressUntilFocused(page, page.getByRole("button", { name: "Run", exact: true }), "Tab", 1);

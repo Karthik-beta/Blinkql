@@ -46,7 +46,7 @@ export const docsPages: readonly DocsPage[] = [
     slug: "explore-results",
     title: "Explore results",
     description:
-      "Sort, filter and search a result, summarise or combine tables without writing SQL, and chart what a query returns.",
+      "Sort, filter and search a result, clean up messy columns, summarise or combine tables without writing SQL, and chart what a query returns.",
   },
   {
     section: "Guides",
@@ -57,10 +57,17 @@ export const docsPages: readonly DocsPage[] = [
   },
   {
     section: "Guides",
+    slug: "notebooks",
+    title: "Notebooks",
+    description:
+      "Put your queries on one page with text, charts and results, build each step on the one before, and export it all as one report.",
+  },
+  {
+    section: "Guides",
     slug: "share-and-export",
     title: "Share and export",
     description:
-      "Export results to CSV, Parquet, Excel or JSON, save an analysis as an HTML report, and share a query as a link.",
+      "Export results to CSV, Parquet, Excel or JSON, save an analysis as an HTML report, share a query as a link, and save your queries as a workbook.",
   },
   {
     section: "Reference",

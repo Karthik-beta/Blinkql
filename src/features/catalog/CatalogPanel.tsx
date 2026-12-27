@@ -36,6 +36,7 @@ import { insertIntoEditor } from "@/features/editor/insert";
 import { parseEngineError } from "@/features/results/engine-error";
 import { runQuery } from "@/features/results/query-run";
 import { loadSample, samples } from "@/features/samples/samples";
+import { openFiles, WORKBOOK_EXTENSION } from "@/features/workbook/workbook-files";
 import {
   type CreatedTable,
   convertTable,
@@ -44,7 +45,6 @@ import {
   forgetTable,
   getCatalog,
   type ImportedTable,
-  importFiles,
   importUrl,
   isConvertible,
   pasteTable,
@@ -717,14 +717,14 @@ export function CatalogPanel({
           ref={input}
           type="file"
           multiple
-          accept={acceptedExtensions}
+          accept={`${acceptedExtensions},${WORKBOOK_EXTENSION}`}
           className="hidden"
           aria-label="Import files"
           onChange={(event) => {
             const files = Array.from(event.currentTarget.files ?? []);
             // Clear the selection so picking the same file again still fires a change event.
             event.currentTarget.value = "";
-            void importFiles(files);
+            void openFiles(files);
           }}
         />
       </div>

@@ -1,6 +1,6 @@
 // What a chart's data says, in words: the end of its accessible name, for screen reader users who
 // can't see the canvas.
-import type { ChartData } from "./ChartPanel";
+import type { ChartData } from "./chart-data";
 import { type ColumnKind, paretoSum, SCATTER_POINTS } from "./chart-sql";
 
 const formatNumber = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4 }).format;
