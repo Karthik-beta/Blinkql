@@ -87,9 +87,6 @@ describe("comparing two sides", () => {
       { difference: "Only in a (first)", n: 2, v: "y" },
       { difference: "Only in a (second)", n: 2, v: "z" },
     ]);
-    expect(await rows(differencesSql(first, second, []))).toEqual([
-      { only_first: "2", only_second: "1", changed: 0 },
-    ]);
   });
 
   it("counts keys that repeat, which can't match rows one to one", async () => {
@@ -116,6 +113,39 @@ describe("comparing two sides", () => {
         first_value: "2",
         second_value: "3",
       },
+    ]);
+  });
+
+  it("lists changes in columns with the names the query uses itself", async () => {
+    const names = `"Value", change, changed, a, b`;
+    const first = await side("a", `SELECT 1 AS id, * FROM (VALUES (1, 2, 3, 4, 5)) t(${names})`);
+    const second = await side("b", `SELECT 1 AS id, * FROM (VALUES (9, 2, 3, 4, 5)) t(${names})`);
+    expect(await rows(compareSql(first, second, ["id"]))).toMatchObject([
+      { column_name: "Value", first_value: "1", second_value: "9" },
+    ]);
+  });
+
+  it.each(["SUMMARIZE", "DESCRIBE"])("compares what %s gives", async (keyword) => {
+    await connection.run("CREATE OR REPLACE TABLE one AS SELECT 1 AS n");
+    await connection.run("CREATE OR REPLACE TABLE two AS SELECT 'x' AS n");
+    const sides = [
+      await side("one", `${keyword} one;`),
+      await side("two", `${keyword} two`),
+    ] as const;
+    expect(await rows(countsSql(...sides, ["column_name"]))).toMatchObject([{ first_total: "1" }]);
+    expect(await rows(differencesSql(...sides, ["column_name"]))).toMatchObject([{ changed: "1" }]);
+    expect(await rows(compareSql(...sides, ["column_name"]))).toContainEqual(
+      expect.objectContaining({ column_name: "n", column_name_2: "column_type" }),
+    );
+  });
+
+  it("counts rows and keys without reading the other columns", async () => {
+    const [first, second] = [await january(), await february()];
+    const counts = countsSql(first, second, ["City Name"]);
+    expect(counts).toContain('SELECT "City Name" FROM (');
+    expect(await rows(counts)).toMatchObject([{ first_total: "4", second_total: "4" }]);
+    expect(await rows(countsSql(first, second, []))).toMatchObject([
+      { first_total: "4", second_total: "4", first_repeated: 0 },
     ]);
   });
 

@@ -2,7 +2,7 @@
 // that count it first.
 import type { TableColumn } from "@/features/catalog/catalog";
 import { nameKey, quoteString, sqlName } from "@/features/catalog/formats";
-import { withoutFinalSemicolon } from "@/features/charts/chart-sql";
+import { subqueryBody, withoutFinalSemicolon } from "@/features/charts/chart-sql";
 import { columnTypeOf } from "@/features/templates/template";
 
 /** One of the two things compared: `sql` gives its rows. */
@@ -62,13 +62,8 @@ function sources(first: Side, second: Side) {
     suffix = `rows_${n}`;
   }
   const [a, b] = [`first_${suffix}`, `second_${suffix}`];
-  // On lines of their own, so a comment on a query's last line doesn't swallow the parenthesis.
-  const ctes = `WITH ${a} AS (
-${withoutFinalSemicolon(first.sql)}
-),
-${b} AS (
-${withoutFinalSemicolon(second.sql)}
-)`;
+  const ctes = `WITH ${a} AS (${subqueryBody(first.sql)}),
+${b} AS (${subqueryBody(second.sql)})`;
   return { a, b, ctes };
 }
 
@@ -159,6 +154,11 @@ ORDER BY 2, 1`;
     freeName(name, taken),
   );
   const changes = freeName("changes", taken);
+  // A lambda's parameter can't have the name of a column on either side.
+  const change = freeName(
+    "change",
+    new Set([...first.columns, ...second.columns].map(({ name }) => nameKey(name))),
+  );
   const values = split.values.map(
     (value, index) =>
       `      {'${column}': ${quoteString(value.first.name)}, '${before}': CAST(a.${sqlName(value.first.name)} AS VARCHAR), '${after}': CAST(b.${sqlName(value.second.name)} AS VARCHAR), 'changed': ${pairs.differs[index]}}`,
@@ -169,7 +169,7 @@ ORDER BY 2, 1`;
       : `,
     CASE WHEN ${pairs.noFirst} OR ${pairs.noSecond} THEN [NULL] ELSE list_filter([
 ${values.join(",\n")}
-    ], lambda value: value.changed) END AS ${changes}`;
+    ], lambda ${change}: ${change}.changed) END AS ${changes}`;
   const expanded = values.length === 0 ? "" : `, unnest(${changes}, recursive := true)`;
   const shown = [...names, difference, ...(values.length === 0 ? [] : [column, before, after])];
   return `${title}
@@ -194,7 +194,12 @@ ORDER BY ${[difference, ...names, ...(values.length === 0 ? [] : [column])].join
  */
 export function countsSql(first: Side, second: Side, keys: readonly string[]): string {
   const split = splitColumns(first, second, keys);
-  const { a, b, ctes } = sources(first, second);
+  // Only the keys: each side is read twice, so DuckDB would hold every column of it in memory.
+  const keysOf = (side: Side, which: "first" | "second") => {
+    const names = split.keys.map((key) => sqlName(key[which].name)).join(", ") || "1";
+    return { ...side, sql: `SELECT ${names} FROM (\n${withoutFinalSemicolon(side.sql)}\n)` };
+  };
+  const { a, b, ctes } = sources(keysOf(first, "first"), keysOf(second, "second"));
   const repeated = (which: "first" | "second", from: string) =>
     split.keys.length === 0
       ? "0"
@@ -208,20 +213,12 @@ SELECT
 }
 
 /**
- * A query with one row counting the rows that differ: only_first, only_second and, with `keys`,
- * changed. Only for keys that don't repeat: repeated ones would pair up row by row.
+ * A query with one row counting the rows that differ: only_first, only_second and changed. Only
+ * for `keys` that don't repeat: repeated ones would pair up row by row.
  */
 export function differencesSql(first: Side, second: Side, keys: readonly string[]): string {
   const split = splitColumns(first, second, keys);
   const { a, b, ctes } = sources(first, second);
-  if (split.keys.length === 0) {
-    const rows = wholeRows(split, a, b);
-    return `${ctes}
-SELECT
-  (SELECT count(*) FROM (${rows.onlyFirst})) AS only_first,
-  (SELECT count(*) FROM (${rows.onlySecond})) AS only_second,
-  0 AS changed`;
-  }
   const { noFirst, noSecond, from } = differingPairs(first, second, split, a, b);
   return `${ctes}
 SELECT

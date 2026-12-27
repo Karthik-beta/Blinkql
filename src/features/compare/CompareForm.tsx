@@ -62,11 +62,13 @@ function describeRows(
   second: Side,
   counts: Preview | null,
   differences: Preview | null,
+  wholeRows: boolean,
 ): string {
   const failed = [counts, differences].find((preview) => preview?.state === "failed");
   if (failed?.state === "failed") return `Couldn't compare them: ${failed.message}`;
   if (counts?.state !== "done") return counts ? "Counting rows…" : "";
   const totals = `${first.label} has ${rows(Number(counts.row.first_total))} and ${second.label} has ${rows(Number(counts.row.second_total))}.`;
+  if (wholeRows) return `${totals} Whole rows are compared when you list the differences.`;
   if (!differences) return totals;
   if (differences.state !== "done") return `${totals} Looking for differences…`;
   const [onlyFirst, onlySecond, changed] = [
@@ -132,7 +134,11 @@ export function CompareForm({ onRun }: { onRun: () => void }) {
   const unique =
     counts?.state === "done" &&
     Number(counts.row.first_repeated) + Number(counts.row.second_repeated) === 0;
-  const differences = usePreview(sides && unique ? differencesSql(...sides, keys) : null);
+  // Comparing whole rows can take many seconds, and other queries would wait for it.
+  const wholeRows = keys.length === 0;
+  const differences = usePreview(
+    sides && unique && !wholeRows ? differencesSql(...sides, keys) : null,
+  );
 
   let reason: string | null;
   if (first.error ?? second.error) reason = `Couldn't read a query: ${first.error ?? second.error}`;
@@ -259,7 +265,7 @@ export function CompareForm({ onRun }: { onRun: () => void }) {
         )}
 
         <p role="status" className="text-muted-foreground">
-          {sides && describeRows(...sides, counts, differences)}
+          {sides && describeRows(...sides, counts, differences, wholeRows)}
         </p>
 
         <div className="flex items-center justify-end gap-2">

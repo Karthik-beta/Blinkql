@@ -120,9 +120,15 @@ describe("CompareDialog", () => {
 
     counts.second_repeated = 0n;
     await user.click(screen.getByRole("checkbox", { name: /^id/ }));
-    expect(await screen.findByText(/3 rows only in the first/)).toBeInTheDocument();
-    expect(engine.query.mock.lastCall?.[0]).toContain("EXCEPT ALL");
-    expect(list()).toBeEnabled();
+    // Slow on large tables, so whole rows are compared only once the list is asked for.
+    expect(
+      await screen.findByText(
+        "june has 1,200 rows and july has 1 row. Whole rows are compared when you list the differences.",
+      ),
+    ).toBeInTheDocument();
+    expect(engine.query.mock.lastCall?.[0]).toContain("first_total");
+    await user.click(list());
+    expect(activeTab().sql).toContain("EXCEPT ALL");
   });
 
   it("says when there are no differences, no shared columns, or the count fails", async () => {
