@@ -8,9 +8,9 @@ import { addStep, type CleanColumn, type CleanUp } from "./clean-sql";
 
 /**
  * Adds a step that does `cleanUp` to the query behind `result`, and runs it. The query is changed
- * where it is if the active tab still holds it, keeping its $parameters
- * and the names of the earlier tabs it reads; otherwise, such as when
- * only a selection was run, the steps go in a new tab, so nothing the user wrote is replaced.
+ * where it is if the active tab still holds it, keeping its $parameters and the names of the
+ * earlier tabs it reads; otherwise, such as when only a selection was run, the steps go in a new
+ * tab, so nothing the user wrote is replaced.
  */
 export function addCleanUp(result: Result, cleanUp: CleanUp, column: CleanColumn): void {
   if (!canUseGridTools(result.id)) return;
