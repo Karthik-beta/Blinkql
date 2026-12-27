@@ -196,6 +196,15 @@ describe("QueryPanel", () => {
     expect(screen.getByText(/^Cancelled after \d+ ms$/)).toBeInTheDocument();
   });
 
+  it("cancels with Escape while the focus is still on Run", async () => {
+    render(<QueryPanel />);
+    await findSqlEditor();
+    act(() => replaceEditorContents("SELECT 1"));
+    await userEvent.click(screen.getByRole("button", { name: /^Run/ }));
+    await userEvent.keyboard("{Escape}");
+    expect(await screen.findByText(/^Cancelled after/)).toBeInTheDocument();
+  });
+
   it("says when a query failed, and why", async () => {
     render(<QueryPanel />);
     await findSqlEditor();

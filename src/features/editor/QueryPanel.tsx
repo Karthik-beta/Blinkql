@@ -14,7 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { setChartPreset } from "@/features/charts/chart-preset";
 import { ErrorPanel } from "@/features/results/ErrorPanel";
-import { errorSpan, parseEngineError } from "@/features/results/engine-error";
+import { errorInOwnSql, errorSpan } from "@/features/results/engine-error";
 import { formatDuration, formatRows } from "@/features/results/format";
 import {
   cancelQuery,
@@ -24,11 +24,12 @@ import {
   subscribeToQueryRun,
 } from "@/features/results/query-run";
 import { runUnlessDeclined } from "@/features/share/shared-sql";
-import { paramNames } from "./params";
+import { useEscape } from "@/lib/use-escape";
+import { QueryParams } from "./QueryParams";
 import { QueryTabs, type QueryTabsHandle } from "./QueryTabs";
 import type { SqlEditorHandle, SqlRange } from "./SqlEditor";
 import { reopenTabShortcut, runShortcut } from "./shortcut";
-import { activeTab, canReopenTab, getTabs, setTabParam, subscribeToTabs } from "./tabs";
+import { activeTab, canReopenTab, getTabs, subscribeToTabs } from "./tabs";
 
 // CodeMirror is almost half of the workbench's script, so it loads after the first paint instead of
 // holding it up. Until it arrives, the editor's space stays empty and nothing around it moves.
@@ -90,7 +91,6 @@ export function QueryPanel({ ref, onRestart }: Props) {
   const run = useSyncExternalStore(subscribeToQueryRun, getQueryRun);
   const { tabs: openTabs } = useSyncExternalStore(subscribeToTabs, getTabs);
   const tab = activeTab();
-  const params = useMemo(() => paramNames(tab.sql), [tab.sql]);
   const editor = useRef<SqlEditorHandle>(null);
   const tabs = useRef<QueryTabsHandle>(null);
   const undoButton = useRef<HTMLButtonElement>(null);
@@ -109,15 +109,11 @@ export function QueryPanel({ ref, onRestart }: Props) {
 
   const failure = useMemo(() => {
     if (run.state !== "failed") return null;
-    const whole = parseEngineError(run.error, run.sql);
-    const { start, end } = run.own ?? { start: 0, end: run.sql.length };
-    // An error in an earlier query the run read isn't in the editor, so it's shown in the whole SQL.
-    const isOwn = whole.position !== undefined && whole.position >= start && whole.position <= end;
-    if (!isOwn) return { error: whole, sql: run.sql, range: null };
-    const sql = run.sql.slice(start, end);
-    const position = (whole.position ?? 0) - start;
-    const range: SqlRange = { sql, from: run.editorOffset, ...errorSpan(sql, position) };
-    return { error: { ...whole, position }, sql, range };
+    const { error, sql, isOwn } = errorInOwnSql(run.error, run.sql, run.own);
+    const range: SqlRange | null = isOwn
+      ? { sql, from: run.editorOffset, ...errorSpan(sql, error.position ?? 0) }
+      : null;
+    return { error, sql, range };
   }, [run]);
 
   // Underline the error in the editor; whether "Go to error" can work depends on it.
@@ -128,15 +124,7 @@ export function QueryPanel({ ref, onRestart }: Props) {
     if (!range) editor.current?.clearError();
   }, [failure]);
 
-  // Escape cancels from anywhere on the page, unless something else (e.g. autocomplete) used it.
-  useEffect(() => {
-    if (!running) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) cancelQuery();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [running]);
+  useEscape(running, cancelQuery);
 
   useEffect(() => {
     let previous = getTabs().tabs;
@@ -240,24 +228,7 @@ export function QueryPanel({ ref, onRestart }: Props) {
         </Suspense>
       </div>
 
-      {params.length > 0 && (
-        <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t bg-chrome px-3 py-1.5 text-xs">
-          <legend className="sr-only">Query parameters</legend>
-          {params.map((name) => (
-            <label key={name} className="flex items-center gap-1.5">
-              <span className="font-mono">${name}</span>
-              <input
-                value={tab.params[name] ?? ""}
-                onChange={(event) => setTabParam(tab.id, name, event.currentTarget.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") runEditor();
-                }}
-                className="h-6 w-36 rounded-md border bg-background px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-              />
-            </label>
-          ))}
-        </fieldset>
-      )}
+      <QueryParams tab={tab} onEnter={runEditor} />
 
       <div className="flex h-10 shrink-0 items-center gap-2 border-t bg-chrome px-3 text-xs">
         <p aria-live="polite" className="text-muted-foreground tabular-nums">

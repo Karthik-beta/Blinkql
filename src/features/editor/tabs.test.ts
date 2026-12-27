@@ -15,6 +15,7 @@ import {
   setTabParam,
   setTabSql,
   setWorkbookTables,
+  shiftTab,
   subscribeToTabs,
 } from "./tabs";
 
@@ -338,6 +339,21 @@ describe("query tabs", () => {
     window.dispatchEvent(new Event("pagehide"));
     expect(localStorage.getItem(currentKey())).toContain("SELECT 42");
     expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it("moves a tab among the others, as far as either end", () => {
+    addTab();
+    addTab();
+    const names = () => getTabs().tabs.map(({ name }) => name);
+    const id = activeTab().id;
+    shiftTab(id, -1);
+    expect(names()).toEqual(["Query 1", "Query 3", "Query 2"]);
+    shiftTab(id, -5);
+    expect(names()).toEqual(["Query 3", "Query 1", "Query 2"]);
+    expect(activeTab().id).toBe(id);
+    const before = getTabs();
+    shiftTab(id, -1);
+    expect(getTabs()).toBe(before);
   });
 
   it("copies the latest saved set into a new window and keeps only the ten newest", async () => {

@@ -46,6 +46,7 @@ import {
 } from "@/features/editor/tabs";
 import { HistoryPanel } from "@/features/history/HistoryPanel";
 import { startHistory } from "@/features/history/history";
+import { getView, showNotebook, showQuery, subscribeToView } from "@/features/notebook/view";
 import { ExportButtons, type ExportHandle, exportFormats } from "@/features/results/ExportButtons";
 import { GridBar } from "@/features/results/GridBar";
 import { cancelQuery, getQueryRun, subscribeToQueryRun } from "@/features/results/query-run";
@@ -74,6 +75,10 @@ import { UpdatePrompt } from "./UpdatePrompt";
 // The chart panel loads when it's first shown; many sessions only use the table.
 const ChartPanel = lazy(() =>
   import("@/features/charts/ChartPanel").then(({ ChartPanel }) => ({ default: ChartPanel })),
+);
+
+const NotebookView = lazy(() =>
+  import("./on-demand").then(({ NotebookView }) => ({ default: NotebookView })),
 );
 
 // Below Tailwind's lg breakpoint the sidebar no longer fits beside the workspace, so it becomes a
@@ -199,6 +204,17 @@ function Commands({
       disabled: tabs.length === 1,
       run: () => moveTab(-1),
     },
+    { id: "notebook", label: "Show notebook", run: showNotebook },
+    { id: "query-view", label: "Show query view", run: showQuery },
+    {
+      id: "run-notebook",
+      label: "Run the whole notebook",
+      disabled: !tabs.some(({ sql }) => sql.trim()),
+      run: () => {
+        showNotebook();
+        void import("./on-demand").then(({ runNotebook }) => runNotebook());
+      },
+    },
     { id: "table", label: "Show table", run: () => onShowChart(false) },
     { id: "chart", label: "Show chart", run: () => onShowChart(true) },
     ...exportFormats.map(({ format, label }) => ({
@@ -292,6 +308,7 @@ export function App() {
   const engine = useSyncExternalStore(subscribeToEngineStatus, getEngineStatus);
   const [engineSettled, setEngineSettled] = useState(false);
   const [showChart, setShowChart] = useState(false);
+  const isNotebook = useSyncExternalStore(subscribeToView, getView) === "notebook";
   const chartPreset = useSyncExternalStore(subscribeToChartPreset, getChartPreset);
   // Not useSyncExternalStore: it reads the width in every render, so one that comes before the
   // change event would remove the focused control before the focus is noted.
@@ -344,12 +361,14 @@ export function App() {
     combine: useRef(null),
   };
 
-  // A query started from the sheet, such as Show rows or a history entry, closes it, so the
-  // results it's about to show aren't hidden behind it.
+  // A query started from the sheet, such as Show rows or a history entry, closes it and the
+  // notebook, so the results it's about to show aren't hidden behind them.
   useEffect(
     () =>
       subscribeToQueryRun(() => {
-        if (getQueryRun().state === "running") setSidebarOpen(false);
+        if (getQueryRun().state !== "running") return;
+        setSidebarOpen(false);
+        showQuery();
       }),
     [],
   );
@@ -436,7 +455,10 @@ export function App() {
         <div className="ml-auto flex gap-2">
           <Commands
             handles={handles}
-            onShowChart={setShowChart}
+            onShowChart={(show) => {
+              setShowChart(show);
+              showQuery();
+            }}
             onClearDeviceData={openClearDataDialog}
             onRerun={openRerunDialog}
             disabled={clearDataOpen}
@@ -472,47 +494,75 @@ export function App() {
           tabIndex={-1}
           className="flex min-w-0 flex-1 flex-col outline-none"
         >
-          <QueryPanel ref={handles.queryPanel} onRestart={() => void restart()} />
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-1">
-            <fieldset aria-label="Results view" className="flex gap-1">
+          <div className="flex shrink-0 items-center border-b bg-chrome px-3 py-1">
+            <fieldset aria-label="View" className="flex gap-1">
               <Button
-                variant={showChart ? "ghost" : "secondary"}
+                variant={isNotebook ? "ghost" : "secondary"}
                 size="sm"
-                aria-pressed={!showChart}
-                onClick={() => setShowChart(false)}
+                aria-pressed={!isNotebook}
+                onClick={showQuery}
               >
-                Table
+                Query
               </Button>
               <Button
-                variant={showChart ? "secondary" : "ghost"}
+                variant={isNotebook ? "secondary" : "ghost"}
                 size="sm"
-                aria-pressed={showChart}
-                onClick={() => setShowChart(true)}
+                aria-pressed={isNotebook}
+                onClick={showNotebook}
               >
-                Chart
+                Notebook
               </Button>
             </fieldset>
-            {/* Wraps below the view buttons as a whole when the bar is too narrow for both. */}
-            <div className="ml-auto flex min-w-0 items-center gap-3">
-              <ExportButtons ref={handles.exportButtons} />
-              <ShareDialog ref={handles.share} />
-            </div>
           </div>
-          {/* The table stays mounted under the chart, so it keeps its scroll and selection. */}
-          <div hidden={showChart} className="relative flex min-h-0 flex-1 flex-col">
-            <GridBar />
-            {/* Reports each render of the results to the benchmark in profiling builds. */}
-            <Profiler id="results" onRender={recordCommit}>
-              <ResultsTable />
-            </Profiler>
-            <TourInvite />
-          </div>
-          {showChart && (
-            // Fills the chart's space while it loads, so the bars around it don't move.
-            <Suspense fallback={<div className="min-h-0 flex-1 border-t" />}>
-              <ChartPanel />
+          {isNotebook && (
+            <Suspense fallback={<div className="min-h-0 flex-1" />}>
+              <NotebookView />
             </Suspense>
           )}
+          {/* Stays mounted under the notebook, so the editor keeps its undo history. */}
+          <div hidden={isNotebook} className="flex min-h-0 flex-1 flex-col">
+            <QueryPanel ref={handles.queryPanel} onRestart={() => void restart()} />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-1">
+              <fieldset aria-label="Results view" className="flex gap-1">
+                <Button
+                  variant={showChart ? "ghost" : "secondary"}
+                  size="sm"
+                  aria-pressed={!showChart}
+                  onClick={() => setShowChart(false)}
+                >
+                  Table
+                </Button>
+                <Button
+                  variant={showChart ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={showChart}
+                  onClick={() => setShowChart(true)}
+                >
+                  Chart
+                </Button>
+              </fieldset>
+              {/* Wraps below the view buttons as a whole when the bar is too narrow for both. */}
+              <div className="ml-auto flex min-w-0 items-center gap-3">
+                <ExportButtons ref={handles.exportButtons} />
+                <ShareDialog ref={handles.share} />
+              </div>
+            </div>
+            {/* The table stays mounted under the chart, so it keeps its scroll and selection. */}
+            <div hidden={showChart} className="relative flex min-h-0 flex-1 flex-col">
+              <GridBar />
+              {/* Reports each render of the results to the benchmark in profiling builds. */}
+              <Profiler id="results" onRender={recordCommit}>
+                <ResultsTable />
+              </Profiler>
+              <TourInvite />
+            </div>
+            {showChart && (
+              // Fills the chart's space while it loads, so the bars around it don't move.
+              <Suspense fallback={<div className="min-h-0 flex-1 border-t" />}>
+                <ChartPanel />
+              </Suspense>
+            )}
+          </div>
         </main>
       </div>
       <WorkbookNotice onRerun={openRerunDialog} />

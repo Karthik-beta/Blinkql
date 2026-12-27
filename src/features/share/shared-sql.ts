@@ -4,7 +4,7 @@
 import { query } from "@/engine/engine";
 import { type CompleteQuery, completeQuery } from "@/features/editor/earlier-queries";
 import { substituteParams } from "@/features/editor/params";
-import { activeTab, getTabs, updateTab } from "@/features/editor/tabs";
+import { activeTab, getTabs, type QueryTab, updateTab } from "@/features/editor/tabs";
 import { readsOnlyLoadedTables } from "./loaded-tables-only";
 
 /** Records the query a share link opened in the active tab, until it has been agreed to run. */
@@ -35,17 +35,41 @@ export function runUnlessDeclined(
 ): void {
   // Checked with the values filled in, since a workbook's author chose those too.
   const complete = completeQuery(sql, params);
-  const parts = [sql, ...complete.earlier.map((tab) => tab.sql)];
-  if (!sql.trim() || !parts.some((part) => sharedTabs(part).length > 0)) {
+  const parts = [{ sql, params }, ...complete.earlier];
+  if (!includesShared(parts)) {
     run(complete);
     return;
   }
-  void agreedToRun(complete, [{ sql, params }, ...complete.earlier]).then((agreed) => {
+  void agreedToRun(complete, parts).then((agreed) => {
     if (agreed) run(complete);
   });
 }
 
+/**
+ * The complete queries of `tabs`, to run as a notebook, or null if the user declined one. Each
+ * that someone else shared is checked, and asked about, as runUnlessDeclined() does, before any
+ * has run.
+ */
+export async function completeUnlessDeclined(
+  tabs: readonly QueryTab[],
+): Promise<CompleteQuery[] | null> {
+  // All completed first, so a change made while the checks run can't slip past them.
+  const queries = tabs.map((tab) => ({
+    tab,
+    complete: completeQuery(tab.sql, tab.params, tab.id),
+  }));
+  for (const { tab, complete } of queries) {
+    const parts = [tab, ...complete.earlier];
+    if (includesShared(parts) && !(await agreedToRun(complete, parts))) return null;
+  }
+  return queries.map(({ complete }) => complete);
+}
+
 type Part = { sql: string; params: Record<string, string> };
+
+function includesShared(parts: readonly Part[]): boolean {
+  return parts.some(({ sql }) => sql.trim() && sharedTabs(sql).length > 0);
+}
 
 /** Whether `complete`, which is made of `parts`, may run. */
 async function agreedToRun(complete: CompleteQuery, parts: readonly Part[]): Promise<boolean> {

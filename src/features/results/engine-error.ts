@@ -263,3 +263,25 @@ export function lineAt(sql: string, position: number) {
     number: sql.slice(0, start).split("\n").length,
   };
 }
+
+/**
+ * A failed run's error and the SQL to show it in. `own` is where the user's query is in `sql` when
+ * earlier queries it reads come before it. An error there gets its place in that query alone; any
+ * other is shown in the whole SQL, and `isOwn` is false.
+ */
+export function errorInOwnSql(
+  cause: Error,
+  sql: string,
+  own: { start: number; end: number } = { start: 0, end: sql.length },
+): { error: EngineError; sql: string; isOwn: boolean } {
+  const error = parseEngineError(cause, sql);
+  const { position } = error;
+  if (position === undefined || position < own.start || position > own.end) {
+    return { error, sql, isOwn: false };
+  }
+  return {
+    error: { ...error, position: position - own.start },
+    sql: sql.slice(own.start, own.end),
+    isOwn: true,
+  };
+}

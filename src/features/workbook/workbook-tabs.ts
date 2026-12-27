@@ -9,6 +9,7 @@ import {
   setNotebook,
   setWorkbookTables,
 } from "@/features/editor/tabs";
+import { showNotebook } from "@/features/notebook/view";
 import { downloadBlob, exportFileName } from "@/features/results/export";
 import { fromBase64url, pageAddress, toBase64url } from "@/features/share/share-link";
 import { needsMatching } from "./rerun";
@@ -131,6 +132,7 @@ function openText(text: string): Opened {
     })),
   );
   if (isUntitled) setNotebook({ title, intro });
+  if (title || intro || queries.some((query) => query.text)) showNotebook();
   const mentioned = mentionedTables(tables, getTabs().tabs);
   setWorkbookTables(combined([...openedTables(), ...mentioned]));
   return { count: queries.length, unmatched: needsMatching(mentioned, getCatalog()) };

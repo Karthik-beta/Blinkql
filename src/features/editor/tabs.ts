@@ -336,10 +336,12 @@ export function addTab(sql = ""): void {
   set({ tabs: [...state.tabs, tab], activeId: tab.id });
 }
 
-/** Adds `added` after the other tabs and switches to the first of them. */
+/** Adds `added` after the other tabs, or in place of a lone empty one, and selects the first. */
 export function addTabs(added: readonly Omit<QueryTab, "id">[]): void {
   const tabs = added.map((tab) => ({ ...tab, id: crypto.randomUUID() }));
-  if (tabs[0]) set({ tabs: [...state.tabs, ...tabs], activeId: tabs[0].id });
+  const [only, ...others] = state.tabs;
+  const isEmpty = others.length === 0 && !only?.sql.trim() && !only?.text?.trim();
+  if (tabs[0]) set({ tabs: [...(isEmpty ? [] : state.tabs), ...tabs], activeId: tabs[0].id });
 }
 
 export function setWorkbookTables(workbookTables: WorkbookTable[]): void {
@@ -405,6 +407,17 @@ export function moveTab(offset: number): void {
   const { tabs } = state;
   const index = tabs.findIndex(({ id }) => id === state.activeId);
   selectTab(tabs[(index + offset + tabs.length) % tabs.length]?.id ?? "");
+}
+
+/** Moves a tab `offset` places among the others, as far as the first or last place. */
+export function shiftTab(id: string, offset: number): void {
+  const index = state.tabs.findIndex((tab) => tab.id === id);
+  const tab = state.tabs[index];
+  const target = Math.min(Math.max(index + offset, 0), state.tabs.length - 1);
+  if (!tab || target === index) return;
+  const tabs = state.tabs.filter((other) => other !== tab);
+  tabs.splice(target, 0, tab);
+  set({ tabs });
 }
 
 /** Renames a tab; a blank name is ignored. */

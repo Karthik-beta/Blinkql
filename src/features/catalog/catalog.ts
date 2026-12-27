@@ -706,7 +706,7 @@ const CREATED_TABLES_SQL =
 let refreshes = 0;
 
 /** Asks the engine which tables and views have been made in SQL, and lists them. */
-async function refreshCreatedTables(): Promise<void> {
+export async function refreshCreatedTables(): Promise<void> {
   const refresh = ++refreshes;
   let rows: Record<string, unknown>[];
   try {
