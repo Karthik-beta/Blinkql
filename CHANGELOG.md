@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.1.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v2.0.0...blinkql-v2.1.0) (2026-12-27)
+
+
+### Features
+
+* add new vs returning customers by month ([#334](https://github.com/Karthik-beta/Blinkql/issues/334)) ([d187577](https://github.com/Karthik-beta/Blinkql/commit/d187577c6c8fded832d77385c133c28ac40f521d)), refs [#320](https://github.com/Karthik-beta/Blinkql/issues/320)
+
+
+### Bug fixes
+
+* **results:** show a result's first rows up to a frame sooner ([#348](https://github.com/Karthik-beta/Blinkql/issues/348)) ([a8748b1](https://github.com/Karthik-beta/Blinkql/commit/a8748b126f5685cd2f2632c9e3e974907e5220e2))
+
 ## [2.0.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.10.0...blinkql-v2.0.0) (2026-12-27)
 
 
