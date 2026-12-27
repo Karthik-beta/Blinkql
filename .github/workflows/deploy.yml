@@ -4,7 +4,8 @@
 #
 #   CI passes on main   -> production (a push to main deploys only after CI succeeds)
 #   pull request        -> preview (same-repo branches only; forks and Dependabot
-#                          get no secrets)
+#                          get no secrets), unless the Vercel account is close
+#                          to its daily deployment limit
 #   manual run on main  -> production (a run started from another branch is skipped)
 #
 # workflow_run always uses this file as it is on main, so changes to the
@@ -104,8 +105,31 @@ jobs:
       - name: Check headers in build output
         run: node scripts/verify-headers.ts --build-output .vercel/output
 
+      # Vercel allows 100 deployments in 24 hours across every project in the account, and refuses
+      # releases too once they're used up. Previews stop at 80, so releases have 20 left. If the
+      # count can't be read, the preview goes ahead.
+      - name: Keep deployments free for releases
+        id: allowance
+        if: github.event_name == 'pull_request'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          since=$(( ($(date +%s) - 86400) * 1000 ))
+          if ! used=$(curl -fsS --max-time 20 --retry 2 -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v6/deployments?teamId=$VERCEL_ORG_ID&since=$since&limit=100" |
+            jq -e '.deployments | length'); then
+            echo "::warning::Couldn't count the Vercel account's deployments, so the preview goes ahead."
+            exit 0
+          fi
+          echo "Vercel deployments in the last 24 hours, across all projects: $used" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$used" -ge 80 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::No preview: the Vercel account has made $used of its 100 deployments in the last 24 hours, and the rest are kept for releases. Re-run this job later for a preview."
+          fi
+
       - name: Deploy
         id: deploy
+        if: steps.allowance.outputs.skip != 'true'
         run: |
           url=$(vercel deploy --prebuilt ${{ steps.target.outputs.prod_flag }} --token=${{ secrets.VERCEL_TOKEN }})
           echo "url=$url" >> "$GITHUB_OUTPUT"
