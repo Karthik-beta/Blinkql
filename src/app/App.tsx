@@ -521,7 +521,7 @@ export function App() {
             </Suspense>
           )}
           {/* Stays mounted under the notebook, so the editor keeps its undo history. */}
-          <div hidden={isNotebook} className="flex min-h-0 flex-1 flex-col">
+          <div hidden={isNotebook} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             <QueryPanel ref={handles.queryPanel} onRestart={() => void restart()} />
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-1">
               <fieldset aria-label="Results view" className="flex gap-1">

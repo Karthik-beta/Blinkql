@@ -22,5 +22,5 @@ export function ChartCanvas({
       cleanUp?.();
     };
   }, [data, container]);
-  return <div ref={container} className="min-h-0 flex-1" />;
+  return <div ref={container} className="min-h-0 flex-[1_0_14rem]" />;
 }

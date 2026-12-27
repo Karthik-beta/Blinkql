@@ -54,7 +54,7 @@ test.describe("notebook", () => {
     await page.getByRole("button", { name: "Move Best up" }).click();
     await expect(page.getByText("Best is now 2 of 3.")).toBeAttached();
     const download = page.waitForEvent("download");
-    await page.keyboard.press("ControlOrMeta+K");
+    await page.getByRole("button", { name: "Commands" }).click();
     await page.getByRole("option", { name: "Save workbook" }).click();
     const saved = JSON.parse(await readFile(await (await download).path(), "utf8"));
     expect(saved).toMatchObject({ title: "November", intro: ["What each shop sold."] });

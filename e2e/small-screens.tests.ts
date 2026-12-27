@@ -232,7 +232,8 @@ export function smallScreenTests(colorScheme: "light" | "dark") {
           name: /^Bar chart of sum\(rejected\) by machine_id/,
         });
         await expect(chart).toBeVisible({ timeout: SAMPLE_TIMEOUT });
-        await expectOnScreen(chart, width);
+        const chartBox = await expectOnScreen(chart, width);
+        expect(chartBox.height).toBeGreaterThanOrEqual(200);
         const chartPanel = page.getByRole("region", { name: "Chart" });
         await expectTouchTargets(chartPanel.getByRole("combobox"), width);
         await expectTouchTargets(chartPanel.getByRole("button"), width);

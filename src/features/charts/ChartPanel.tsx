@@ -121,7 +121,7 @@ function ChartTable({ data: { spec, rows } }: { data: ChartData }) {
       : formatValue(rows.x[i] ?? null, spec.x.kind);
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take focus so the keyboard can scroll it.
-    <div tabIndex={0} className="min-h-0 flex-1 overflow-auto">
+    <div tabIndex={0} className="min-h-0 flex-[1_0_14rem] overflow-auto">
       <table className="w-full text-xs tabular-nums">
         <caption className="sr-only">{chartLabel(spec)}</caption>
         <thead className="sticky top-0 bg-chrome">
@@ -284,7 +284,8 @@ export function ChartPanel() {
     options.map(({ name }) => ({ value: name, label: name }));
 
   return (
-    <section aria-label="Chart" className="flex min-h-0 flex-1 flex-col border-t">
+    // Keeps room for the chart below its controls. On a short screen, the workspace scrolls instead.
+    <section aria-label="Chart" className="flex min-h-fit flex-1 flex-col border-t">
       <div className="flex flex-wrap items-center gap-3 border-b bg-chrome px-3 py-1.5 text-xs">
         <Select
           label="Chart type"
