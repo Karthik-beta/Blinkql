@@ -34,6 +34,9 @@ const SESSION_KEY = `${KEY}-session`;
 const SAVED_SETS = 10;
 const CLOSED_TAB_LIMIT = 10;
 
+/** Why the tabs aren't being saved: storage is full, or can't be used at all. */
+type SaveFailure = "full" | "unavailable";
+
 type Session = {
   id: string;
   channel?: BroadcastChannel;
@@ -47,6 +50,7 @@ const listeners = new Set<() => void>();
 const closedTabs: { tab: QueryTab; index: number; tables: WorkbookTable[] }[] = [];
 let session: Session | undefined;
 let legacyValue: string | null = null;
+let saveWarning: SaveFailure | "dismissed" | null = null;
 
 function newTab(name: string, sql = ""): QueryTab {
   return { id: crypto.randomUUID(), name, sql, params: {} };
@@ -125,6 +129,17 @@ function storageUnavailable(error: unknown): boolean {
     error instanceof DOMException &&
     (error.name === "SecurityError" || error.name === "QuotaExceededError")
   );
+}
+
+function reportSave(failure: SaveFailure | null): void {
+  if (failure === saveWarning || (failure && saveWarning === "dismissed")) return;
+  saveWarning = failure;
+  for (const listener of listeners) listener();
+}
+
+function reportFailedSave(error: unknown): void {
+  if (!storageUnavailable(error)) throw error;
+  reportSave((error as DOMException).name === "QuotaExceededError" ? "full" : "unavailable");
 }
 
 function watchSession(id: string): Session {
@@ -220,6 +235,7 @@ function saveSnapshot(): void {
       `${PREFIX}${session.id}`,
       JSON.stringify({ ...state, savedAt: Date.now() }),
     );
+    reportSave(null);
     if (legacyValue !== null && localStorage.getItem(KEY) === legacyValue) {
       localStorage.removeItem(KEY);
     }
@@ -233,7 +249,7 @@ function saveSnapshot(): void {
     }
   } catch (error) {
     // Unavailable storage still permits editing in this visit.
-    if (!storageUnavailable(error)) throw error;
+    reportFailedSave(error);
   }
 }
 
@@ -244,9 +260,7 @@ function save(): void {
     // A cached page may still need to reclaim a session after storage was unreadable.
     if (!session && !(await claimSession(null))) return;
     saveSnapshot();
-  }).catch((error) => {
-    if (!storageUnavailable(error)) throw error;
-  });
+  }).catch(reportFailedSave);
 }
 
 /** Flushes a pending edit, such as when the page is closed or hidden. */
@@ -303,6 +317,7 @@ export function resetTabs(): void {
   legacyValue = null;
   closedTabs.length = 0;
   state = fresh();
+  saveWarning = null;
   for (const listener of listeners) listener();
   for (const key of [KEY, ...storedKeys()]) localStorage.removeItem(key);
 }
@@ -312,7 +327,18 @@ export function getTabs(): Tabs {
   return state;
 }
 
-/** Calls `listener` whenever the tabs change; returns a function that unsubscribes. */
+/** Why saving the tabs is failing, or null if it isn't or the warning was dismissed. */
+export function getSaveWarning(): SaveFailure | null {
+  return saveWarning === "dismissed" ? null : saveWarning;
+}
+
+/** Hides the warning until a save has succeeded and a later one fails. */
+export function dismissSaveWarning(): void {
+  saveWarning = "dismissed";
+  for (const listener of listeners) listener();
+}
+
+/** Calls `listener` whenever the tabs or the save warning change; returns a function that unsubscribes. */
 export function subscribeToTabs(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

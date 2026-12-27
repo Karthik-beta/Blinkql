@@ -36,6 +36,7 @@ import {
   previousTabShortcut,
   runShortcut,
 } from "@/features/editor/shortcut";
+import { TabSaveNotice } from "@/features/editor/TabSaveNotice";
 import {
   activeTab,
   addTab,
@@ -515,6 +516,7 @@ export function App() {
           )}
         </main>
       </div>
+      <TabSaveNotice />
       <WorkbookNotice onRerun={openRerunDialog} />
       <footer className="flex h-7 shrink-0 items-center gap-2 border-t bg-chrome px-4 pointer-coarse:h-auto pointer-coarse:min-h-7 pointer-coarse:flex-wrap pointer-coarse:py-0.5">
         <p
