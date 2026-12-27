@@ -5,7 +5,8 @@
 #   CI passes on main   -> production (a push to main deploys only after CI succeeds)
 #   pull request        -> preview (same-repo branches only; forks and Dependabot
 #                          get no secrets), unless the Vercel account is close
-#                          to its daily deployment limit
+#                          to its daily deployment limit or the change can't
+#                          affect the app
 #   manual run on main  -> production (a run started from another branch is skipped)
 #
 # workflow_run always uses this file as it is on main, so changes to the
@@ -17,6 +18,21 @@ name: Deploy
 
 on:
   pull_request:
+    # Changes that can't affect the app, kept in step with scripts/change-scope.ts by its test.
+    paths-ignore:
+      - ".coderabbit.yaml"
+      - ".editorconfig"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/pull_request_template.md"
+      - ".vscode/**"
+      - "CODE_OF_CONDUCT.md"
+      - "CONTRIBUTING.md"
+      - "GOVERNANCE.md"
+      - "LICENSE"
+      - "README.md"
+      - "SECURITY.md"
+      - "bench/README.md"
+      - "brand/README.md"
   workflow_run:
     workflows: [CI]
     types: [completed]

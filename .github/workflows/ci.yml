@@ -1,15 +1,21 @@
 # Checks pull requests, pushes to main, and manually selected release commits.
 #
 #   checks          typecheck, Biome, unit tests and coverage, production build
-#   e2e (browser)   Playwright on Chromium, Firefox and WebKit, in parallel
+#   e2e (browser)   Playwright on Chromium, Firefox and WebKit, in four shards each
 #   size            initial JavaScript of each page against its budget (.size-limit.ts)
 #   lighthouse      LCP and CLS of / and /app/ (lighthouserc.json)
 #   bench-smoke     a short benchmark run against generous ceilings
 #                   (bench/smoke-thresholds.json)
 #
-# The job names are the required status checks in the `main` ruleset, so
-# renaming a job means updating the ruleset too. Production deploys wait for
-# this workflow to pass on main (see deploy.yml).
+# A pull request that touches only files that can't affect the app, such as the
+# README, runs just the licence check and Biome: every job starts, reads the diff
+# (scripts/change-scope.ts) and skips its heavy steps. The jobs themselves are
+# never skipped, because GitHub counts a skipped required check as passed. Pushes
+# to main always run everything, since production deploys depend on them.
+#
+# The job names, except those of e2e shards 2 to 4, are the required status checks
+# in the `main` ruleset, so renaming a job means updating the ruleset too.
+# Production deploys wait for this workflow to pass on main (see deploy.yml).
 
 name: CI
 
@@ -45,23 +51,29 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
       # Every file must declare its copyright and licence (REUSE.toml).
       - uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5 # v6.0.0
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          cache: true
-
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+
+      - name: Check what changed
+        id: scope
+        run: node scripts/change-scope.ts
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Typecheck
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm typecheck
 
       - name: Lint and format (Biome)
@@ -69,6 +81,7 @@ jobs:
 
       - name: Unit tests with coverage
         id: unit-tests
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm test:coverage
 
       - name: Summarise unit test coverage
@@ -90,50 +103,68 @@ jobs:
           retention-days: 14
 
       - name: Build
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm build
 
       - name: Test Vercel REST preview client
+        if: steps.scope.outputs.trivial != 'true'
         run: node --test scripts/vercel-rest-proof/api.test.mts
 
+  # The first shard has the required check's name, and passes only once the other
+  # three have (its last step). The rest are named "e2e (browser) 2/4" and so on.
   e2e:
-    name: e2e (${{ matrix.browser }})
+    name: e2e (${{ matrix.browser }})${{ matrix.shard > 1 && format(' {0}/4', matrix.shard) || '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The first shard may wait for others that are still queueing for a runner.
+    timeout-minutes: ${{ matrix.shard == 1 && 60 || 15 }}
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          cache: true
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
+      - name: Check what changed
+        id: scope
+        run: node scripts/change-scope.ts
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.trivial != 'true'
+        with:
+          cache: true
+
       - name: Install dependencies
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Read Playwright version
         id: playwright
+        if: steps.scope.outputs.trivial != 'true'
         run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
 
       # One cache entry per browser and Playwright version, so a Playwright
       # upgrade starts a fresh cache and each job restores only its browser.
       - name: Cache Playwright browser
         id: browser-cache
+        if: steps.scope.outputs.trivial != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ steps.playwright.outputs.version }}
 
       - name: Install browser
-        if: steps.browser-cache.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.trivial != 'true' && steps.browser-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install ${{ matrix.browser }}
 
       # The packages apt downloaded for the browser's OS libraries on earlier runs,
@@ -141,6 +172,7 @@ jobs:
       # The mirror sometimes serves them at a few dozen KB a second, too slowly
       # for one run to finish; each run then carries on from the last one's.
       - name: Restore system dependency packages
+        if: steps.scope.outputs.trivial != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/apt-archives
@@ -156,6 +188,7 @@ jobs:
       # what a killed attempt left half-installed.
       - name: Install system dependencies
         id: system-deps
+        if: steps.scope.outputs.trivial != 'true'
         run: |
           archives=/var/cache/apt/archives
           mkdir -p ~/apt-archives
@@ -192,19 +225,27 @@ jobs:
           key: apt-${{ runner.os }}-${{ matrix.browser }}-${{ steps.playwright.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Run Playwright
+        if: steps.scope.outputs.trivial != 'true'
+        timeout-minutes: 15
         run: >-
-          pnpm exec playwright test --project=${{ matrix.browser }}
+          pnpm exec playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4
           ${{ github.event_name == 'workflow_dispatch' && '--retries=0' || '' }}
 
       - name: Upload report
         if: ${{ !cancelled() && failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 14
+
+      - name: Require the other shards to pass
+        if: matrix.shard == 1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/await-shards.ts "e2e (${{ matrix.browser }})" 4
 
   size:
     name: size
@@ -213,23 +254,32 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          cache: true
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
+      - name: Check what changed
+        id: scope
+        run: node scripts/change-scope.ts
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.trivial != 'true'
+        with:
+          cache: true
+
       - name: Install dependencies
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Build
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm build
 
       - name: Check bundle budgets
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm size
 
   lighthouse:
@@ -239,20 +289,28 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          cache: true
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
+      - name: Check what changed
+        id: scope
+        run: node scripts/change-scope.ts
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.trivial != 'true'
+        with:
+          cache: true
+
       - name: Install dependencies
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Build
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm build
 
       # Uses the runner's preinstalled Google Chrome, with the desktop preset: the
@@ -260,6 +318,7 @@ jobs:
       # (NO_NAVSTART) when the page's Cross-Origin-Opener-Policy moves it to a new
       # process, so lighthouserc.json starts each run from a same-origin blank page.
       - name: Run Lighthouse CI
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm lhci
 
       - name: Upload reports
@@ -277,37 +336,47 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          cache: true
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
+      - name: Check what changed
+        id: scope
+        run: node scripts/change-scope.ts
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.trivial != 'true'
+        with:
+          cache: true
+
       - name: Install dependencies
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Read Playwright version
         id: playwright
+        if: steps.scope.outputs.trivial != 'true'
         run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
 
-      # The same cache entry as the e2e (chromium) job.
+      # The same cache entry as the e2e (chromium) shards.
       - name: Cache Playwright browser
         id: browser-cache
+        if: steps.scope.outputs.trivial != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-chromium-${{ steps.playwright.outputs.version }}
 
       - name: Install browser
-        if: steps.browser-cache.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.trivial != 'true' && steps.browser-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install chromium
 
-      # The packages the e2e (chromium) job saved, so the slow mirror is skipped.
+      # The packages the e2e (chromium) shards saved, so the slow mirror is skipped.
       - name: Restore system dependency packages
+        if: steps.scope.outputs.trivial != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/apt-archives
@@ -316,6 +385,7 @@ jobs:
 
       # As in the e2e job: apt sometimes stalls, so each attempt gets 3 minutes.
       - name: Install system dependencies
+        if: steps.scope.outputs.trivial != 'true'
         run: |
           sudo cp -r ~/apt-archives/. /var/cache/apt/archives/ 2>/dev/null || true
           sudo chown -R _apt:root /var/cache/apt/archives/partial || true
@@ -331,9 +401,11 @@ jobs:
           exit 1
 
       - name: Build
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm build
 
       - name: Run benchmark smoke test
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm bench:smoke
 
       - name: Upload results
