@@ -7,14 +7,18 @@ import { newVsReturningCustomers } from "./new-vs-returning-customers";
 
 // A small orders table shaped like the sample. C-A is new in January and returns in February
 // (twice that month, so they count once but both totals count). C-C is new in February.
+// O6 has no customer and O7 has no order date; both must be excluded.
 const SAMPLE = `CREATE TABLE orders AS SELECT * FROM (VALUES
   ('O1', 'C-A', DATE '2026-01-05', 10.00::DECIMAL(10, 2)),
   ('O2', 'C-B', DATE '2026-01-20', 30.00::DECIMAL(10, 2)),
   ('O3', 'C-A', DATE '2026-02-01', 25.00::DECIMAL(10, 2)),
   ('O4', 'C-A', DATE '2026-02-15', 5.00::DECIMAL(10, 2)),
-  ('O5', 'C-C', DATE '2026-02-10', 15.00::DECIMAL(10, 2))
+  ('O5', 'C-C', DATE '2026-02-10', 15.00::DECIMAL(10, 2)),
+  ('O6', NULL, DATE '2026-01-10', 100.00::DECIMAL(10, 2)),
+  ('O7', 'C-D', NULL, 50.00::DECIMAL(10, 2))
 ) AS t(order_id, customer_id, ordered_at, total)`;
 
+// Only O1-O5 contribute: O6 and O7 are left out, so their totals and C-D never appear.
 const expected = [
   {
     month: new Date("2026-01-01"),

@@ -29,7 +29,6 @@ export const newVsReturningCustomers: Template = {
             "account",
             "buyer",
             "email",
-            "name",
           ],
         },
         {
@@ -72,6 +71,8 @@ export const newVsReturningCustomers: Template = {
     ${t.col("orders", "customer")} AS customer,
     ${t.col("orders", "total")} AS total
   FROM ${t.table("orders")}
+  WHERE ${t.col("orders", "customer")} IS NOT NULL
+    AND ${t.col("orders", "ordered_at")} IS NOT NULL
 ),
 classified AS (
   SELECT

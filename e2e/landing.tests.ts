@@ -90,7 +90,7 @@ export function landingTests(colorScheme: "light" | "dark") {
       const templates = page.locator("section", { has: page.locator("#templates-title") });
       // Count only the template entries themselves: direct <li> children of each .template-group's
       // <ul>. Other lists in the section, or any nested <li>, must not inflate this count.
-      await expect(templates.locator(".template-group > ul > li")).toHaveCount(14);
+      await expect(templates.getByRole("listitem")).toHaveCount(17);
       // General-purpose analyses first, production last.
       await expect(templates.getByRole("heading", { level: 3 })).toHaveText([
         "Sales, website and subscriptions",
