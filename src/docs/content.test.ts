@@ -81,6 +81,7 @@ describe("docs pages that list what the workbench has", () => {
       "Browse templates",
       "Group and summarise",
       "Combine tables",
+      "Compare tables",
       "Import files",
       "Paste table",
     ]) {
@@ -88,7 +89,12 @@ describe("docs pages that list what the workbench has", () => {
       expect(index, command).toBeGreaterThan(previous);
       previous = index;
     }
-    for (const command of ["Group and summarise", "Combine tables", "Paste table"]) {
+    for (const command of [
+      "Group and summarise",
+      "Combine tables",
+      "Compare tables",
+      "Paste table",
+    ]) {
       expect(
         rows.find(([label]) => label === command),
         command,

@@ -211,6 +211,7 @@ describe("App shell", () => {
       "Browse templates",
       "Group and summarise",
       "Combine tables",
+      "Compare tables",
       "Import files",
       "Paste table",
       "Load sample data: Shop orders",

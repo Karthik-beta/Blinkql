@@ -4,6 +4,7 @@
 
 export { CleanForm } from "@/features/clean/CleanForm";
 export { ShortcutsDialog } from "@/features/commands/ShortcutsDialog";
+export { CompareForm } from "@/features/compare/CompareForm";
 export { NotebookView } from "@/features/notebook/NotebookView";
 export { runNotebook } from "@/features/notebook/notebook-run";
 export { CombineForm } from "@/features/summarise/CombineForm";

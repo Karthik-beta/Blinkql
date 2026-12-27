@@ -89,4 +89,43 @@ test.describe("Summarise without SQL", () => {
     });
     await expect(results(page).getByRole("columnheader", { name: "work_order" })).toBeVisible();
   });
+
+  test("compares a table with a query's result, then lists what changed", async ({
+    page,
+    makeAxeBuilder,
+  }) => {
+    await loadSamples(page, "Plants");
+    await expect(page.getByRole("treeitem", { name: /^plants/ })).toBeVisible({
+      timeout: SAMPLE_TIMEOUT,
+    });
+    await page.getByRole("textbox", { name: "SQL editor" }).click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type(
+      "SELECT plant_code, CASE WHEN plant_code = (SELECT min(plant_code) FROM plants) THEN 'Renamed' ELSE plant_name END AS plant_name FROM plants",
+    );
+
+    await runCommand(page, "Compare tables");
+    const dialog = page.getByRole("dialog", { name: "Compare tables" });
+    await dialog.getByLabel("First", { exact: true }).selectOption("plants");
+    await dialog.getByLabel("Second", { exact: true }).selectOption("Query 1");
+    await expect(dialog.getByRole("checkbox", { name: /^plant_code/ })).toBeChecked();
+    await expect(dialog.getByRole("status")).toContainText(
+      "0 rows only in the first, 0 rows only in the second, 1 row changed.",
+      { timeout: QUERY_TIMEOUT },
+    );
+    const scan = await makeAxeBuilder().include('[role="dialog"]').analyze();
+    expect(scan.violations).toEqual([]);
+
+    await dialog.getByRole("button", { name: "List differences" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(results(page).getByRole("columnheader")).toHaveText(
+      ["plant_code", "difference", "column_name", "first_value", "second_value"],
+      { timeout: QUERY_TIMEOUT },
+    );
+    await expect(results(page).getByRole("row").nth(1)).toContainText("Renamed");
+    await expect(page.getByRole("tab", { name: "Query 2" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
 });

@@ -29,6 +29,7 @@ import { FileDropOverlay } from "@/features/catalog/FileDropOverlay";
 import { getChartPreset, subscribeToChartPreset } from "@/features/charts/chart-preset";
 import { CommandPalette } from "@/features/commands/CommandPalette";
 import type { Command } from "@/features/commands/command";
+import { CompareDialog } from "@/features/compare/CompareDialog";
 import { QueryPanel, type QueryPanelHandle } from "@/features/editor/QueryPanel";
 import {
   formatShortcut,
@@ -54,7 +55,8 @@ import { cancelQuery, getQueryRun, subscribeToQueryRun } from "@/features/result
 import { ResultsTable } from "@/features/results/ResultsTable";
 import { samples } from "@/features/samples/samples";
 import { ShareDialog, type ShareHandle } from "@/features/share/ShareDialog";
-import { CombineDialog, type CombineHandle } from "@/features/summarise/CombineDialog";
+import { CombineDialog } from "@/features/summarise/CombineDialog";
+import type { FormDialogHandle } from "@/features/summarise/FormDialog";
 import { SummariseDialog, type SummariseHandle } from "@/features/summarise/SummariseDialog";
 import { TemplatesDialog, type TemplatesHandle } from "@/features/templates/TemplatesDialog";
 import { Tour, TourInvite } from "@/features/tour/Tour";
@@ -113,7 +115,8 @@ type Handles = {
   exportButtons: RefObject<ExportHandle | null>;
   share: RefObject<ShareHandle | null>;
   summarise: RefObject<SummariseHandle | null>;
-  combine: RefObject<CombineHandle | null>;
+  combine: RefObject<FormDialogHandle | null>;
+  compare: RefObject<FormDialogHandle | null>;
 };
 
 /**
@@ -122,7 +125,16 @@ type Handles = {
  * the palette, not the whole workbench.
  */
 function Commands({
-  handles: { queryPanel, catalogPanel, templates, exportButtons, share, summarise, combine },
+  handles: {
+    queryPanel,
+    catalogPanel,
+    templates,
+    exportButtons,
+    share,
+    summarise,
+    combine,
+    compare,
+  },
   onShowChart,
   onClearDeviceData,
   onRerun,
@@ -256,6 +268,7 @@ function Commands({
     { id: "templates", label: "Browse templates", run: () => templates.current?.open() },
     { id: "summarise", label: "Group and summarise", run: () => summarise.current?.open() },
     { id: "combine", label: "Combine tables", run: () => combine.current?.open() },
+    { id: "compare", label: "Compare tables", run: () => compare.current?.open() },
     { id: "import", label: "Import files", run: () => catalogPanel.current?.importFiles() },
     { id: "paste", label: "Paste table", run: () => void pasteTable() },
     ...samples.map(({ name, title }) => ({
@@ -360,6 +373,7 @@ export function App() {
     share: useRef(null),
     summarise: useRef(null),
     combine: useRef(null),
+    compare: useRef(null),
   };
 
   // A query started from the sheet, such as Show rows or a history entry, closes it and the
@@ -466,6 +480,7 @@ export function App() {
           />
           <SummariseDialog ref={handles.summarise} />
           <CombineDialog ref={handles.combine} />
+          <CompareDialog ref={handles.compare} />
           <TemplatesDialog ref={handles.templates} />
         </div>
       </header>
