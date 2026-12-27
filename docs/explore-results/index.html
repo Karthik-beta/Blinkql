@@ -41,6 +41,19 @@
 <h2>See a column's statistics</h2>
 <p>Choose <strong>Column statistics</strong> in a column's menu to see, for the whole result: how many rows and blanks it has, how many distinct values, and, for numbers and dates, the smallest and largest value with a small histogram. Screen readers read the histogram as a table. The 10 most common values are listed with their counts; choose one to filter on it. Columns that aren't text, numbers, dates or true/false values show only the counts of rows and blanks.</p>
 
+<h2>Clean up a column</h2>
+<p>Tidy a messy column without writing SQL. Choose <strong>Clean up…</strong> in the column's menu, pick what to do, and check the count under the choices before you add it:</p>
+<ul>
+<li><strong>Trim spaces</strong> removes spaces from the start and end of each value.</li>
+<li><strong>Change case</strong> makes text upper case, lower case or capitalised word by word.</li>
+<li><strong>Fill blanks</strong> puts a value of your choice where there is none. In a text column, empty text and text of only spaces count as blank too.</li>
+<li><strong>Split into columns</strong> cuts each value at a character, such as a comma, into 2 to 20 new columns at the end of the result. The original column stays.</li>
+<li><strong>Change type</strong> turns a column into numbers, dates, true or false, or text. The form counts the values that can't be converted and shows some of them; they become <code>NULL</code>. For dates written like <code>31/12/2026</code>, choose whether the day or the month comes first.</li>
+<li><strong>Remove duplicate rows</strong> keeps the first of the rows that are the same in every column, or that have the same value in this one. Rows with a blank in this column aren't duplicates of each other.</li>
+</ul>
+<p>Select <strong>Add step</strong> to put the clean-up into your SQL and run it. Your query becomes <code>step_0</code>, and each clean-up is a step after it with a comment that says what it does, so you can read, change or delete it. Your file isn't changed. If the tab no longer holds the query behind the result, the steps open in a new tab.</p>
+<p>The steps are part of the query, so they're saved in a workbook and run again on next month's file. The count is taken only when you add a step, so after changing files, choose <strong>Clean up…</strong> on the column before its conversion step to see what can't be converted this time.</p>
+
 <h2>Look at a table without writing SQL</h2>
 <p>Each table under <strong>Tables</strong> has buttons that run a query for you and show its result in the grid. Select a table and press the key, or click the button next to its name.</p>
 <ul>

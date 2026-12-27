@@ -510,6 +510,7 @@ describe("ResultsTable", () => {
         "Clear sort",
         "Filter…",
         "Column statistics",
+        "Clean up…",
       ]);
       // The active cell stays on the header.
       expect(activeCell()).toMatchObject({ row: 1, column: 1 });

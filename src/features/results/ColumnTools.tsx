@@ -1,5 +1,5 @@
-// A results column's menu (sort, filter, statistics) and the dialogs it opens. Everything it does
-// runs as SQL over the whole result (grid-view.ts, column-stats.ts).
+// A results column's menu (sort, filter, statistics, clean up) and the dialogs it opens. Everything
+// it does runs as SQL over the whole result (grid-view.ts, column-stats.ts, clean-sql.ts).
 import { Menu } from "@base-ui/react/menu";
 import type { DataType } from "apache-arrow";
 import { type FormEvent, type RefObject, useEffect, useId, useState } from "react";
@@ -61,14 +61,22 @@ type Props = {
 
 export function ColumnTools({ result, column, menuId, anchor, openedByKey, returnFocus }: Props) {
   const [dialog, setDialog] = useState<{
-    kind: "filter" | "stats";
+    kind: "filter" | "stats" | "clean";
     column: Column;
     result: Result;
   } | null>(null);
   const shownDialog = dialog?.result.id === result?.id ? dialog : null;
   const sorted = column && getGridView().sort?.column === column.name;
-  const open = (kind: "filter" | "stats") => {
+  // The clean-up form loads when it's first opened, or why it couldn't.
+  const [cleanForm, setCleanForm] = useState<typeof import("@/app/on-demand") | string>();
+  const open = (kind: "filter" | "stats" | "clean") => {
     if (result && column && canUseGridTools(result.id)) setDialog({ kind, column, result });
+  };
+  const openCleanUp = () => {
+    open("clean");
+    if (typeof cleanForm === "object") return;
+    setCleanForm(undefined);
+    import("@/app/on-demand").then(setCleanForm, (error: unknown) => setCleanForm(String(error)));
   };
   const close = () => setDialog(null);
   return (
@@ -115,6 +123,9 @@ export function ColumnTools({ result, column, menuId, anchor, openedByKey, retur
                 <Menu.Item className={itemClass} onClick={() => open("stats")}>
                   Column statistics
                 </Menu.Item>
+                <Menu.Item className={itemClass} onClick={openCleanUp}>
+                  Clean up…
+                </Menu.Item>
               </>
             )}
           </Menu.Popup>
@@ -132,6 +143,21 @@ export function ColumnTools({ result, column, menuId, anchor, openedByKey, retur
           {shownDialog?.kind === "stats" && (
             <ColumnStats column={shownDialog.column} result={shownDialog.result} onDone={close} />
           )}
+          {shownDialog?.kind === "clean" &&
+            (typeof cleanForm === "object" ? (
+              <cleanForm.CleanForm
+                column={shownDialog.column}
+                result={shownDialog.result}
+                onDone={close}
+              />
+            ) : (
+              <>
+                <DialogTitle>Clean up {shownDialog.column.name}</DialogTitle>
+                <p role="status" className="text-muted-foreground">
+                  {cleanForm === undefined ? "Loading…" : `Couldn't open the form. ${cleanForm}`}
+                </p>
+              </>
+            ))}
         </DialogContent>
       </Dialog>
     </>

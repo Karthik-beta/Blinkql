@@ -11,7 +11,7 @@ How to use the workbench, at https://blinkql.karthik.nz/docs/.
 - [Get started](https://blinkql.karthik.nz/docs/get-started/): Open the workbench, load sample data or your own file, and run your first query.
 - [Open files](https://blinkql.karthik.nz/docs/open-files/): Open CSV, TSV, Excel, Parquet and JSON files and DuckDB and SQLite databases from your computer or a web address, and keep them between visits.
 - [Write queries](https://blinkql.karthik.nz/docs/write-queries/): Write SQL with autocomplete in several query tabs, fill in parameters, format and run it, fix errors and find past queries.
-- [Explore results](https://blinkql.karthik.nz/docs/explore-results/): Sort, filter and search a result, summarise or combine tables without writing SQL, and chart what a query returns.
+- [Explore results](https://blinkql.karthik.nz/docs/explore-results/): Sort, filter and search a result, clean up messy columns, summarise or combine tables without writing SQL, and chart what a query returns.
 - [Analysis templates](https://blinkql.karthik.nz/docs/templates/): Run ready-made analyses such as revenue by month, conversion funnels, subscription churn, two-file reconciliation and on-time delivery on sample data or your own files.
 - [Share and export](https://blinkql.karthik.nz/docs/share-and-export/): Export results to CSV, Parquet, Excel or JSON, save an analysis as an HTML report, share a query as a link, and save your queries as a workbook.
 - [Keyboard shortcuts](https://blinkql.karthik.nz/docs/keyboard-shortcuts/): Every keyboard shortcut in the workbench, grouped by where it works.

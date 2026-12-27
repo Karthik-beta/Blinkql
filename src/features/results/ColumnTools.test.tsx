@@ -1,7 +1,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Float64, tableFromArrays, Utf8 } from "apache-arrow";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { ColumnTools } from "./ColumnTools";
 import { getGridView, setGridView } from "./grid-view";
 import { resetQueryRun, runQuery } from "./query-run";
@@ -28,6 +28,8 @@ async function pick(column: string, type: Utf8 | Float64, item: string) {
 }
 
 describe("ColumnTools", () => {
+  // The clean-up form loads when first opened; load it here so a slow load can't time a test out.
+  beforeAll(() => import("@/app/on-demand"));
   afterEach(() => {
     act(() => resetQueryRun());
     setGridView({ sql: "", sort: null, filters: [], search: "" });
@@ -56,6 +58,13 @@ describe("ColumnTools", () => {
     );
     expect(getGridView().filters).toEqual([{ column: "machine", kind: "equals", value: "press" }]);
     expect(engine.streamQuery.mock.lastCall?.[0]).toContain(`= 'press'`);
+  });
+
+  it("opens the clean-up form for the column", async () => {
+    engine.query.mockResolvedValue(tableFromArrays({ total: [3], affected: [1] }));
+    await pick("machine", new Utf8(), "Clean up…");
+    const dialog = await screen.findByRole("dialog", { name: "Clean up machine" });
+    expect(await within(dialog).findByText("1 of 3 rows will change.")).toBeInTheDocument();
   });
 
   it("filters a number column by range", async () => {

@@ -31,6 +31,7 @@ It's built for the exports teams live with, such as online-shop orders, website 
 - **Import files** in CSV, TSV, Excel (.xlsx: the first sheet as a table, the others with `read_xlsx` in SQL), Parquet, JSON, NDJSON, DuckDB databases (each of their tables, read-only) or SQLite databases (each of their tables, copied): drop them on the page, pick them, give an HTTPS address, or paste cells copied from a spreadsheet. Remote Parquet is read in ranges, so only the parts a query needs are downloaded.
 - **Keep your files** between visits, where the browser allows it, in storage only Blinkql can read. Convert a CSV table to Parquet in one click to make it smaller and faster to query.
 - **Browse and profile tables**: see every column and its type, and profile a table without writing SQL.
+- **Clean up messy columns**: trim, change case, fill blanks, split, change type or remove duplicates from a column's menu, with a count of what will change first. Each clean-up is a step in the SQL, so it runs again on the next file.
 - **Summarise and combine without SQL**: total a table by the columns you choose, with filters, or join two files on matching columns after a preview of how many rows match. The SQL is written into the editor, ready to change.
 - **Write SQL** with autocomplete for DuckDB's keywords and functions and your own tables and columns. Ctrl+Enter runs the query, or just the selected part, and Escape cancels it. Shift+Alt+F formats it.
 - **Keep several queries open** in tabs, which are still there after a reload.

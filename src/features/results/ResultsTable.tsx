@@ -713,8 +713,8 @@ export const ResultsTable = memo(function ResultsTable() {
         {results && (
           <div className="w-max min-w-full" style={{ "--columns": template } as CSSProperties}>
             <span id={`${gridId}-resize`} hidden>
-              Enter sorts by the column, Alt+Down or Shift+F10 opens its menu to filter it or see
-              its statistics, and Alt+Left and Alt+Right resize it
+              Enter sorts by the column, Alt+Down or Shift+F10 opens its menu to filter it, see its
+              statistics or clean it up, and Alt+Left and Alt+Right resize it
             </span>
             <HeaderRow
               columns={results.columns}

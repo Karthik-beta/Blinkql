@@ -46,7 +46,7 @@ export const docsPages: readonly DocsPage[] = [
     slug: "explore-results",
     title: "Explore results",
     description:
-      "Sort, filter and search a result, summarise or combine tables without writing SQL, and chart what a query returns.",
+      "Sort, filter and search a result, clean up messy columns, summarise or combine tables without writing SQL, and chart what a query returns.",
   },
   {
     section: "Guides",
