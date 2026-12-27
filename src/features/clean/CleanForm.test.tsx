@@ -3,8 +3,17 @@ import userEvent from "@testing-library/user-event";
 import { type DataType, Float64, tableFromArrays, Utf8 } from "apache-arrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { completeQuery } from "@/features/editor/earlier-queries";
 import { setEditorContents } from "@/features/editor/insert";
-import { activeTab, getTabs, resetTabs, setTabParam, setTabSql } from "@/features/editor/tabs";
+import {
+  activeTab,
+  addTab,
+  getTabs,
+  resetTabs,
+  setTabParam,
+  setTabSql,
+  updateTab,
+} from "@/features/editor/tabs";
 import { getGridView, setGridView } from "@/features/results/grid-view";
 import { resetQueryRun, runQuery } from "@/features/results/query-run";
 import { getResult } from "@/features/results/result-store";
@@ -60,6 +69,18 @@ describe("CleanForm", () => {
     expect(getGridView().sql).toContain("WHERE x = 7\n),\n-- Trim spaces: city");
     expect(engine.streamQuery.mock.lastCall?.[0]).toBe(getGridView().sql);
     expect(onDone).toHaveBeenCalled();
+  });
+
+  it("adds the step in place to a query that reads an earlier tab", async () => {
+    updateTab(activeTab().id, { name: "Late", sql: "SELECT * FROM t" });
+    addTab("SELECT * FROM Late");
+    const user = await open(completeQuery(activeTab().sql, {}).sql);
+    await user.click(screen.getByRole("button", { name: "Add step" }));
+    expect(getTabs().tabs).toHaveLength(2);
+    expect(activeTab().sql).toContain("SELECT * FROM Late\n),\n-- Trim spaces: city");
+    expect(activeTab().sql).not.toContain("FROM t");
+    expect(getGridView().sql).toBe(completeQuery(activeTab().sql, {}).sql);
+    expect(getGridView().sql).toContain("SELECT * FROM t");
   });
 
   it("opens a new tab when the active one holds something else", async () => {

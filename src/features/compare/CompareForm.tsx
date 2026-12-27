@@ -9,10 +9,11 @@ import { isSingleRead } from "@/engine/read-only";
 import { getCatalog, rowsSql, subscribeToCatalog } from "@/features/catalog/catalog";
 import { withoutFinalSemicolon } from "@/features/charts/chart-sql";
 import { addTab, getTabs, subscribeToTabs } from "@/features/editor/tabs";
+import { showQuery } from "@/features/notebook/view";
 import { parseEngineError } from "@/features/results/engine-error";
 import { runQuery } from "@/features/results/query-run";
 import { type Preview, usePreview } from "@/features/results/use-preview";
-import { runUnlessDeclined } from "@/features/share/shared-sql";
+import { completeUnlessDeclined } from "@/features/share/shared-sql";
 import { fieldClass } from "@/features/templates/TemplatesDialog";
 import { compareSql, countsSql, differencesSql, matchColumns, type Side } from "./compare-sql";
 
@@ -109,7 +110,9 @@ export function CompareForm({ onRun }: { onRun: () => void }) {
     const settle = (result: Partial<Choice>) =>
       set((current) => (current.id === chosen ? { id: chosen, ...result } : current));
     // Even reading the query's columns can open the files it names, so a shared one asks first.
-    runUnlessDeclined(tab.sql, tab.params, (sql) => {
+    void completeUnlessDeclined([tab], new AbortController().signal).then((queries) => {
+      const sql = queries?.[0]?.sql;
+      if (sql === undefined) return;
       describeQuery(tab.name, sql).then(
         (side) => settle({ side }),
         (error: unknown) =>
@@ -142,6 +145,7 @@ export function CompareForm({ onRun }: { onRun: () => void }) {
     if (!sides || reason !== null) return;
     const sql = compareSql(...sides, keys);
     // In a tab of its own, so a query that's being compared isn't replaced.
+    showQuery();
     addTab(sql);
     void runQuery(sql);
     onRun();

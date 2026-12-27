@@ -2,7 +2,15 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Catalog } from "@/features/catalog/catalog";
-import { activeTab, getTabs, resetTabs, setTabSql, updateTab } from "@/features/editor/tabs";
+import {
+  activeTab,
+  addTab,
+  getTabs,
+  resetTabs,
+  selectTab,
+  setTabSql,
+  updateTab,
+} from "@/features/editor/tabs";
 import { CompareDialog } from "./CompareDialog";
 
 const catalog = vi.hoisted(() => {
@@ -36,7 +44,10 @@ const catalog = vi.hoisted(() => {
 vi.mock("@/features/catalog/catalog", () => catalog);
 const engine = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock("@/engine/engine", () => engine);
-const queryRun = vi.hoisted(() => ({ runQuery: vi.fn(async (_sql: string) => {}) }));
+const queryRun = vi.hoisted(() => ({
+  runQuery: vi.fn(async (_sql: string) => {}),
+  subscribeToQueryRun: () => () => {},
+}));
 vi.mock("@/features/results/query-run", () => queryRun);
 
 let counts: Record<string, bigint>;
@@ -146,6 +157,17 @@ describe("CompareDialog", () => {
     await user.selectOptions(screen.getByLabelText("Second"), "Query 1");
     expect(await screen.findByText(/^june has 1,200 rows and Query 1 has/)).toBeInTheDocument();
     expect(described()).toHaveLength(1);
+  });
+
+  it("reads the earlier tab a query tab names, whichever tab is active", async () => {
+    updateTab(activeTab().id, { name: "Late", sql: "SELECT id FROM june" });
+    addTab("SELECT * FROM Late");
+    selectTab(getTabs().tabs[0]?.id ?? "");
+    const user = await open();
+    await user.selectOptions(screen.getByLabelText("Second"), "Query 1");
+    expect(await screen.findByText(/^june has 1,200 rows and Query 1 has/)).toBeInTheDocument();
+    await user.click(list());
+    expect(activeTab().sql).toContain('WITH "Late" AS (SELECT * FROM (\nSELECT id FROM june');
   });
 
   it("says why a tab's query can't be read", async () => {
