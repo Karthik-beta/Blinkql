@@ -3,6 +3,7 @@
 // split out of its script into many smaller files, which compress worse (about 5 kB more to load).
 
 export { ShortcutsDialog } from "@/features/commands/ShortcutsDialog";
+export { CompareForm } from "@/features/compare/CompareForm";
 export { CombineForm } from "@/features/summarise/CombineForm";
 export { TemplatesContent } from "@/features/templates/TemplatesContent";
 export { RerunDialog } from "@/features/workbook/RerunDialog";

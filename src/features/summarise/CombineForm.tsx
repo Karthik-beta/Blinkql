@@ -5,10 +5,10 @@ import { Plus, X } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { DialogClose, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { query } from "@/engine/engine";
 import { getCatalog, type ImportedTable, subscribeToCatalog } from "@/features/catalog/catalog";
 import { replaceEditorContents } from "@/features/editor/insert";
 import { runQuery } from "@/features/results/query-run";
+import { type Preview, usePreview } from "@/features/results/use-preview";
 import { fieldClass } from "@/features/templates/TemplatesDialog";
 import {
   combinePreviewSql,
@@ -37,57 +37,19 @@ function sharedColumn(first: ImportedTable, second: ImportedTable): KeyPair | nu
   return null;
 }
 
-type Preview =
-  | { state: "checking" }
-  | { state: "done"; counts: MatchCounts }
-  | { state: "failed"; message: string };
-
-function usePreview(sql: string | null): Preview | null {
-  const [preview, setPreview] = useState<Preview | null>(null);
-  useEffect(() => {
-    if (sql === null) {
-      setPreview(null);
-      return;
-    }
-    let current = true;
-    setPreview({ state: "checking" });
-    query(sql).then(
-      (result) => {
-        const row = result.toArray()[0];
-        if (!current) return;
-        setPreview({
-          state: "done",
-          counts: {
-            matched: Number(row?.matched),
-            onlyFirst: Number(row?.only_first),
-            onlySecond: Number(row?.only_second),
-          },
-        });
-      },
-      (error: unknown) => {
-        if (current) {
-          setPreview({
-            state: "failed",
-            message: error instanceof Error ? error.message : String(error),
-          });
-        }
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [sql]);
-  return preview;
-}
-
 function describePreview(preview: Preview | null, kind: JoinKind): string {
   if (preview === null) return "";
   if (preview.state === "checking") return "Counting matches…";
   if (preview.state === "failed") return `Couldn't count matches: ${preview.message}`;
-  const { matched, onlyFirst, onlySecond } = preview.counts;
+  const counts: MatchCounts = {
+    matched: Number(preview.row.matched),
+    onlyFirst: Number(preview.row.only_first),
+    onlySecond: Number(preview.row.only_second),
+  };
+  const { matched, onlyFirst, onlySecond } = counts;
   return (
     `${rows(matched)} matched. Without a match: ${rows(onlyFirst)} of the first table and ` +
-    `${rows(onlySecond)} of the second. The result will have ${rows(resultRows(preview.counts, kind))}.`
+    `${rows(onlySecond)} of the second. The result will have ${rows(resultRows(counts, kind))}.`
   );
 }
 
