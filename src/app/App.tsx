@@ -222,7 +222,7 @@ function Commands({
     {
       id: "save-workbook",
       label: "Save workbook",
-      disabled: !tabs.some(({ sql }) => sql.trim()),
+      disabled: !tabs.some(({ sql, text }) => sql.trim() || text?.trim()),
       run: () => void saveWorkbook(),
     },
     {

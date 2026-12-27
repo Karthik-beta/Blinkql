@@ -120,6 +120,23 @@ describe("saving and opening workbooks", () => {
     });
   });
 
+  it("opens a notebook's text, and keeps the title of one that's already open", async () => {
+    const queries = [
+      { name: "Sales", sql: "FROM sales", params: {}, text: "Up." },
+      { name: "End", sql: "", params: {}, text: "Done." },
+    ];
+    const notebook = { title: "November", intro: "What changed.", tables: [], queries };
+    await openFiles([file(serializeWorkbook(notebook))]);
+    expect(getTabs()).toMatchObject({ title: "November", intro: "What changed." });
+    await saveWorkbook();
+    expect(parseWorkbook((await saved?.text()) ?? "")).toEqual(notebook);
+
+    await openFiles([file(serializeWorkbook({ ...notebook, title: "December" }))]);
+    expect(getTabs().title).toBe("November");
+    expect(activeTab().text).toBe("December\n\nWhat changed.\n\nUp.");
+    expect(getTabs().tabs.at(-1)?.shared).toBeUndefined();
+  });
+
   it("keeps the columns of a table whose name isn't a plain word", async () => {
     const tables: Workbook["tables"] = [
       { name: "order lines", columns: { sku: "VARCHAR" } },
