@@ -30,8 +30,9 @@
 <h2>What goes over the network</h2>
 <p>The workbench makes only these requests:</p>
 <ul>
-  <li>Loading the workbench downloads its page, scripts, styles, fonts and engine from <code>blinkql.karthik.nz</code>, including the engine's readers for Parquet, JSON and Excel. That's code coming in. Nothing goes out. After the first visit they come from the browser's copy.</li>
+  <li>Loading the workbench downloads its page, scripts, styles, fonts and engine from <code>blinkql.karthik.nz</code>, including the engine's readers for Parquet, JSON and Excel. The SQLite reader comes down when you first open a SQLite file. That's code coming in. Nothing goes out. After the first visit they come from the browser's copy.</li>
   <li>When you add a file from a web address, your browser asks that server for the file directly. It first asks for one byte, to check the server allows it, then for the parts your queries need. Blinkql's own site isn't involved.</li>
+  <li>A query you write can read a web address, as in <code>read_csv('https://…')</code>, or install an engine extension from another server. Your browser then asks that server, and the address can hold anything the query puts in it. A query from a share link or a workbook asks you before it does either.</li>
   <li>From time to time the browser checks for a new version of the workbench. When there is one, the status bar says "A new version of Blinkql is ready." with <strong>Reload</strong> and <strong>Not now</strong>.</li>
 </ul>
 <p>There are no analytics, no cookies for tracking and no requests to other companies' servers. A share link or workbook link keeps its queries after the <code>#</code> in the address, and browsers don't send that part to any server.</p>
@@ -48,11 +49,14 @@
 <p>To remove the offline copy of the workbench as well, clear the site data for <code>blinkql.karthik.nz</code> in your browser's settings. In Chrome and Edge, you can also open the developer tools and select <strong>Application</strong>, then <strong>Storage</strong>, then <strong>Clear site data</strong>. The files Blinkql keeps are browser copies of your imports.</p>
 
 <h2>Check it yourself</h2>
-<p>You don't have to take this page's word for it. Your browser's developer tools show what the workbench does.</p>
+<p>You don't have to take this page's word for it. You only need your browser, and a file with nothing private in it.</p>
 <ol>
-  <li>Open the developer tools and select the <strong>Network</strong> tab.</li>
-  <li>Import a file and run a query on it.</li>
-  <li>Look at the requests. None of them carry your file or your results, and none go to a server you didn't ask for.</li>
+  <li>Open the workbench and wait until the status bar says the engine is ready.</li>
+  <li>Open the developer tools, select the <strong>Network</strong> tab and clear the list.</li>
+  <li>Import your file, run a query on it and export the result.</li>
+  <li>Look at what was added. There may be downloads of Blinkql's own files, such as the reader for a file format. Every one should be a <code>GET</code> from <code>blinkql.karthik.nz</code> with no request body, and none should carry your file's name, your data or your query in its address.</li>
+  <li>Turn off your network connection, reload the page, then run your query again, importing the file again if its table has gone. It still works, because the engine runs in the tab.</li>
 </ol>
+<p>Give the first visit time to store the workbench before you go offline, and don't use a private window. The reader for SQLite files is stored only once you've opened one. A file at a web address can't be read offline.</p>
 <p>To see what's stored, open the <strong>Application</strong> tab in Chrome or Edge, or <strong>Storage</strong> in Firefox. The query history and saved queries are in IndexedDB, in a database called <code>blinkql</code>. The query-tab sets are in local storage under keys starting with <code>blinkql-tabs:</code>, and the tour's flag is under <code>blinkql-tour-seen</code>.</p>
 <p>Blinkql's source code is public on <a href="https://github.com/Karthik-beta/Blinkql">GitHub</a>, if you'd rather read how it works.</p>

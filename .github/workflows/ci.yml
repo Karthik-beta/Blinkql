@@ -161,6 +161,11 @@ jobs:
         if: steps.scope.outputs.trivial != 'true'
         run: node --test scripts/vercel-rest-proof/api.test.mts
 
+      # A failed nightly run opens an issue, so a header dropped from the live site shows there.
+      - name: Check the live site's headers
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        run: node scripts/verify-headers.ts --url https://blinkql.karthik.nz
+
   e2e:
     name: e2e (${{ matrix.browser }}) ${{ matrix.shard }}/4
     needs: plan
