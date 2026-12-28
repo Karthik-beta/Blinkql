@@ -24,7 +24,10 @@ function setup(overrides: Partial<Record<string, Partial<Command>>> = {}) {
 
 async function open(user: ReturnType<typeof userEvent.setup>) {
   await user.keyboard("{Control>}k{/Control}");
-  return screen.findByRole("combobox", { name: "Search commands" });
+  const input = await screen.findByRole("combobox", { name: "Search commands" });
+  // The dialog gives it focus a frame later. Keys pressed before that go nowhere.
+  await waitFor(() => expect(input).toHaveFocus());
+  return input;
 }
 
 const options = () => screen.getAllByRole("option").map((option) => option.textContent);
@@ -50,7 +53,8 @@ describe("CommandPalette", () => {
     expect(button).toHaveAttribute("aria-keyshortcuts", "Control+K");
 
     await user.click(button);
-    expect(await screen.findByRole("combobox", { name: "Search commands" })).toHaveFocus();
+    const input = await screen.findByRole("combobox", { name: "Search commands" });
+    await waitFor(() => expect(input).toHaveFocus());
   });
 
   it("filters by any part of the label, ignoring case", async () => {
