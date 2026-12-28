@@ -199,8 +199,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/atkinson-hyperlegible-next':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
@@ -1175,8 +1175,8 @@ packages:
   '@fontsource-variable/atkinson-hyperlegible-mono@5.3.1':
     resolution: {integrity: sha512-IH4JIbT3nCSfE59JmTNwR4WEixnvHmPDAWSO3v9hnamV4dn96418CjW1Y9YpaoqOH+TWZvbxxkaFflgfNlncCQ==}
 
-  '@fontsource-variable/atkinson-hyperlegible-next@5.3.1':
-    resolution: {integrity: sha512-5WrRLGrLfPmNgLWayN2e5PF7VUk6UE9D1FhQ0QVWZJ4vvCyet5+4n0egqBYTtituEr6JGl/L3DUk2Rd11sl3uA==}
+  '@fontsource-variable/atkinson-hyperlegible-next@6.0.0':
+    resolution: {integrity: sha512-M9xWukv2Kd9AdsxTAsU7DlKJxhOz2qFlGgrinkBxEWAD/IO0YUWUo3rHmQfWO+YWwPiNgd3YN9NsVs6/+NvN4w==}
 
   '@formatjs/fast-memoize@3.1.8':
     resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
@@ -5819,7 +5819,7 @@ snapshots:
 
   '@fontsource-variable/atkinson-hyperlegible-mono@5.3.1': {}
 
-  '@fontsource-variable/atkinson-hyperlegible-next@5.3.1': {}
+  '@fontsource-variable/atkinson-hyperlegible-next@6.0.0': {}
 
   '@formatjs/fast-memoize@3.1.8': {}
 
