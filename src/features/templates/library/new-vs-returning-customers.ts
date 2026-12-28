@@ -1,3 +1,4 @@
+import type { TemplateSite } from "../site";
 import type { Template } from "../template";
 
 // "New" means the customer's first-ever order falls in that calendar month. Anyone who ordered
@@ -95,4 +96,22 @@ FROM classified
 GROUP BY month
 ORDER BY month`,
   chart: { type: "bar", x: "month", y: "new_customers", aggregate: "sum" },
+};
+
+export default newVsReturningCustomers;
+
+export const site: TemplateSite = {
+  group: "sales",
+  order: 2,
+  docs: `
+<p>How many customers were new in each calendar month, how many were returning, and how much revenue each group brought in. A customer is <strong>new</strong> in the month of their first-ever order; if they order again in a later month they are <strong>returning</strong> that month. A customer who orders several times in the same month is counted once, but every order's total counts towards that month's revenue. <code>returning_pct</code> is the share of distinct customers active in that month who were returning: returning distinct customers divided by all distinct customers active in that month, multiplied by 100. Orders without a customer or an order date are excluded from this analysis. Runs on <code>orders</code>. The result has <code>month</code>, <code>new_customers</code>, <code>returning_customers</code>, <code>new_revenue</code>, <code>returning_revenue</code> and <code>returning_pct</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Customer</td><td>Text</td><td><code>customer_id</code>, <code>customer</code>, <code>client_id</code>, <code>email</code></td></tr>
+    <tr><td>Order date</td><td>Date or time</td><td><code>ordered_at</code>, <code>order_date</code>, <code>date</code>, <code>created_at</code>, <code>invoice_date</code></td></tr>
+    <tr><td>Order total</td><td>Number</td><td><code>total</code>, <code>order_total</code>, <code>amount</code>, <code>revenue</code>, <code>sales</code></td></tr>
+  </tbody>
+</table>
+`,
 };

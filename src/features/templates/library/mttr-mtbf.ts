@@ -1,3 +1,4 @@
+import type { TemplateSite } from "../site";
 import type { Template } from "../template";
 
 // MTTR is the average repair time (ended minus started). MTBF is the average uptime between
@@ -55,4 +56,22 @@ FROM failures
 GROUP BY 1
 ORDER BY mtbf_h ASC NULLS LAST, 1`,
   chart: { type: "bar", x: "machine_id", y: "mtbf_h", aggregate: "avg" },
+};
+
+export default mttrMtbf;
+
+export const site: TemplateSite = {
+  group: "production",
+  order: 3,
+  docs: `
+<p>Mean time to repair and mean time between failures for each machine, worst MTBF first. MTBF is the time from one breakdown's end to the next one's start on the same machine, so a machine with a single breakdown has no MTBF. Runs on <code>breakdowns</code>. The result has <code>failures</code>, <code>downtime_h</code>, <code>mttr_min</code> and <code>mtbf_h</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Machine</td><td>Text</td><td><code>machine</code>, <code>machine_id</code>, <code>asset</code>, <code>equipment</code>, <code>station</code></td></tr>
+    <tr><td>Started at</td><td>Date or time</td><td><code>started_at</code>, <code>start</code>, <code>start_time</code>, <code>began_at</code></td></tr>
+    <tr><td>Ended at</td><td>Date or time</td><td><code>ended_at</code>, <code>end</code>, <code>end_time</code>, <code>stopped_at</code></td></tr>
+  </tbody>
+</table>
+`,
 };

@@ -1,3 +1,4 @@
+import type { TemplateSite } from "../site";
 import type { Template } from "../template";
 
 // Dates are compared as calendar days, and a subscription is active from its start date until the
@@ -92,4 +93,22 @@ GROUP BY month
 ORDER BY month`;
   },
   chart: { type: "line", x: "month", y: "mrr", aggregate: "sum" },
+};
+
+export default mrrChurn;
+
+export const site: TemplateSite = {
+  group: "sales",
+  order: 4,
+  docs: `
+<p>For each month from the first start date to the last start or cancellation: the subscriptions active at the month's end and their monthly recurring revenue, how many started and were cancelled, and the churn rate. A subscription is active from its start date until the day before it's cancelled, and one with no cancellation date is still running. The churn rate is the share of subscriptions active at the start of the month that were cancelled during it, so one that starts and is cancelled in the same month counts as new and churned but not in the rate. Runs on <code>subscriptions</code>. The result has <code>month</code>, <code>active</code>, <code>mrr</code>, <code>new</code>, <code>churned</code> and <code>churn_rate_pct</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Started</td><td>Date or time</td><td><code>started_on</code>, <code>start_date</code>, <code>started_at</code>, <code>subscribed_on</code></td></tr>
+    <tr><td>Cancelled</td><td>Date or time</td><td><code>cancelled_on</code>, <code>cancelled_at</code>, <code>canceled_at</code>, <code>cancellation_date</code>, <code>end_date</code></td></tr>
+    <tr><td>Monthly price</td><td>Number</td><td><code>monthly_price</code>, <code>mrr</code>, <code>monthly_amount</code>, <code>monthly_fee</code></td></tr>
+  </tbody>
+</table>
+`,
 };

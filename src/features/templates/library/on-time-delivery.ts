@@ -1,3 +1,4 @@
+import type { TemplateSite } from "../site";
 import type { Template } from "../template";
 
 // Dates are compared as calendar days, so a delivery late in the evening of the promised day is on
@@ -100,4 +101,22 @@ GROUP BY 1
 ORDER BY on_time_pct ASC NULLS LAST, 1`;
   },
   chart: { type: "bar", x: "carrier", y: "on_time_pct", aggregate: "avg" },
+};
+
+export default onTimeDelivery;
+
+export const site: TemplateSite = {
+  group: "logistics",
+  order: 1,
+  docs: `
+<p>The share of each carrier's delivered shipments that arrived by the promised date, worst carrier first. Dates are compared as calendar days. Shipments in transit are counted but left out of the rate, as they may still arrive on time. <strong>Days of grace</strong> counts deliveries up to that many days late as on time. The result has <code>delivered</code>, <code>on_time</code>, <code>late</code>, <code>in_transit</code>, <code>on_time_pct</code> and <code>avg_days_late</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Carrier</td><td>Text</td><td><code>carrier</code>, <code>carrier_name</code>, <code>scac</code>, <code>haulier</code>, <code>courier</code></td></tr>
+    <tr><td>Promised delivery</td><td>Date or time</td><td><code>promised_date</code>, <code>due_date</code>, <code>expected_delivery</code>, <code>eta</code></td></tr>
+    <tr><td>Delivered</td><td>Date or time</td><td><code>delivered_date</code>, <code>delivered_at</code>, <code>delivery_date</code>, <code>pod_date</code></td></tr>
+  </tbody>
+</table>
+`,
 };

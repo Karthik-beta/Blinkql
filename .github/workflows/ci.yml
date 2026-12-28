@@ -6,6 +6,10 @@
 #   lighthouse      LCP and CLS of / and /app/ (lighthouserc.json)
 #   bench-smoke     a short benchmark run against generous ceilings
 #                   (bench/smoke-thresholds.json)
+#   ci-ok           passes only if every other job did (scripts/ci-ok.ts)
+#
+# No job waits for another before ci-ok, because each one queues for a runner, which
+# can take minutes.
 #
 # A pull request that touches only files that can't affect the app, such as the
 # README, runs just the licence check and Biome: every job starts, reads the diff
@@ -13,8 +17,9 @@
 # never skipped, because GitHub counts a skipped required check as passed. Pushes
 # to main always run everything, since production deploys depend on them.
 #
-# The job names, except those of e2e shards 2 to 4, are the required status checks
-# in the `main` ruleset, so renaming a job means updating the ruleset too.
+# ci-ok is a required status check in the `main` ruleset, with commitlint from
+# pr-title.yml. The other jobs aren't, so they can be renamed freely; ci-ok has to
+# list every one of them, which its test checks.
 # Production deploys wait for this workflow to pass on main (see deploy.yml).
 
 name: CI
@@ -110,16 +115,10 @@ jobs:
         if: steps.scope.outputs.trivial != 'true'
         run: node --test scripts/vercel-rest-proof/api.test.mts
 
-  # The first shard has the required check's name, and passes only once the other
-  # three have (its last step). The rest are named "e2e (browser) 2/4" and so on.
   e2e:
-    name: e2e (${{ matrix.browser }})${{ matrix.shard > 1 && format(' {0}/4', matrix.shard) || '' }}
+    name: e2e (${{ matrix.browser }}) ${{ matrix.shard }}/4
     runs-on: ubuntu-latest
-    # The first shard may wait for others that are still queueing for a runner.
-    timeout-minutes: ${{ matrix.shard == 1 && 60 || 15 }}
-    permissions:
-      contents: read
-      actions: read
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -226,7 +225,6 @@ jobs:
 
       - name: Run Playwright
         if: steps.scope.outputs.trivial != 'true'
-        timeout-minutes: 15
         run: >-
           pnpm exec playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4
           ${{ github.event_name == 'workflow_dispatch' && '--retries=0' || '' }}
@@ -240,12 +238,6 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 14
-
-      - name: Require the other shards to pass
-        if: matrix.shard == 1
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/await-shards.ts "e2e (${{ matrix.browser }})" 4
 
   size:
     name: size
@@ -482,3 +474,26 @@ jobs:
           path: results/
           if-no-files-found: error
           retention-days: 14
+
+  # Runs even when another job failed or was cancelled, because a skipped ci-ok
+  # would count as passed.
+  ci-ok:
+    name: ci-ok
+    needs: [checks, e2e, size, lighthouse, bench-smoke, bench-comparison]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Require every job to have passed or been skipped as planned
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          SKIP: ${{ !inputs.compare_baseline && 'bench-comparison' || '' }}
+        run: node scripts/ci-ok.ts
