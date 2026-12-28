@@ -10,7 +10,7 @@ Reports are acknowledged within 14 days, and usually much sooner. We'll keep you
 
 ## Disclosure
 
-Once a fix is released, the vulnerability is published as a [GitHub security advisory](https://github.com/Karthik-beta/Blinkql/security/advisories) and listed in the release notes. None has been reported so far.
+Once a fix is released, the vulnerability is published as a [GitHub security advisory](https://github.com/Karthik-beta/Blinkql/security/advisories) and listed in the release notes. The first one, [GHSA-g9cm-xff2-88wj](https://github.com/Karthik-beta/Blinkql/security/advisories/GHSA-g9cm-xff2-88wj), was found by the maintainer and fixed in v2.2.0.
 
 The [Security Assessment](https://github.com/Karthik-beta/Blinkql/wiki/Security-Assessment) on the wiki describes the threats we've considered and how they're mitigated, and [GOVERNANCE.md](GOVERNANCE.md) lists who has access to the project's sensitive resources.
 
@@ -29,6 +29,14 @@ gh attestation verify blinkql-dist.tar.gz --repo Karthik-beta/Blinkql
 ```
 
 A successful check confirms the archive matches the bytes attested by a Blinkql GitHub Actions build.
+
+Starting with v2.2.0, a separate workflow builds and signs each release, and the signature names it. To check that too, give the workflow and the tag:
+
+```sh
+gh attestation verify blinkql-dist.tar.gz --repo Karthik-beta/Blinkql --signer-workflow Karthik-beta/Blinkql/.github/workflows/release-build.yml --source-ref refs/tags/blinkql-v2.2.0
+```
+
+This is how GitHub describes [SLSA v1 Build Level 3](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/increase-security-rating). It's our own claim, and nobody has audited it. Releases after v2.2.0 can't be changed once they're published.
 
 Starting with v1.7, the software bill of materials (SBOM) in `blinkql-dist.spdx.json` lists components and their versions so you can check whether a dependency is in the build. To verify the signed SPDX statement for the same archive, run the following command.
 

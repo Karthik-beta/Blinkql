@@ -53,16 +53,17 @@
   <li><strong>Check it:</strong>
     <pre><code>curl https://blinkql.karthik.nz/.well-known/security.txt</code></pre>
   </li>
+  <li><strong>Published so far:</strong> <a href="https://github.com/Karthik-beta/Blinkql/security/advisories/GHSA-g9cm-xff2-88wj">one advisory</a>, found by the maintainer and fixed in version 2.2.0.</li>
   <li><strong>Not covered:</strong> one maintainer answers. There is no bug bounty.</li>
 </ul>
 
 <h2>You can check what a release was built from</h2>
 <ul>
-  <li><strong>Evidence:</strong> version 2.1.0 has a signed build attestation and a signed software bill of materials (SBOM), which lists the components and their versions. <a href="https://github.com/Karthik-beta/Blinkql/blob/main/SECURITY.md#verify-a-release">How to verify a release</a>.</li>
-  <li><strong>Kind:</strong> declared by us. Our own build workflow makes the statements. They are signed, so you can verify where they came from.</li>
-  <li><strong>Date:</strong> version 2.1.0, checked on 28 December 2026.</li>
-  <li><strong>Check it:</strong> download <code>blinkql-dist.tar.gz</code> from <a href="https://github.com/Karthik-beta/Blinkql/releases/tag/blinkql-v2.1.0">the release</a>, sign in to the GitHub CLI and run both commands.
-    <pre><code>gh attestation verify blinkql-dist.tar.gz --repo Karthik-beta/Blinkql
+  <li><strong>Evidence:</strong> version 2.2.0 has a signed build attestation and a signed software bill of materials (SBOM), which lists the components and their versions. <a href="https://github.com/Karthik-beta/Blinkql/blob/main/SECURITY.md#verify-a-release">How to verify a release</a>.</li>
+  <li><strong>Kind:</strong> declared by us. Our own build workflow makes the statements. They are signed, so you can verify where they came from. The first command also names the workflow that built and signed the file.</li>
+  <li><strong>Date:</strong> version 2.2.0, checked on 28 December 2026.</li>
+  <li><strong>Check it:</strong> download <code>blinkql-dist.tar.gz</code> from <a href="https://github.com/Karthik-beta/Blinkql/releases/tag/blinkql-v2.2.0">the release</a>, sign in to the GitHub CLI and run both commands.
+    <pre><code>gh attestation verify blinkql-dist.tar.gz --repo Karthik-beta/Blinkql --signer-workflow Karthik-beta/Blinkql/.github/workflows/release-build.yml
 gh attestation verify blinkql-dist.tar.gz --repo Karthik-beta/Blinkql --predicate-type https://spdx.dev/Document/v2.3</code></pre>
   </li>
   <li><strong>Not covered:</strong> the hosted site is built separately from the release archive, so this check says nothing about the files your browser loads. It doesn't show that the code is safe.</li>
