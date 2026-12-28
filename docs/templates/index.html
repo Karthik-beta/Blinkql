@@ -30,214 +30,25 @@
 <h2>Sales, website and subscription templates</h2>
 <p>These read the exports most businesses have: orders from a shop or a till, events from a website's analytics, and subscriptions from a billing system.</p>
 
-<h3>Revenue by month</h3>
-<p>The number of orders, the revenue and the average order value for each calendar month. Map <strong>Group by</strong> to a column such as a region, channel or store to get one row per month for each of its values, or leave it at <strong>None</strong> for one row a month. The chart adds the groups up, so it shows the whole month's revenue. Runs on <code>orders</code>. The result has <code>month</code>, <code>segment</code>, <code>orders</code>, <code>revenue</code> and <code>avg_order</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Order date</td><td>Date or time</td><td><code>ordered_at</code>, <code>order_date</code>, <code>date</code>, <code>created_at</code>, <code>invoice_date</code></td></tr>
-    <tr><td>Order total</td><td>Number</td><td><code>total</code>, <code>order_total</code>, <code>amount</code>, <code>revenue</code>, <code>sales</code></td></tr>
-    <tr><td>Group by (optional)</td><td>Text</td><td><code>region</code>, <code>channel</code>, <code>country</code>, <code>store</code>, <code>category</code></td></tr>
-  </tbody>
-</table>
-
-<h3>New vs returning customers by month</h3>
-<p>How many customers were new in each calendar month, how many were returning, and how much revenue each group brought in. A customer is <strong>new</strong> in the month of their first-ever order; if they order again in a later month they are <strong>returning</strong> that month. A customer who orders several times in the same month is counted once, but every order's total counts towards that month's revenue. <code>returning_pct</code> is the share of distinct customers active in that month who were returning: returning distinct customers divided by all distinct customers active in that month, multiplied by 100. Orders without a customer or an order date are excluded from this analysis. Runs on <code>orders</code>. The result has <code>month</code>, <code>new_customers</code>, <code>returning_customers</code>, <code>new_revenue</code>, <code>returning_revenue</code> and <code>returning_pct</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Customer</td><td>Text</td><td><code>customer_id</code>, <code>customer</code>, <code>client_id</code>, <code>email</code></td></tr>
-    <tr><td>Order date</td><td>Date or time</td><td><code>ordered_at</code>, <code>order_date</code>, <code>date</code>, <code>created_at</code>, <code>invoice_date</code></td></tr>
-    <tr><td>Order total</td><td>Number</td><td><code>total</code>, <code>order_total</code>, <code>amount</code>, <code>revenue</code>, <code>sales</code></td></tr>
-  </tbody>
-</table>
-
-<h3>Conversion funnel</h3>
-<p>How many sessions reach each step of a funnel, with the share kept from the step before (<code>step_conversion_pct</code>) and from the first step (<code>overall_conversion_pct</code>). A session reaches a step when it has that step's event and every earlier one. <strong>Step 1</strong> to <strong>Step 4</strong> are the event names, <code>page_view</code>, <code>add_to_cart</code>, <code>checkout</code> and <code>purchase</code> to start with. Change them to the names in your file, and leave a step empty to leave it out. To count people rather than visits, map <strong>Session</strong> to a user column. Runs on <code>web_events</code>. The result has <code>step_no</code>, <code>step</code>, <code>sessions</code>, <code>step_conversion_pct</code> and <code>overall_conversion_pct</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Session</td><td>Text</td><td><code>session</code>, <code>session_id</code>, <code>visit_id</code></td></tr>
-    <tr><td>Event</td><td>Text</td><td><code>event</code>, <code>event_name</code>, <code>event_type</code>, <code>action</code></td></tr>
-  </tbody>
-</table>
-
-<h3>Monthly recurring revenue and churn</h3>
-<p>For each month from the first start date to the last start or cancellation: the subscriptions active at the month's end and their monthly recurring revenue, how many started and were cancelled, and the churn rate. A subscription is active from its start date until the day before it's cancelled, and one with no cancellation date is still running. The churn rate is the share of subscriptions active at the start of the month that were cancelled during it, so one that starts and is cancelled in the same month counts as new and churned but not in the rate. Runs on <code>subscriptions</code>. The result has <code>month</code>, <code>active</code>, <code>mrr</code>, <code>new</code>, <code>churned</code> and <code>churn_rate_pct</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Started</td><td>Date or time</td><td><code>started_on</code>, <code>start_date</code>, <code>started_at</code>, <code>subscribed_on</code></td></tr>
-    <tr><td>Cancelled</td><td>Date or time</td><td><code>cancelled_on</code>, <code>cancelled_at</code>, <code>canceled_at</code>, <code>cancellation_date</code>, <code>end_date</code></td></tr>
-    <tr><td>Monthly price</td><td>Number</td><td><code>monthly_price</code>, <code>mrr</code>, <code>monthly_amount</code>, <code>monthly_fee</code></td></tr>
-  </tbody>
-</table>
+<!--templates:docs:sales-->
 
 <h2>Reconciliation and data-quality templates</h2>
 <p>These compare two files, or check one file before it's loaded into another system.</p>
 
-<h3>Two-file reconciliation</h3>
-<p>Every key where two systems disagree, such as an order system and a warehouse, or an ERP and an MES. A key is listed when it's missing on one side or has a different quantity, largest variance first. Each side's quantities are added up per key first, and keys are compared as text, so <code>1001</code> matches <code>'1001'</code>. The <code>status</code> column says <code>Only in first</code>, <code>Only in second</code> or <code>Quantities differ</code>. <strong>Tolerance</strong> leaves out keys found on both sides whose quantities differ by no more than that amount. Runs on <code>erp_orders</code> and <code>mes_orders</code>, whose columns have different names, as they often do in real exports.</p>
-<table>
-  <thead><tr><th scope="col">Table and field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>First system (e.g. orders), Key</td><td>Text</td><td><code>key</code>, <code>order_id</code>, <code>work_order</code>, <code>order_number</code></td></tr>
-    <tr><td>First system (e.g. orders), Quantity</td><td>Number</td><td><code>quantity</code>, <code>qty</code>, <code>reported_qty</code>, <code>confirmed_qty</code></td></tr>
-    <tr><td>Second system (e.g. warehouse), Key</td><td>Text</td><td><code>key</code>, <code>order_id</code>, <code>work_order</code>, <code>order_number</code></td></tr>
-    <tr><td>Second system (e.g. warehouse), Quantity</td><td>Number</td><td><code>quantity</code>, <code>qty</code>, <code>good_qty</code>, <code>produced_qty</code></td></tr>
-  </tbody>
-</table>
-
-<h3>Data-quality checks for an import file</h3>
-<p>Duplicate keys, missing mandatory fields and references to codes that don't exist, one row per issue, so you can fix a file before it's migrated. The <code>issue</code> column says <code>Duplicate key</code>, <code>Missing</code> followed by the column's name, or <code>Broken reference</code>, and <code>row_number</code> counts from 1 in file order. Map up to three mandatory fields. To check references, map <strong>Reference</strong> to the column that holds a code and choose the table that lists the valid codes. If you leave <strong>Reference</strong> at <strong>None</strong>, the template runs without a reference table. Runs on <code>item_import</code> and <code>plants</code>.</p>
-<table>
-  <thead><tr><th scope="col">Table and field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Import file, Key</td><td>Any</td><td><code>key</code>, <code>item_code</code>, <code>code</code>, <code>id</code>, <code>sku</code></td></tr>
-    <tr><td>Import file, Mandatory field 1 (optional)</td><td>Any</td><td><code>description</code>, <code>name</code>, <code>item_description</code></td></tr>
-    <tr><td>Import file, Mandatory field 2 (optional)</td><td>Any</td><td><code>uom</code>, <code>unit</code>, <code>unit_of_measure</code>, <code>base_unit</code></td></tr>
-    <tr><td>Import file, Mandatory field 3 (optional)</td><td>Any</td><td>No other names. Choose it yourself.</td></tr>
-    <tr><td>Import file, Reference (optional)</td><td>Any</td><td><code>reference</code>, <code>plant_code</code>, <code>plant</code>, <code>site</code>, <code>warehouse</code></td></tr>
-    <tr><td>Reference table, Reference key</td><td>Any</td><td><code>plant_code</code>, <code>plant</code>, <code>code</code>, <code>id</code></td></tr>
-  </tbody>
-</table>
+<!--templates:docs:data-quality-->
 
 <h2>Logistics templates</h2>
-<p>These read one row per shipment, as a transport management system exports it. All four run on <code>shipments</code>. A shipment with no delivery date counts as still in transit.</p>
+<p>These read one row per shipment, as a transport management system exports it. All <!--templates:count:logistics--> run on <code>shipments</code>. A shipment with no delivery date counts as still in transit.</p>
 
-<h3>On-time delivery by carrier</h3>
-<p>The share of each carrier's delivered shipments that arrived by the promised date, worst carrier first. Dates are compared as calendar days. Shipments in transit are counted but left out of the rate, as they may still arrive on time. <strong>Days of grace</strong> counts deliveries up to that many days late as on time. The result has <code>delivered</code>, <code>on_time</code>, <code>late</code>, <code>in_transit</code>, <code>on_time_pct</code> and <code>avg_days_late</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Carrier</td><td>Text</td><td><code>carrier</code>, <code>carrier_name</code>, <code>scac</code>, <code>haulier</code>, <code>courier</code></td></tr>
-    <tr><td>Promised delivery</td><td>Date or time</td><td><code>promised_date</code>, <code>due_date</code>, <code>expected_delivery</code>, <code>eta</code></td></tr>
-    <tr><td>Delivered</td><td>Date or time</td><td><code>delivered_date</code>, <code>delivered_at</code>, <code>delivery_date</code>, <code>pod_date</code></td></tr>
-  </tbody>
-</table>
-
-<h3>Delivery lead time by lane</h3>
-<p>The median and 90th percentile of calendar days from shipping to delivery on each lane, slowest lane first, with the number delivered and still in transit. A lane is the origin and destination together, such as <code>Pune → Delhi</code>. The 90th percentile is the time within which 9 in 10 shipments arrive. The result has <code>delivered</code>, <code>in_transit</code>, <code>median_days</code> and <code>p90_days</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Origin</td><td>Text</td><td><code>origin</code>, <code>from</code>, <code>ship_from</code>, <code>origin_city</code></td></tr>
-    <tr><td>Destination</td><td>Text</td><td><code>destination</code>, <code>to</code>, <code>dest</code>, <code>ship_to</code></td></tr>
-    <tr><td>Shipped</td><td>Date or time</td><td><code>ship_date</code>, <code>shipped_at</code>, <code>dispatch_date</code>, <code>pickup_date</code></td></tr>
-    <tr><td>Delivered</td><td>Date or time</td><td><code>delivered_date</code>, <code>delivered_at</code>, <code>delivery_date</code>, <code>pod_date</code></td></tr>
-  </tbody>
-</table>
-
-<h3>Cost per kg by lane and carrier</h3>
-<p>Freight cost per kilogram for each carrier on each lane, cheapest carrier first within a lane, with the weight moved and what it cost. It divides total cost by total weight, so heavy shipments count for more than light ones. The result has <code>shipments</code>, <code>weight_kg</code>, <code>cost</code> and <code>cost_per_kg</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Origin</td><td>Text</td><td><code>origin</code>, <code>from</code>, <code>ship_from</code>, <code>origin_city</code></td></tr>
-    <tr><td>Destination</td><td>Text</td><td><code>destination</code>, <code>to</code>, <code>dest</code>, <code>ship_to</code></td></tr>
-    <tr><td>Carrier</td><td>Text</td><td><code>carrier</code>, <code>carrier_name</code>, <code>scac</code>, <code>haulier</code>, <code>courier</code></td></tr>
-    <tr><td>Weight (kg)</td><td>Number</td><td><code>weight_kg</code>, <code>weight</code>, <code>kg</code>, <code>gross_weight</code>, <code>chargeable_weight</code></td></tr>
-    <tr><td>Freight cost</td><td>Number</td><td><code>freight_cost</code>, <code>cost</code>, <code>freight</code>, <code>total_cost</code>, <code>amount</code></td></tr>
-  </tbody>
-</table>
-
-<h3>Freight spend by month and carrier</h3>
-<p>Shipments and freight spend for each carrier in each month, ordered by month then largest spend, with each carrier's share of that month's spend. The month is the first day of the shipped month, as a date. Runs on <code>shipments</code>. The result has <code>month</code>, <code>carrier</code>, <code>shipments</code>, <code>spend</code> and <code>share_pct</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Shipped</td><td>Date or time</td><td><code>ship_date</code>, <code>shipped_at</code>, <code>shipped_on</code>, <code>shipment_date</code>, <code>dispatch_date</code></td></tr>
-    <tr><td>Carrier</td><td>Text</td><td><code>carrier</code>, <code>carrier_name</code>, <code>scac</code>, <code>haulier</code>, <code>courier</code></td></tr>
-    <tr><td>Freight cost</td><td>Number</td><td><code>freight_cost</code>, <code>cost</code>, <code>freight</code>, <code>total_cost</code>, <code>amount</code></td></tr>
-  </tbody>
-</table>
+<!--templates:docs:logistics-->
 
 <h2>Workforce templates</h2>
 <p>These read attendance and roster exports.</p>
 
-<h3>Hours worked per operator</h3>
-<p>Closed shifts, hours worked from the clock-in and clock-out timestamps, and shifts still open, most hours first. A night shift that ends after midnight counts in full, and a row with no clock-out counts as an open shift and adds no hours. Runs on <code>attendance</code>. The result has <code>shifts</code>, <code>hours</code>, <code>avg_shift_hours</code> and <code>open_shifts</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Operator</td><td>Text</td><td><code>operator_id</code>, <code>operator</code>, <code>employee</code>, <code>employee_id</code>, <code>worker</code>, <code>badge</code></td></tr>
-    <tr><td>Clock in</td><td>Date or time</td><td><code>clock_in</code>, <code>clock_in_at</code>, <code>punch_in</code>, <code>time_in</code>, <code>check_in</code></td></tr>
-    <tr><td>Clock out</td><td>Date or time</td><td><code>clock_out</code>, <code>punch_out</code>, <code>time_out</code>, <code>check_out</code></td></tr>
-    <tr><td>Shift (optional)</td><td>Text</td><td><code>shift</code>, <code>shift_name</code>, <code>shift_code</code></td></tr>
-  </tbody>
-</table>
+<!--templates:docs:workforce-->
 
 <h2>Production templates</h2>
 <p>These read machine logs, breakdown logs, output reports and inspections, as an MES or a shop-floor system exports them.</p>
 
-<h3>OEE by machine</h3>
-<p>Each machine's overall equipment effectiveness over its planned minutes, split into availability, performance and quality, best machine first. It expects one row per machine per minute, because it counts rows as minutes. Runs on <code>machine_telemetry</code>. The result has <code>planned_min</code>, <code>run_min</code>, <code>availability_pct</code>, <code>performance_pct</code>, <code>quality_pct</code> and <code>oee_pct</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Machine</td><td>Text</td><td><code>machine_id</code>, <code>machine</code>, <code>asset</code>, <code>equipment</code>, <code>station</code></td></tr>
-    <tr><td>Minute (optional)</td><td>Date or time</td><td><code>minute_at</code>, <code>timestamp</code>, <code>time</code>, <code>date</code></td></tr>
-    <tr><td>Planned</td><td>Any, true or false values</td><td><code>planned</code>, <code>scheduled</code>, <code>is_planned</code></td></tr>
-    <tr><td>Running</td><td>Any, true or false values</td><td><code>running</code>, <code>is_running</code>, <code>producing</code>, <code>active</code></td></tr>
-    <tr><td>Ideal cycle (s)</td><td>Number</td><td><code>ideal_cycle_s</code>, <code>ideal_cycle</code>, <code>cycle_time</code>, <code>ct</code></td></tr>
-    <tr><td>Total count</td><td>Number</td><td><code>total_count</code>, <code>total</code>, <code>parts</code>, <code>units</code>, <code>output</code></td></tr>
-    <tr><td>Good count</td><td>Number</td><td><code>good_count</code>, <code>good</code>, <code>good_parts</code>, <code>ok_count</code></td></tr>
-  </tbody>
-</table>
-
-<h3>Downtime Pareto</h3>
-<p>Minutes of downtime and the number of stops for each reason, largest first, with each reason's share and the running share of all downtime. It opens as a Pareto chart. Runs on <code>breakdowns</code>. The result has <code>downtime_min</code>, <code>stops</code>, <code>machines</code>, <code>share_pct</code> and <code>cumulative_pct</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Reason</td><td>Text</td><td><code>reason</code>, <code>cause</code>, <code>stop_reason</code>, <code>fault</code>, <code>code</code></td></tr>
-    <tr><td>Started at</td><td>Date or time</td><td><code>started_at</code>, <code>start</code>, <code>start_time</code>, <code>from</code></td></tr>
-    <tr><td>Ended at</td><td>Date or time</td><td><code>ended_at</code>, <code>end</code>, <code>end_time</code>, <code>finished_at</code>, <code>to</code></td></tr>
-    <tr><td>Machine (optional)</td><td>Text</td><td><code>machine</code>, <code>machine_id</code>, <code>asset</code>, <code>equipment</code></td></tr>
-  </tbody>
-</table>
-
-<h3>MTTR and MTBF per machine</h3>
-<p>Mean time to repair and mean time between failures for each machine, worst MTBF first. MTBF is the time from one breakdown's end to the next one's start on the same machine, so a machine with a single breakdown has no MTBF. Runs on <code>breakdowns</code>. The result has <code>failures</code>, <code>downtime_h</code>, <code>mttr_min</code> and <code>mtbf_h</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Machine</td><td>Text</td><td><code>machine</code>, <code>machine_id</code>, <code>asset</code>, <code>equipment</code>, <code>station</code></td></tr>
-    <tr><td>Started at</td><td>Date or time</td><td><code>started_at</code>, <code>start</code>, <code>start_time</code>, <code>began_at</code></td></tr>
-    <tr><td>Ended at</td><td>Date or time</td><td><code>ended_at</code>, <code>end</code>, <code>end_time</code>, <code>stopped_at</code></td></tr>
-  </tbody>
-</table>
-
-<h3>Output by production day and shift</h3>
-<p>Units and events per production day and shift, and per machine if you map one. The production day starts with the first shift, so a night shift that runs past midnight counts towards the day it started. Set <strong>Shift starts</strong> (default <code>06:00, 14:00, 22:00</code>) and <strong>Shift names</strong> (default <code>A, B, C</code>) to match your plant. Runs on <code>shift_output</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Event at</td><td>Date or time</td><td><code>event_at</code>, <code>timestamp</code>, <code>time</code>, <code>reported_at</code></td></tr>
-    <tr><td>Units</td><td>Number</td><td><code>units</code>, <code>quantity</code>, <code>qty</code>, <code>count</code>, <code>output</code></td></tr>
-    <tr><td>Machine (optional)</td><td>Text</td><td><code>machine</code>, <code>machine_id</code>, <code>asset</code>, <code>station</code>, <code>line</code></td></tr>
-  </tbody>
-</table>
-
-<h3>Reject rate by machine</h3>
-<p>Parts inspected and rejected on each machine, and the share rejected, worst machine first. To leave out machines with few inspections, raise <strong>Minimum inspected</strong> from <code>0</code>. Runs on <code>quality_checks</code>. The result has <code>inspected</code>, <code>rejected</code> and <code>reject_rate_pct</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Machine</td><td>Text</td><td><code>machine_id</code>, <code>machine</code>, <code>asset</code>, <code>station</code></td></tr>
-    <tr><td>Checked at (optional)</td><td>Date or time</td><td><code>checked_at</code>, <code>timestamp</code>, <code>date</code>, <code>inspected_at</code></td></tr>
-    <tr><td>Inspected</td><td>Number</td><td><code>inspected</code>, <code>quantity</code>, <code>qty</code>, <code>parts</code>, <code>checked</code></td></tr>
-    <tr><td>Rejected</td><td>Number</td><td><code>rejected</code>, <code>rejects</code>, <code>defects</code>, <code>scrap</code>, <code>ng</code></td></tr>
-  </tbody>
-</table>
-<h3>Defect Pareto</h3>
-<p>Rejected parts for each defect, largest first, with each defect's share and the running share of all rejects. It opens as a Pareto chart. Runs on <code>quality_checks</code>. Rows with no defect or nothing rejected are left out. The result has <code>rejected</code>, <code>checks</code>, <code>machines</code>, <code>share_pct</code> and <code>cumulative_pct</code>.</p>
-<table>
-  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
-  <tbody>
-    <tr><td>Defect</td><td>Text</td><td><code>defect_type</code>, <code>defect</code>, <code>defect_code</code>, <code>reject_reason</code></td></tr>
-    <tr><td>Rejected</td><td>Number</td><td><code>rejected</code>, <code>rejects</code>, <code>rejected_qty</code>, <code>scrap</code>, <code>ng</code></td></tr>
-    <tr><td>Machine (optional)</td><td>Text</td><td><code>machine</code>, <code>machine_id</code>, <code>asset</code>, <code>asset_id</code>, <code>equipment</code>, <code>station</code></td></tr>
-  </tbody>
-</table>
+<!--templates:docs:production-->
 <p>To change a template's output, such as adding a filter by date, run it and then edit its query in the editor. <a href="/docs/write-queries/">Write queries</a> covers the editor.</p>

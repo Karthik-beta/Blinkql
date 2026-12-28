@@ -1,16 +1,14 @@
-// Every template in ./library, one file each, so adding a template never touches a shared file.
+// Every template in ./library, one file each, so adding a template never touches a shared file: the
+// landing page and the docs list the same files (./site.ts).
 import type { Template } from "./template";
 
-const modules = import.meta.glob<Record<string, unknown>>(
-  ["./library/*.ts", "!./library/*.test.ts"],
-  { eager: true },
+// Only the default exports, so the bundle leaves out each file's text for the docs.
+const modules = import.meta.glob<Template>(["./library/*.ts", "!./library/*.test.ts"], {
+  eager: true,
+  import: "default",
+});
+
+/** The templates, by title. */
+export const templates: readonly Template[] = Object.values(modules).sort((a, b) =>
+  a.title.localeCompare(b.title),
 );
-
-function isTemplate(value: unknown): value is Template {
-  return typeof value === "object" && value !== null && "id" in value && "sql" in value;
-}
-
-/** The templates, by title. A library file may export its template by default or by name. */
-export const templates: readonly Template[] = Object.values(modules)
-  .flatMap((module) => Object.values(module).filter(isTemplate))
-  .sort((a, b) => a.title.localeCompare(b.title));

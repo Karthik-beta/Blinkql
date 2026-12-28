@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { siteTemplates } from "../src/features/templates/site.ts";
 import { sampleQuery } from "../src/landing/sample.ts";
 import { expect, test } from "./fixtures";
 
@@ -88,9 +89,8 @@ export function landingTests(colorScheme: "light" | "dark") {
       await page.goto("/");
 
       const templates = page.locator("section", { has: page.locator("#templates-title") });
-      // Count only the template entries themselves: direct <li> children of each .template-group's
-      // <ul>. Other lists in the section, or any nested <li>, must not inflate this count.
-      await expect(templates.getByRole("listitem")).toHaveCount(17);
+      const library = await siteTemplates();
+      await expect(templates.getByRole("listitem")).toHaveCount(library.length);
       // General-purpose analyses first, production last.
       await expect(templates.getByRole("heading", { level: 3 })).toHaveText([
         "Sales, website and subscriptions",
@@ -98,13 +98,17 @@ export function landingTests(colorScheme: "light" | "dark") {
         "Logistics",
         "Production",
       ]);
-      // The new customers analysis sits with the other orders analyses, right after Revenue by month.
-      await expect(templates.getByRole("list").first().getByRole("listitem")).toHaveText([
-        "Revenue by month",
-        "New vs returning customers by month",
-        "Conversion funnel",
-        "Monthly recurring revenue and churn",
-      ]);
+      // Each heading's list has exactly its groups' templates, in the site's order.
+      for (const [i, groups] of [
+        ["sales"],
+        ["data-quality"],
+        ["logistics"],
+        ["workforce", "production"],
+      ].entries()) {
+        await expect(templates.getByRole("list").nth(i).getByRole("listitem")).toHaveText(
+          library.filter(({ group }) => groups.includes(group)).map(({ title }) => title),
+        );
+      }
       await expect(templates).toContainText("Revenue by month");
       await expect(templates).toContainText("New vs returning customers by month");
       await expect(templates).toContainText("Data-quality checks for an import file");

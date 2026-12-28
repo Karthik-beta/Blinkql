@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
+import { fillTemplates, siteTemplates } from "../features/templates/site.ts";
 import { wordmarkSvgUrl } from "../site/chrome.ts";
 import { docsPages } from "./pages.ts";
 import { renderDocsPage } from "./render.ts";
@@ -26,7 +27,7 @@ export function docsSection(): Plugin {
     transformIndexHtml: {
       // Before Vite reads the page, so it bundles the script, styles and images the wrapper adds.
       order: "pre",
-      handler(html, ctx) {
+      async handler(html, ctx) {
         const match = DOCS_HTML.exec(ctx.path.replace(/^\//, ""));
         if (!match) return html;
         const slug = match[1];
@@ -36,7 +37,7 @@ export function docsSection(): Plugin {
         }
         return renderDocsPage({
           page,
-          fragment: html,
+          fragment: fillTemplates(html, await siteTemplates()),
           wordmarkSvg: readFileSync(wordmarkSvgUrl, "utf8"),
         });
       },

@@ -1,3 +1,4 @@
+import type { TemplateSite } from "../site";
 import type { Template } from "../template";
 
 export const shiftOutput: Template = {
@@ -85,4 +86,22 @@ ASOF JOIN shifts ON epoch(CAST(day_time AS TIME)) >= shifts.starts_after
 GROUP BY production_day, shifts.shift, shifts.starts_after, events.machine
 ORDER BY production_day, shifts.starts_after, events.machine`,
   chart: { type: "bar", x: "shift", y: "units", aggregate: "sum" },
+};
+
+export default shiftOutput;
+
+export const site: TemplateSite = {
+  group: "production",
+  order: 4,
+  docs: `
+<p>Units and events per production day and shift, and per machine if you map one. The production day starts with the first shift, so a night shift that runs past midnight counts towards the day it started. Set <strong>Shift starts</strong> (default <code>06:00, 14:00, 22:00</code>) and <strong>Shift names</strong> (default <code>A, B, C</code>) to match your plant. Runs on <code>shift_output</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Event at</td><td>Date or time</td><td><code>event_at</code>, <code>timestamp</code>, <code>time</code>, <code>reported_at</code></td></tr>
+    <tr><td>Units</td><td>Number</td><td><code>units</code>, <code>quantity</code>, <code>qty</code>, <code>count</code>, <code>output</code></td></tr>
+    <tr><td>Machine (optional)</td><td>Text</td><td><code>machine</code>, <code>machine_id</code>, <code>asset</code>, <code>station</code>, <code>line</code></td></tr>
+  </tbody>
+</table>
+`,
 };
