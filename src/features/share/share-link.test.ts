@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { decodeShareLink, encodeShareLink, SHARE_PREFIX } from "./share-link";
 
@@ -77,8 +77,8 @@ describe("share links, for any input", () => {
     { requiredKeys: ["sql"] },
   );
 
-  it("round-trips every query and chart setting", () => {
-    fc.assert(
+  it("round-trips every query and chart setting", async () => {
+    await fc.assert(
       fc.property(payload, (shared) => {
         expect(decodeShareLink(encodeShareLink(shared))).toEqual(shared);
       }),
@@ -86,7 +86,7 @@ describe("share links, for any input", () => {
   });
 
   // The fragment comes from whoever wrote the link, so reading it must never throw.
-  it("never throws on a fragment it didn't write", () => {
+  it("never throws on a fragment it didn't write", async () => {
     const fragment = fc.oneof(
       text,
       text.map((rest) => `${SHARE_PREFIX}1.${rest}`),
@@ -97,7 +97,7 @@ describe("share links, for any input", () => {
             `${SHARE_PREFIX}1.${base64url(String.fromCharCode(...new TextEncoder().encode(json)))}`,
         ),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fragment, (hash) => {
         decodeShareLink(hash);
       }),
