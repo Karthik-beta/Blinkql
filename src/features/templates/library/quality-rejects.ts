@@ -1,3 +1,4 @@
+import type { TemplateSite } from "../site";
 import type { Template } from "../template";
 
 export const qualityRejects: Template = {
@@ -64,4 +65,23 @@ HAVING ${inspected} >= ${t.param("min_inspected")}
 ORDER BY reject_rate_pct DESC NULLS LAST, 1`;
   },
   chart: { type: "bar", x: "machine_id", y: "reject_rate_pct", aggregate: "avg" },
+};
+
+export default qualityRejects;
+
+export const site: TemplateSite = {
+  group: "production",
+  order: 5,
+  docs: `
+<p>Parts inspected and rejected on each machine, and the share rejected, worst machine first. To leave out machines with few inspections, raise <strong>Minimum inspected</strong> from <code>0</code>. Runs on <code>quality_checks</code>. The result has <code>inspected</code>, <code>rejected</code> and <code>reject_rate_pct</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Machine</td><td>Text</td><td><code>machine_id</code>, <code>machine</code>, <code>asset</code>, <code>station</code></td></tr>
+    <tr><td>Checked at (optional)</td><td>Date or time</td><td><code>checked_at</code>, <code>timestamp</code>, <code>date</code>, <code>inspected_at</code></td></tr>
+    <tr><td>Inspected</td><td>Number</td><td><code>inspected</code>, <code>quantity</code>, <code>qty</code>, <code>parts</code>, <code>checked</code></td></tr>
+    <tr><td>Rejected</td><td>Number</td><td><code>rejected</code>, <code>rejects</code>, <code>defects</code>, <code>scrap</code>, <code>ng</code></td></tr>
+  </tbody>
+</table>
+`,
 };

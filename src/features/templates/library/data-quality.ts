@@ -1,3 +1,4 @@
+import type { TemplateSite } from "../site";
 import type { Template, TemplateSql } from "../template";
 
 const MANDATORY = ["mandatory_1", "mandatory_2", "mandatory_3"] as const;
@@ -125,4 +126,25 @@ ${checks(t).join("\nUNION ALL\n")}
 ORDER BY row_number, issue`;
   },
   chart: { type: "bar", x: "issue", aggregate: "count" },
+};
+
+export default dataQuality;
+
+export const site: TemplateSite = {
+  group: "data-quality",
+  order: 2,
+  docs: `
+<p>Duplicate keys, missing mandatory fields and references to codes that don't exist, one row per issue, so you can fix a file before it's migrated. The <code>issue</code> column says <code>Duplicate key</code>, <code>Missing</code> followed by the column's name, or <code>Broken reference</code>, and <code>row_number</code> counts from 1 in file order. Map up to three mandatory fields. To check references, map <strong>Reference</strong> to the column that holds a code and choose the table that lists the valid codes. If you leave <strong>Reference</strong> at <strong>None</strong>, the template runs without a reference table. Runs on <code>item_import</code> and <code>plants</code>.</p>
+<table>
+  <thead><tr><th scope="col">Table and field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Import file, Key</td><td>Any</td><td><code>key</code>, <code>item_code</code>, <code>code</code>, <code>id</code>, <code>sku</code></td></tr>
+    <tr><td>Import file, Mandatory field 1 (optional)</td><td>Any</td><td><code>description</code>, <code>name</code>, <code>item_description</code></td></tr>
+    <tr><td>Import file, Mandatory field 2 (optional)</td><td>Any</td><td><code>uom</code>, <code>unit</code>, <code>unit_of_measure</code>, <code>base_unit</code></td></tr>
+    <tr><td>Import file, Mandatory field 3 (optional)</td><td>Any</td><td>No other names. Choose it yourself.</td></tr>
+    <tr><td>Import file, Reference (optional)</td><td>Any</td><td><code>reference</code>, <code>plant_code</code>, <code>plant</code>, <code>site</code>, <code>warehouse</code></td></tr>
+    <tr><td>Reference table, Reference key</td><td>Any</td><td><code>plant_code</code>, <code>plant</code>, <code>code</code>, <code>id</code></td></tr>
+  </tbody>
+</table>
+`,
 };

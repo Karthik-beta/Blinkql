@@ -6,9 +6,10 @@ import { tableNameFor } from "@/features/catalog/formats";
 import { describeError, lineAt, parseEngineError } from "@/features/results/engine-error";
 import { encodeShareLink } from "@/features/share/share-link";
 import { templates } from "@/features/templates/registry";
+import { fillTemplates, siteTemplates } from "@/features/templates/site";
 
 // Relative to the repository root, where Vitest runs.
-const html = readFileSync("index.html", "utf8");
+const html = fillTemplates(readFileSync("index.html", "utf8"), await siteTemplates());
 
 /** The page's text as a reader sees it, without tags. */
 const text = html

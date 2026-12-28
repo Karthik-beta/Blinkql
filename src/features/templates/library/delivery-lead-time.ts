@@ -1,3 +1,4 @@
+import type { TemplateSite } from "../site";
 import type { Template } from "../template";
 
 // Lead time is counted in calendar days from shipping to delivery. The 90th percentile is the
@@ -80,4 +81,23 @@ FROM shipments
 GROUP BY 1
 ORDER BY p90_days DESC NULLS LAST, median_days DESC, 1`,
   chart: { type: "bar", x: "lane", y: "p90_days", aggregate: "avg" },
+};
+
+export default deliveryLeadTime;
+
+export const site: TemplateSite = {
+  group: "logistics",
+  order: 2,
+  docs: `
+<p>The median and 90th percentile of calendar days from shipping to delivery on each lane, slowest lane first, with the number delivered and still in transit. A lane is the origin and destination together, such as <code>Pune → Delhi</code>. The 90th percentile is the time within which 9 in 10 shipments arrive. The result has <code>delivered</code>, <code>in_transit</code>, <code>median_days</code> and <code>p90_days</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Origin</td><td>Text</td><td><code>origin</code>, <code>from</code>, <code>ship_from</code>, <code>origin_city</code></td></tr>
+    <tr><td>Destination</td><td>Text</td><td><code>destination</code>, <code>to</code>, <code>dest</code>, <code>ship_to</code></td></tr>
+    <tr><td>Shipped</td><td>Date or time</td><td><code>ship_date</code>, <code>shipped_at</code>, <code>dispatch_date</code>, <code>pickup_date</code></td></tr>
+    <tr><td>Delivered</td><td>Date or time</td><td><code>delivered_date</code>, <code>delivered_at</code>, <code>delivery_date</code>, <code>pod_date</code></td></tr>
+  </tbody>
+</table>
+`,
 };

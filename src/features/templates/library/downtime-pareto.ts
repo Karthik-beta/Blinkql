@@ -1,3 +1,4 @@
+import type { TemplateSite } from "../site";
 import type { Template } from "../template";
 
 export const downtimePareto: Template = {
@@ -64,4 +65,23 @@ FROM by_reason
 ORDER BY ${order}`;
   },
   chart: { type: "pareto", x: "reason", y: "downtime_min", aggregate: "sum" },
+};
+
+export default downtimePareto;
+
+export const site: TemplateSite = {
+  group: "production",
+  order: 2,
+  docs: `
+<p>Minutes of downtime and the number of stops for each reason, largest first, with each reason's share and the running share of all downtime. It opens as a Pareto chart. Runs on <code>breakdowns</code>. The result has <code>downtime_min</code>, <code>stops</code>, <code>machines</code>, <code>share_pct</code> and <code>cumulative_pct</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Reason</td><td>Text</td><td><code>reason</code>, <code>cause</code>, <code>stop_reason</code>, <code>fault</code>, <code>code</code></td></tr>
+    <tr><td>Started at</td><td>Date or time</td><td><code>started_at</code>, <code>start</code>, <code>start_time</code>, <code>from</code></td></tr>
+    <tr><td>Ended at</td><td>Date or time</td><td><code>ended_at</code>, <code>end</code>, <code>end_time</code>, <code>finished_at</code>, <code>to</code></td></tr>
+    <tr><td>Machine (optional)</td><td>Text</td><td><code>machine</code>, <code>machine_id</code>, <code>asset</code>, <code>equipment</code></td></tr>
+  </tbody>
+</table>
+`,
 };
