@@ -39,6 +39,18 @@ export function isTrivial(paths: readonly string[]): boolean {
 }
 
 /**
+ * Whether a file can change what a query answers: the workbench's source, its dependencies and
+ * build settings, and the check itself. The public site, styles and unit tests can't.
+ */
+export function affectsQueryResults(path: string): boolean {
+  return (
+    /^(src\/(?!(landing|docs|site|styles|test)\/)|app\/|scripts\/behaviour\/|(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|vite\.config\.ts|tsconfig[\w.]*\.json)$)/.test(
+      path,
+    ) && !/\.test\.tsx?$|\.css$|\/test-utils\.ts$/.test(path)
+  );
+}
+
+/**
  * The paths a pull request changes, from the merge commit that GitHub checks out for it. Its first
  * parent is the base branch. A rename counts as both its old and its new path.
  */
@@ -52,9 +64,13 @@ export function changedPaths(cwd = process.cwd()): string[] {
 
 if (import.meta.main) {
   let trivial = false;
+  // Unless the diff says otherwise, the behaviour check runs.
+  let queries = true;
   if (process.env.GITHUB_EVENT_NAME === "pull_request") {
     try {
-      trivial = isTrivial(changedPaths());
+      const paths = changedPaths();
+      trivial = isTrivial(paths);
+      queries = paths.length === 0 || paths.some(affectsQueryResults);
     } catch (error) {
       process.stdout.write(
         `::warning::Couldn't read the changed files, so everything runs. ${error}\n`,
@@ -64,5 +80,6 @@ if (import.meta.main) {
   process.stdout.write(
     trivial ? "Only files that can't affect the app changed.\n" : "Running everything.\n",
   );
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `trivial=${trivial}\n`);
+  if (process.env.GITHUB_OUTPUT)
+    appendFileSync(process.env.GITHUB_OUTPUT, `trivial=${trivial}\nqueries=${queries}\n`);
 }

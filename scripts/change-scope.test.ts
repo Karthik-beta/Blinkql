@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { changedPaths, isTrivial, TRIVIAL_PATHS } from "./change-scope.ts";
+import { affectsQueryResults, changedPaths, isTrivial, TRIVIAL_PATHS } from "./change-scope.ts";
 
 describe("isTrivial", () => {
   it.each([
@@ -69,4 +69,19 @@ describe("changedPaths", () => {
     expect(paths).toEqual(["README.md", "code.ts", "deleted.ts"]);
     expect(isTrivial(paths)).toBe(false);
   }, 60_000);
+});
+
+it.each([
+  ["src/engine/engine.ts", true],
+  ["src/features/templates/library/oee.ts", true],
+  ["pnpm-lock.yaml", true],
+  ["scripts/behaviour/cases.ts", true],
+  ["src/engine/engine.test.ts", false],
+  ["src/styles/tokens.css", false],
+  ["src/landing/landing.ts", false],
+  ["e2e/results.spec.ts", false],
+  [".github/workflows/ci.yml", false],
+  ["README.md", false],
+])("whether %s can change a query's result: %s", (path, affects) => {
+  expect(affectsQueryResults(path)).toBe(affects);
 });

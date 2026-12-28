@@ -46,6 +46,7 @@ The dev server starts at http://localhost:5173. `pnpm install` also installs the
 | `pnpm check` | Biome lint, formatting and import order (`pnpm check:fix` applies fixes) |
 | `pnpm preflight` | The quick checks that your changed files need, and a list of what CI adds (`--json` for a report like CI's) |
 | `pnpm explain <PR>` | What failed in a pull request's latest checks, and how to reproduce and fix it (needs the [GitHub CLI](https://cli.github.com)) |
+| `pnpm behaviour` | What this checkout changes for real queries, compared with `main` ([how](#query-behaviour)); builds both, so it's slow |
 | `pnpm land <PR...>` | Maintainer only: update, wait for the checks and squash-merge their own pull requests, one at a time. `--batch` lands 2 to 5 small ones with one CI run, and `--dry-run` shows its plan |
 | `pnpm credits` | Maintainer only: list new contributors in the README and on the site, before a release (needs the [GitHub CLI](https://cli.github.com)) |
 | `pnpm test` | Unit and integration tests (Vitest) |
@@ -67,6 +68,18 @@ The dev server starts at http://localhost:5173. `pnpm install` also installs the
 Before your first `pnpm test:e2e`, download Playwright's browsers with `pnpm exec playwright install`. End-to-end tests run against the production build, which Playwright starts for you.
 
 You don't need to run the full unit, end-to-end, Lighthouse or benchmark suites before opening a pull request: CI runs them. The git hooks run only quick checks. While you work, run just the tests for what you're changing, for example `pnpm test src/features/results` or `pnpm test:e2e e2e/results.spec.ts --project=chromium`.
+
+### Query behaviour
+
+On a pull request that can change what a query answers (the workbench's source, dependencies or build settings), CI builds it and `main`, runs the same queries in both in Chromium, and shows what differs: column names and types, rows, errors, the CSV and JSON exports, whether the app ran the query as a read or a write, and whether it asked first. The queries are every sample and template, plus those in [`scripts/behaviour/cases.ts`](scripts/behaviour/cases.ts).
+
+The check fails on a change unless the pull request's Summary says it's meant, with the query's id or a prefix ending in `*`, and a reason:
+
+```text
+Intended query changes (types/*, template/oee): DuckDB 1.5 returns HUGEINT sums
+```
+
+A query that moves between read and write, or stops asking before it runs, also needs the new behaviour stated in `cases.ts`. Edit the description, then re-run the job.
 
 ### Unit test coverage
 

@@ -131,6 +131,22 @@ describe("unneeded", () => {
     expect(problems(run(), [], manual)).toHaveLength(1);
   });
 
+  it("lets the behaviour check stay idle only if no query's result can have changed", async () => {
+    const needs = run({ behaviour: passed });
+    const readme = await unneeded(
+      context("pull_request", "README.md"),
+      needs,
+      ["behaviour"],
+      false,
+    );
+    expect(problems(needs, ["behaviour"], readme)).toEqual([]);
+    const code = await unneeded(context("pull_request", "src/a.ts"), needs, ["behaviour"], false);
+    expect(problems(needs, ["behaviour"], code)).toHaveLength(1);
+    const skippedOnPush = run({ plan: passed, behaviour: skipped });
+    const push = await unneeded(context("push", "src/a.ts"), skippedOnPush, [], false);
+    expect(problems(skippedOnPush, [], push)).toEqual([]);
+  });
+
   it("throws, so the check fails, if the earlier results can't be read", async () => {
     const failing = { ...context("pull_request", "main.ts"), api: () => Promise.reject("502") };
     await expect(unneeded(failing, run(), ["e2e"], false)).rejects.toBe("502");

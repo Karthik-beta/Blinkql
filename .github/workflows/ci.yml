@@ -8,6 +8,8 @@
 #   lighthouse      LCP and CLS of / and /app/ (lighthouserc.json)
 #   bench-smoke     a short benchmark run against generous ceilings
 #                   (bench/smoke-thresholds.json)
+#   behaviour       on a pull request that can change query results: what changed for real
+#                   queries, compared with main (scripts/behaviour/)
 #   ci-ok           passes only if every other job did its work and passed, or needn't
 #                   do it (scripts/ci-ok.ts), and otherwise reports what failed
 #                   (scripts/ci-report.ts)
@@ -45,6 +47,10 @@ on:
     inputs:
       compare_baseline:
         description: Compare the full benchmark suite with Blinkql v1.6.1
+        type: boolean
+        default: false
+      behaviour_proof:
+        description: Prove the query behaviour check (main against main, planted faults, newer DuckDB)
         type: boolean
         default: false
 
@@ -548,11 +554,73 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  behaviour:
+    name: behaviour
+    if: github.event_name == 'pull_request' || inputs.behaviour_proof
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.behaviour_proof && 45 || 10 }}
+    permissions:
+      contents: read
+      # To read the pull request's description, which says which changes are meant.
+      pull-requests: read
+    outputs:
+      report: ${{ steps.compare.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The base to compare with is the merge commit's first parent, or main on a manual run.
+          # A string: a number 0 would count as false and give 2.
+          fetch-depth: ${{ inputs.behaviour_proof && '0' || '2' }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check what changed
+        id: scope
+        run: node scripts/change-scope.ts
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.queries == 'true'
+        with:
+          cache: true
+
+      - name: Install dependencies
+        if: steps.scope.outputs.queries == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Install browser
+        if: steps.scope.outputs.queries == 'true'
+        run: pnpm exec playwright install chromium
+
+      - name: Compare query results
+        id: compare
+        if: steps.scope.outputs.queries == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ inputs.behaviour_proof && 'origin/main' || 'HEAD^1' }}
+        run: node scripts/behaviour/run.ts --base-ref "$BASE_REF"
+
+      - name: Prove the comparison
+        if: ${{ !cancelled() && inputs.behaviour_proof }}
+        run: node scripts/behaviour/proof.ts
+
+      - name: Upload the answers
+        if: ${{ !cancelled() && steps.scope.outputs.queries == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: behaviour
+          path: behaviour-results/
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 14
+
   # Runs even when another job failed or was cancelled, because a skipped ci-ok
   # would count as passed.
   ci-ok:
     name: ci-ok
-    needs: [plan, checks, e2e, size, lighthouse, bench-smoke, bench-comparison]
+    needs: [plan, checks, e2e, size, lighthouse, bench-smoke, bench-comparison, behaviour]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -578,6 +646,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           NEEDS: ${{ toJSON(needs) }}
           COMPARE: ${{ inputs.compare_baseline }}
+          PROOF: ${{ inputs.behaviour_proof }}
         run: node scripts/ci-ok.ts
 
       # What failed, for people and agents: a summary and report.json. The step above has already
@@ -590,6 +659,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEHAVIOUR: ${{ needs.behaviour.outputs.report }}
         run: node scripts/ci-report.ts
 
       - name: Upload the report

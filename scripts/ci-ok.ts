@@ -4,13 +4,14 @@
 //
 // Runs in GitHub Actions, with the `needs` context in NEEDS.
 import { appendFileSync } from "node:fs";
-import { changedPaths, isTrivial } from "./change-scope.ts";
+import { affectsQueryResults, changedPaths, isTrivial } from "./change-scope.ts";
 import {
   type Context,
   currentRun,
   findReuse,
   idleJobs,
   JOBS,
+  type Job,
   jobsOf,
   linkTo,
 } from "./reuse-results.ts";
@@ -32,15 +33,28 @@ const undone = (needs: Needs, idle: readonly string[]) =>
       needs[job]?.result === "skipped" || (needs[job]?.result === "success" && idle.includes(job)),
   );
 
+/** Whether the behaviour job really compared something. */
+export const compared = (jobs: readonly Job[]) =>
+  jobs.some(
+    ({ name, steps }) =>
+      name === "behaviour" &&
+      steps?.some((step) => step.name === "Compare query results" && step.conclusion === "success"),
+  );
+
 export async function unneeded(
   context: Context,
   needs: Needs,
   idle: readonly string[],
   compare: boolean,
+  proof = false,
 ): Promise<Unneeded> {
+  // Worked out here again, not taken from the job. A diff that can't be read fails the run.
+  const behaviour =
+    context.event === "pull_request" ? changedPaths(context.cwd).some(affectsQueryResults) : proof;
   const skipped = [
     ...(context.event === "push" ? [] : ["plan"]),
     ...(compare ? [] : ["bench-comparison"]),
+    ...(behaviour ? [] : ["behaviour"]),
   ];
   if (undone(needs, idle).every((job) => skipped.includes(job))) return { skipped, reused: [] };
   if (context.event === "pull_request" && isTrivial(changedPaths(context.cwd))) {
@@ -81,8 +95,15 @@ if (import.meta.main) {
   const needs = JSON.parse(env.NEEDS ?? "{}") as Needs;
   const context = currentRun();
   const run = { id: Number(env.GITHUB_RUN_ID), run_attempt: Number(context.attempt) };
-  const idle = idleJobs(await jobsOf(context, run));
-  const allowed = await unneeded(context, needs, idle, env.COMPARE === "true");
+  const jobs = await jobsOf(context, run);
+  const idle = [...idleJobs(jobs), ...(compared(jobs) ? [] : ["behaviour"])];
+  const allowed = await unneeded(
+    context,
+    needs,
+    idle,
+    env.COMPARE === "true",
+    env.PROOF === "true",
+  );
   const text = summary(needs, idle, allowed);
   process.stdout.write(text);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, text);

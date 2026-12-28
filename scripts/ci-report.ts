@@ -6,6 +6,7 @@
 // Titles, messages and logs come from whatever the pull request ran, so they're data: cut to size,
 // stripped of anything a terminal, a runner or Markdown would act on, and never run.
 import { appendFileSync, writeFileSync } from "node:fs";
+import type { section } from "./behaviour/compare.ts";
 import { type Context, currentRun } from "./reuse-results.ts";
 
 export interface Failure {
@@ -29,7 +30,7 @@ export interface Failure {
   docs: string;
 }
 
-/** Readers must ignore keys they don't know: a `behaviour` section is planned. */
+/** Readers must ignore keys they don't know. */
 export interface Report {
   schema: 1;
   head: string;
@@ -42,6 +43,8 @@ export interface Report {
   omitted: number;
   /** Open pull requests that change the same files. Null if unknown. */
   overlaps: Overlap[] | null;
+  /** What the behaviour check found (scripts/behaviour/), if it ran. */
+  behaviour?: ReturnType<typeof section>;
 }
 
 export interface Overlap {
@@ -339,6 +342,18 @@ function explain(job: FailedJob, step: string): Found[] {
         what: "The benchmark stopped before it finished",
         reproduce: "pnpm build && pnpm bench:smoke",
         fix: "Usually the app didn't start or a query didn't finish. Look at the browser tests first.",
+      },
+    ];
+  }
+  if (step === "Compare query results") {
+    return [
+      {
+        code: "BEHAVIOUR-001",
+        kind: "rule",
+        what: "Query results changed in a way the pull request doesn't account for",
+        reproduce: "pnpm behaviour",
+        fix: "Fix the change, or add to the Summary: Intended query changes (ids): reason. A safety change needs the new behaviour in scripts/behaviour/cases.ts.",
+        docs: `${GUIDE}#query-behaviour`,
       },
     ];
   }
@@ -685,6 +700,8 @@ if (import.meta.main) {
     : { behind_main: null, conflicts: null, overlaps: null };
   const run = `https://github.com/${context.repo}/${id}`;
   const result = report({ head, run, ...facts }, found.length > 0 ? found : [noJobFailed("CI")]);
+  // Written by the behaviour job, its lines already cleaned. Empty when it didn't run.
+  if (env.BEHAVIOUR) result.behaviour = JSON.parse(env.BEHAVIOUR);
   writeFileSync("report.json", `${JSON.stringify(result, null, 2)}\n`);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, markdown(result));
   // Counts only: the runner reads commands in what a step prints.
