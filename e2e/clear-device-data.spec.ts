@@ -444,11 +444,12 @@ test("rechecks an unreadable storage generation before saving again", async ({ p
   await expect.poll(storedTabs).toContain("SELECT 81");
   const originalSession = await tabSessionId(page);
 
-  const originalPage = await page.evaluate(() => {
+  await page.evaluate(() => {
+    // Lost if the page reloads. performance.timeOrigin can differ by a rounding error in WebKit.
+    document.documentElement.dataset.testPage = "original";
     history.replaceState(history.state, "", "#synthetic-fragment");
     sessionStorage.setItem("blinkql-test-tab-id", "same-tab");
     window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
-    return performance.timeOrigin;
   });
   await expect.poll(() => deviceLocks(page, "held")).toEqual([]);
   await page.evaluate(() =>
@@ -479,11 +480,11 @@ test("rechecks an unreadable storage generation before saving again", async ({ p
   expect(await tabSessionId(page)).not.toBe(originalSession);
   expect(
     await page.evaluate(() => [
-      performance.timeOrigin,
+      document.documentElement.dataset.testPage,
       location.hash,
       sessionStorage.getItem("blinkql-test-tab-id"),
     ]),
-  ).toEqual([originalPage, "#synthetic-fragment", "same-tab"]);
+  ).toEqual(["original", "#synthetic-fragment", "same-tab"]);
   expect(await generation(page)).toBeNull();
 });
 
