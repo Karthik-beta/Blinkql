@@ -371,11 +371,13 @@ describe("ResultsTable", () => {
 
     it("uses the space below the taller touch header for Page Down", async () => {
       const matchMedia = globalThis.matchMedia;
-      vi.spyOn(globalThis, "matchMedia").mockImplementation((query) =>
-        query === "(any-pointer: coarse)"
-          ? { ...matchMedia(query), matches: true }
-          : matchMedia(query),
-      );
+      vi.spyOn(globalThis, "matchMedia").mockImplementation((media) => {
+        const query = matchMedia(media);
+        if (media === "(any-pointer: coarse)") {
+          Object.defineProperty(query, "matches", { value: true });
+        }
+        return query;
+      });
       render(<ResultsTable />);
       await run(counting(40));
       act(() => grid().focus());
