@@ -1,0 +1,111 @@
+<p>This page lists what Blinkql claims, the evidence for each claim and how to check it. No person or firm outside the project has audited Blinkql. Facts and scores are as of 28 December 2026. Where a score can change, follow the link for today's.</p>
+<p>Each claim says what kind of proof it has.</p>
+<ul>
+  <li><strong>Third party</strong>: someone outside the project checked it. No claim here has this kind of proof yet.</li>
+  <li><strong>Scored automatically</strong>: an outside service measured it by machine.</li>
+  <li><strong>Declared by us</strong>: our own word or our own test. The code is public, so you can check it.</li>
+</ul>
+
+<h2>Your files never leave your computer</h2>
+<ul>
+  <li><strong>Evidence:</strong> <a href="https://github.com/Karthik-beta/Blinkql/blob/main/e2e/no-upload.spec.ts">a browser test</a> records what the workbench sends. It opens files of six formats, then queries, charts, exports, saves and shares, and fails on any request that wasn't asked for. It also plants leaks, to show that it catches them.</li>
+  <li><strong>Kind:</strong> declared by us.</li>
+  <li><strong>Date:</strong> <a href="https://github.com/Karthik-beta/Blinkql/actions/runs/52304070084">the first full run of the test</a> was on 28 December 2026.</li>
+  <li><strong>Check it:</strong> watch your browser's Network tab while you open a file, then go offline and query it. <a href="/docs/privacy-and-storage/#check-it-yourself">Follow the steps</a>.</li>
+  <li><strong>Not covered:</strong>
+    <ul>
+      <li>A query can read a web address that you write into it, and that address can hold anything the query puts in it. A query from a share link or a workbook asks you before it runs one.</li>
+      <li>The Content Security Policy does not stop this. It allows any <code>https:</code> address, so that you can open files on the web.</li>
+      <li>The test can't see the browser's own traffic, such as DNS lookups or its update check of the service worker. In Firefox and WebKit it can't see requests made by the service worker.</li>
+      <li>It can miss what a worker does in the instant before the test starts watching it.</li>
+      <li>It takes one path through the workbench, not every feature.</li>
+      <li>It tests a build in our continuous integration (CI), not the live site.</li>
+      <li>Browser extensions and other software on your computer can read what a page can.</li>
+    </ul>
+  </li>
+</ul>
+
+<h2>No calls to other companies' servers unless you ask</h2>
+<ul>
+  <li><strong>Evidence:</strong> the same test, and the Content Security Policy in <a href="https://github.com/Karthik-beta/Blinkql/blob/main/vercel.json">vercel.json</a>, which limits scripts, styles and fonts to Blinkql's own site, and images to the site and data held in the page.</li>
+  <li><strong>Kind:</strong> declared by us.</li>
+  <li><strong>Date:</strong> as for the test above.</li>
+  <li><strong>Check it:</strong> in the Network tab, every request goes to <code>blinkql.karthik.nz</code> until you add a web address or run a query that reads one.</li>
+  <li><strong>Not covered:</strong> Vercel hosts the site, so it receives your IP address and the paths you ask for, as any web host does. Your browser doesn't send it what follows the <code>#</code> in a share link.</li>
+</ul>
+
+<h2>The site sends strict security headers</h2>
+<ul>
+  <li><strong>Evidence:</strong> <a href="https://developer.mozilla.org/en-US/observatory/analyze?host=blinkql.karthik.nz">MDN HTTP Observatory</a> gave B+ (80 out of 100) on 28 December 2026. The one failed test is deliberate: the policy allows <code>http://localhost</code> and <code>http://127.0.0.1</code>, so that you can open files from a server on your own computer. <a href="https://www.ssllabs.com/ssltest/analyze.html?d=blinkql.karthik.nz">Qualys SSL Labs</a> gave A or A+ on the same day, depending on which of the site's server addresses it tested.</li>
+  <li><strong>Kind:</strong> both grades are scored automatically. Our own check that the headers match <code>vercel.json</code> is declared by us. It runs at each deployment and every night.</li>
+  <li><strong>Date:</strong> 28 December 2026.</li>
+  <li><strong>Check it:</strong> open either link and scan again. Or run this in a copy of the repository:
+    <pre><code>node scripts/verify-headers.ts --url https://blinkql.karthik.nz</code></pre>
+  </li>
+  <li><strong>Not covered:</strong> headers and TLS say nothing about what the code does.</li>
+</ul>
+
+<h2>You can report a vulnerability privately</h2>
+<ul>
+  <li><strong>Evidence:</strong> <a href="https://github.com/Karthik-beta/Blinkql/blob/main/SECURITY.md">the security policy</a> and the site's <a href="/.well-known/security.txt">security.txt</a>.</li>
+  <li><strong>Kind:</strong> declared by us.</li>
+  <li><strong>Date:</strong> 28 December 2026. The security.txt file expires on 1 December 2027.</li>
+  <li><strong>Check it:</strong>
+    <pre><code>curl https://blinkql.karthik.nz/.well-known/security.txt</code></pre>
+  </li>
+  <li><strong>Not covered:</strong> one maintainer answers. There is no bug bounty.</li>
+</ul>
+
+<h2>You can check what a release was built from</h2>
+<ul>
+  <li><strong>Evidence:</strong> version 2.1.0 has a signed build attestation and a signed software bill of materials (SBOM), which lists the components and their versions. <a href="https://github.com/Karthik-beta/Blinkql/blob/main/SECURITY.md#verify-a-release">How to verify a release</a>.</li>
+  <li><strong>Kind:</strong> declared by us. Our own build workflow makes the statements. They are signed, so you can verify where they came from.</li>
+  <li><strong>Date:</strong> version 2.1.0, checked on 28 December 2026.</li>
+  <li><strong>Check it:</strong> download <code>blinkql-dist.tar.gz</code> from <a href="https://github.com/Karthik-beta/Blinkql/releases/tag/blinkql-v2.1.0">the release</a>, sign in to the GitHub CLI and run both commands.
+    <pre><code>gh attestation verify blinkql-dist.tar.gz --repo Karthik-beta/Blinkql
+gh attestation verify blinkql-dist.tar.gz --repo Karthik-beta/Blinkql --predicate-type https://spdx.dev/Document/v2.3</code></pre>
+  </li>
+  <li><strong>Not covered:</strong> the hosted site is built separately from the release archive, so this check says nothing about the files your browser loads. It doesn't show that the code is safe.</li>
+</ul>
+
+<h2>Project practices</h2>
+<h3>OpenSSF Best Practices</h3>
+<ul>
+  <li><strong>Evidence:</strong> <a href="https://www.bestpractices.dev/projects/18006">project 18006</a> holds the passing badge and Baseline levels 1 and 2.</li>
+  <li><strong>Kind:</strong> declared by us. We answer the questions on the OpenSSF's site, and nobody audits the answers.</li>
+  <li><strong>Date:</strong> earned on 11 December 2026.</li>
+  <li><strong>Check it:</strong> open the project and read each answer.</li>
+  <li><strong>Not covered:</strong> the Silver and Gold levels, and Baseline level 3, are not earned.</li>
+</ul>
+<h3>OpenSSF Scorecard</h3>
+<ul>
+  <li><strong>Evidence:</strong> <a href="https://scorecard.dev/viewer/?uri=github.com/Karthik-beta/Blinkql">Scorecard's report</a> gave 7.5 out of 10 on 28 December 2026, with 10 for Vulnerabilities.</li>
+  <li><strong>Kind:</strong> scored automatically.</li>
+  <li><strong>Date:</strong> 28 December 2026.</li>
+  <li><strong>Check it:</strong> open the report and read each check.</li>
+  <li><strong>Not covered:</strong> it measures practices, not whether the code is safe. Some scores are low. With one maintainer, nobody else can approve changes, so Code-Review is 0. Maintained is 0 because the repository was less than 90 days old.</li>
+</ul>
+<h3>Every file declares its copyright and licence</h3>
+<ul>
+  <li><strong>Evidence:</strong> <a href="https://api.reuse.software/info/github.com/Karthik-beta/Blinkql">the REUSE report</a> says the repository is compliant.</li>
+  <li><strong>Kind:</strong> scored automatically.</li>
+  <li><strong>Date:</strong> 28 December 2026.</li>
+  <li><strong>Check it:</strong> open the report.</li>
+  <li><strong>Not covered:</strong> it says nothing about quality or security.</li>
+</ul>
+
+<h2>Accessibility</h2>
+<ul>
+  <li><strong>Evidence:</strong> the workbench targets WCAG 2.2 AA. CI runs <a href="https://github.com/Karthik-beta/Blinkql/blob/main/e2e/accessibility.tests.ts">automated axe scans</a> in light and dark themes, and <a href="https://github.com/Karthik-beta/Blinkql/blob/main/e2e/keyboard.spec.ts">keyboard tests</a>.</li>
+  <li><strong>Kind:</strong> declared by us.</li>
+  <li><strong>Date:</strong> 28 December 2026.</li>
+  <li><strong>Check it:</strong> read <a href="https://github.com/Karthik-beta/Blinkql/actions/workflows/ci.yml">the CI runs</a>, or use the workbench with a keyboard or screen reader.</li>
+  <li><strong>Not covered:</strong> automated scans find only part of what WCAG asks. A person has not yet done a full screen reader test, and there is no conformance report.</li>
+</ul>
+
+<h2>What none of this shows</h2>
+<ul>
+  <li>That the code is free of bugs or vulnerabilities.</li>
+  <li>That anyone outside the project has audited it or reviewed its security.</li>
+  <li>That the project will be maintained. It has one maintainer.</li>
+</ul>

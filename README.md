@@ -82,6 +82,10 @@ pnpm dev
 
 The workbench opens at http://localhost:5173/app/. The [contributing guide](CONTRIBUTING.md) covers installing pnpm, the tests and checks, benchmarks and the pull request workflow.
 
+## Check our claims
+
+The [Trust page](https://blinkql.karthik.nz/docs/trust/) lists what Blinkql claims, the evidence, how to check each claim yourself and what the evidence does not cover.
+
 ## Browser support
 
 The latest two versions of Chrome, Edge, Firefox and Safari on desktop; see [Browser Support & Limitations](https://github.com/Karthik-beta/Blinkql/wiki/Browser-Support-and-Limitations) for memory limits, remote files and storage.

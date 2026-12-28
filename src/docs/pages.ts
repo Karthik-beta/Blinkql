@@ -89,6 +89,13 @@ export const docsPages: readonly DocsPage[] = [
     description:
       "Which browsers Blinkql supports, how large a file it handles, and what to do when something doesn't work.",
   },
+  {
+    section: "Reference",
+    slug: "trust",
+    title: "Trust",
+    description:
+      "What Blinkql claims about privacy, security and quality, the evidence for each claim and how to check it yourself.",
+  },
 ];
 
 /** The page's address on the site, such as /docs/get-started/. */
