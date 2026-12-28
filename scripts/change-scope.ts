@@ -15,6 +15,7 @@ export const TRIVIAL_PATHS = [
   ".github/ISSUE_TEMPLATE/**",
   ".github/pull_request_template.md",
   ".vscode/**",
+  "AGENTS.md",
   "CODE_OF_CONDUCT.md",
   "CONTRIBUTING.md",
   "GOVERNANCE.md",
