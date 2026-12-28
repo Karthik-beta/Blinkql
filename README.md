@@ -55,6 +55,25 @@ It's built for the exports teams live with, such as online-shop orders, website 
   <img src="docs/screenshots/chart-light.png" alt="The same result as a bar chart of revenue by region, with the chart type, X, aggregate and Y controls above it">
 </picture>
 
+## Engineering
+
+Blinkql is fast because each change was measured. Each row compares the app just before and after one change, when it was made. Times are medians, measured on an Intel Core i5-8250U laptop in Chromium:
+
+| What changed | Before | After |
+|---|---:|---:|
+| [Stream results](https://github.com/Karthik-beta/Blinkql/wiki/P-05-Streaming-Batches): first rows of a million-row query | 1,338 ms | 135 ms |
+| [Cancel replaced queries](https://github.com/Karthik-beta/Blinkql/wiki/P-06-Query-Cancellation): run a new query while a slow one is going | 3,557 ms | 69 ms |
+| [Load the editor and charts on demand](https://github.com/Karthik-beta/Blinkql/wiki/P-12-Code-Splitting): JavaScript on first load, gzipped | 306.7 KB | 185.3 KB |
+
+**Some ideas didn't make it.** A [canvas grid](https://github.com/Karthik-beta/Blinkql/wiki/P-11-Canvas-Grid) drew rows 10–20% faster but didn't fix the slow scrolling it was built for, and it made the grid less accessible. The [multithreaded engine](https://github.com/Karthik-beta/Blinkql/wiki/P-08-Multithreaded-Engine) halved some queries but crashed on others. Neither shipped.
+
+**The hard parts:**
+
+- **Several tabs, one storage.** [Each window keeps its own work](https://github.com/Karthik-beta/Blinkql/wiki/Architecture-Decision-Records#adr-014-each-browser-tab-keeps-its-own-query-tabs), and [clearing your data](src/lib/device-storage.ts) coordinates every open tab.
+- **Queries from strangers.** Before a shared query first runs, [DuckDB parses it without running it](https://github.com/Karthik-beta/Blinkql/wiki/Architecture-Decision-Records#adr-012-ask-before-running-a-shared-query-that-reads-beyond-the-loaded-tables), and Blinkql asks first if it does more than read your loaded tables.
+
+Code changes are tested in Chromium, Firefox and WebKit, and checked against size and speed limits. All 13 experiments, with methods and raw results, are in [Performance & Benchmarks](https://github.com/Karthik-beta/Blinkql/wiki/Performance-and-Benchmarks), and what's next is in the [version 3 roadmap](https://github.com/Karthik-beta/Blinkql/wiki/Roadmap-V3).
+
 ## Privacy
 
 Your files are read by your browser and never leave your device. Blinkql has no backend and no accounts, and it collects nothing about your files, queries or results. A share link holds the query text and chart settings, never data; if your SQL contains literal values, such as an employee ID in a `WHERE` clause, those values are part of the link, and Blinkql points them out before you share. Read more in [Privacy & Security](https://github.com/Karthik-beta/Blinkql/wiki/Privacy-and-Security).
