@@ -61,17 +61,24 @@ function tables(page: Page) {
   return page.getByRole("tree", { name: "Tables" }).getByRole("treeitem");
 }
 
+/**
+ * The stored datasets' manifest, or "" before there is one. Read under the lock the workbench
+ * writes it under: a write replaces the file, and reading the replaced one fails.
+ */
 function storedManifest(page: Page): Promise<string> {
-  return page.evaluate(async () => {
-    const root = await navigator.storage.getDirectory();
-    try {
-      const datasets = await root.getDirectoryHandle("datasets");
-      return (await (await datasets.getFileHandle("manifest.json")).getFile()).text();
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "NotFoundError") return "";
-      throw error;
-    }
-  });
+  return page.evaluate(() =>
+    navigator.locks.request("blinkql-datasets", async () => {
+      const root = await navigator.storage.getDirectory();
+      try {
+        const datasets = await root.getDirectoryHandle("datasets");
+        const file = await (await datasets.getFileHandle("manifest.json")).getFile();
+        return await file.text();
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "NotFoundError") return "";
+        throw error;
+      }
+    }),
+  );
 }
 
 async function runSql(page: Page, sql: string) {

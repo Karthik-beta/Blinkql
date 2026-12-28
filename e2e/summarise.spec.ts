@@ -79,6 +79,7 @@ test.describe("Summarise without SQL", () => {
       timeout: QUERY_TIMEOUT,
     });
     await dialog.getByRole("radio", { name: "All rows from either" }).check();
+    await animationsFinished(page);
     const scan = await makeAxeBuilder().include('[role="dialog"]').analyze();
     expect(scan.violations).toEqual([]);
 
@@ -113,6 +114,7 @@ test.describe("Summarise without SQL", () => {
       "0 rows only in the first, 0 rows only in the second, 1 row changed.",
       { timeout: QUERY_TIMEOUT },
     );
+    await animationsFinished(page);
     const scan = await makeAxeBuilder().include('[role="dialog"]').analyze();
     expect(scan.violations).toEqual([]);
 

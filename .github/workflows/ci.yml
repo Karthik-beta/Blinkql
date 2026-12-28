@@ -1,11 +1,18 @@
 # Checks pull requests, pushes to main, and manually selected release commits.
 #
+#   plan            which jobs may be skipped, then a quick typecheck and Biome
 #   checks          typecheck, Biome, unit tests and coverage, production build
 #   e2e (browser)   Playwright on Chromium, Firefox and WebKit, in four shards each
 #   size            initial JavaScript of each page against its budget (.size-limit.ts)
 #   lighthouse      LCP and CLS of / and /app/ (lighthouserc.json)
 #   bench-smoke     a short benchmark run against generous ceilings
 #                   (bench/smoke-thresholds.json)
+#   ci-ok           passes only if every other job did (scripts/ci-ok.ts)
+#
+# The browser tests start once plan passes, and fail at once if it doesn't, so a
+# type error doesn't use 12 runners. For a pull request from a fork they run
+# either way, so a newcomer sees every result in one go. The checks job repeats
+# the typecheck and Biome, because plan isn't a required check.
 #
 # A pull request that touches only files that can't affect the app, such as the
 # README, runs just the licence check and Biome: every job starts, reads the diff
@@ -13,8 +20,9 @@
 # never skipped, because GitHub counts a skipped required check as passed. Pushes
 # to main always run everything, since production deploys depend on them.
 #
-# The job names, except those of e2e shards 2 to 4, are the required status checks
-# in the `main` ruleset, so renaming a job means updating the ruleset too.
+# The job names, except plan, ci-ok and those of e2e shards 2 to 4, are the required
+# status checks in the `main` ruleset, so renaming a job means updating the
+# ruleset too.
 # Production deploys wait for this workflow to pass on main (see deploy.yml).
 
 name: CI
@@ -44,6 +52,42 @@ env:
   LEFTHOOK: 0
 
 jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      # The jobs that ci-ok lets be skipped, separated by spaces.
+      skip: ${{ !inputs.compare_baseline && 'bench-comparison' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check what changed
+        id: scope
+        run: node scripts/change-scope.ts
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        if: steps.scope.outputs.trivial != 'true'
+        run: pnpm typecheck
+
+      - name: Lint and format (Biome)
+        if: ${{ !cancelled() }}
+        run: pnpm exec biome ci
+
   checks:
     name: checks
     runs-on: ubuntu-latest
@@ -114,6 +158,10 @@ jobs:
   # three have (its last step). The rest are named "e2e (browser) 2/4" and so on.
   e2e:
     name: e2e (${{ matrix.browser }})${{ matrix.shard > 1 && format(' {0}/4', matrix.shard) || '' }}
+    needs: plan
+    # Starts even when plan failed, and then fails in its first step: GitHub would
+    # count a skipped required check as passed.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     # The first shard may wait for others that are still queueing for a runner.
     timeout-minutes: ${{ matrix.shard == 1 && 60 || 15 }}
@@ -126,6 +174,14 @@ jobs:
         browser: [chromium, firefox, webkit]
         shard: [1, 2, 3, 4]
     steps:
+      - name: Stop if the plan job didn't pass
+        if: >-
+          needs.plan.result != 'success' && !(github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name != github.repository)
+        run: |
+          echo "::error::The browser tests didn't run, because the plan job didn't pass. Fix that first."
+          exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
@@ -482,3 +538,25 @@ jobs:
           path: results/
           if-no-files-found: error
           retention-days: 14
+
+  # Runs even when another job failed or was cancelled, because a skipped ci-ok
+  # would count as passed.
+  ci-ok:
+    name: ci-ok
+    needs: [plan, checks, e2e, size, lighthouse, bench-smoke, bench-comparison]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Require every job to have passed or been skipped as planned
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci-ok.ts

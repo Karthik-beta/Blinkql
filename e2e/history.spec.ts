@@ -14,28 +14,33 @@ async function openWorkbench(page: Page) {
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
 }
 
+type StoredQuery = { name: string; sql: string };
+
 /**
- * The names of the saved queries in the browser's IndexedDB, which a reload reads back. The list
+ * The past runs or saved queries in the browser's IndexedDB, which a reload reads back. The list
  * on screen changes before they're written, and a reload aborts a write that hasn't finished.
  */
-function storedNames(page: Page): Promise<string[]> {
+function stored(page: Page, store: "history" | "saved"): Promise<StoredQuery[]> {
   return page.evaluate(
-    () =>
-      new Promise<string[]>((resolve, reject) => {
+    (store) =>
+      new Promise<StoredQuery[]>((resolve, reject) => {
         const open = indexedDB.open("blinkql");
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
           const db = open.result;
-          const request = db.transaction("saved").objectStore("saved").getAll();
+          const request = db.transaction(store).objectStore(store).getAll();
           request.onsuccess = () => {
             db.close();
-            resolve(request.result.map(({ name }: { name: string }) => name));
+            resolve(request.result);
           };
           request.onerror = () => reject(request.error);
         };
       }),
+    store,
   );
 }
+
+const storedNames = async (page: Page) => (await stored(page, "saved")).map(({ name }) => name);
 
 async function run(page: Page, sql: string) {
   await editor(page).click();
@@ -51,6 +56,9 @@ test.describe("query history and saved queries", () => {
     await expect(summary(page)).toHaveText(/^3 rows in /);
     await run(page, "SELECT * FROM range(5)");
     await expect(summary(page)).toHaveText(/^5 rows in /);
+    await expect
+      .poll(async () => (await stored(page, "history")).map(({ sql }) => sql).sort())
+      .toEqual(["SELECT * FROM range(3)", "SELECT * FROM range(5)"]);
 
     await openWorkbench(page);
     await expect(history(page).getByRole("listitem")).toHaveCount(2);

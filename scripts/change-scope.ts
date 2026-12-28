@@ -11,7 +11,6 @@ import { appendFileSync } from "node:fs";
  * pull requests always run everything. The deploy workflow's `paths-ignore` repeats this list.
  */
 export const TRIVIAL_PATHS = [
-  ".coderabbit.yaml",
   ".editorconfig",
   ".github/ISSUE_TEMPLATE/**",
   ".github/pull_request_template.md",

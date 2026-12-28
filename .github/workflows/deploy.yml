@@ -20,7 +20,6 @@ on:
   pull_request:
     # Changes that can't affect the app, kept in step with scripts/change-scope.ts by its test.
     paths-ignore:
-      - ".coderabbit.yaml"
       - ".editorconfig"
       - ".github/ISSUE_TEMPLATE/**"
       - ".github/pull_request_template.md"
