@@ -2,11 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { problems } from "./ci-ok.ts";
 
-// The `needs` context as GitHub fills it in: a matrix job has one result for all its jobs, and a
-// job without outputs has an empty object.
+// The `needs` context as GitHub fills it in: a matrix job has one result for all its jobs.
 const passed = { result: "success", outputs: {} };
 const run = (changes: Parameters<typeof problems>[0] = {}) => ({
-  plan: { result: "success", outputs: { skip: "bench-comparison" } },
   checks: passed,
   e2e: passed,
   size: passed,
@@ -18,47 +16,24 @@ const run = (changes: Parameters<typeof problems>[0] = {}) => ({
 
 describe("problems", () => {
   it("finds none when every job passed or was skipped as planned", () => {
-    expect(problems(run())).toEqual([]);
+    expect(problems(run(), ["bench-comparison"])).toEqual([]);
   });
 
-  it.each(["failure", "cancelled"])("reports a job that ended as %s", (result) => {
-    expect(problems(run({ e2e: { result, outputs: {} } }))).toEqual([`e2e: ${result}`]);
+  it.each(["failure", "cancelled", "skipped"])("reports a job that ended as %s", (result) => {
+    expect(problems(run({ e2e: { result } }), ["bench-comparison"])).toEqual([`e2e: ${result}`]);
   });
 
-  it("reports a failed job even if the plan let it be skipped", () => {
-    expect(problems(run({ "bench-comparison": { result: "failure", outputs: {} } }))).toEqual([
-      "bench-comparison: failure",
-    ]);
+  it("reports a failed job even if it could be skipped", () => {
+    const needs = run({ "bench-comparison": { result: "failure" } });
+    expect(problems(needs, ["bench-comparison"])).toEqual(["bench-comparison: failure"]);
   });
 
-  it("reports a skipped job the plan didn't name", () => {
-    expect(problems(run({ e2e: { result: "skipped", outputs: {} } }))).toEqual([
-      "e2e was skipped, but the plan didn't say so",
-    ]);
+  it("reports a skipped job that wasn't planned", () => {
+    expect(problems(run(), [""])).toEqual(["bench-comparison: skipped"]);
   });
 
-  it.each(["failure", "cancelled", "skipped"])(
-    "accepts no skips from a plan that ended as %s",
-    (result) => {
-      const plan = { result, outputs: { skip: "bench-comparison" } };
-      const found = problems(run({ plan }));
-      expect(found).toHaveLength(2);
-      expect(found[0]).toContain("plan");
-      expect(found[1]).toContain("bench-comparison was skipped");
-    },
-  );
-
-  it.each<Record<string, string>>([{ skip: "" }, {}])(
-    "accepts no skips when the plan named none: %o",
-    (outputs) => {
-      expect(problems(run({ plan: { result: "success", outputs } }))).toEqual([
-        "bench-comparison was skipped, but the plan didn't say so",
-      ]);
-    },
-  );
-
-  it("reports a missing plan", () => {
-    expect(problems({ checks: passed })).toEqual(["The plan job is missing"]);
+  it("reports missing results", () => {
+    expect(problems({}, [])).toEqual(["There are no results"]);
   });
 });
 
