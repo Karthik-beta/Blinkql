@@ -9,7 +9,8 @@
 #   bench-smoke     a short benchmark run against generous ceilings
 #                   (bench/smoke-thresholds.json)
 #   ci-ok           passes only if every other job did its work and passed, or needn't
-#                   do it (scripts/ci-ok.ts)
+#                   do it (scripts/ci-ok.ts), and otherwise reports what failed
+#                   (scripts/ci-report.ts)
 #
 # In a pull request no job waits for another before ci-ok, because each one queues
 # for a runner, which can take minutes. plan is skipped there, which takes no runner.
@@ -554,6 +555,8 @@ jobs:
       # To look up earlier runs, and the pull request they were for.
       actions: read
       pull-requests: read
+      # To read what the failed jobs reported.
+      checks: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -570,3 +573,27 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           COMPARE: ${{ inputs.compare_baseline }}
         run: node scripts/ci-ok.ts
+
+      # What failed, for people and agents: a summary and report.json. The step above has already
+      # decided, so nothing here can change the result. A fork's run has the same read-only token,
+      # so its report is the same.
+      - name: Report what failed
+        if: failure()
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci-report.ts
+
+      - name: Upload the report
+        if: failure()
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report
+          path: report.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
