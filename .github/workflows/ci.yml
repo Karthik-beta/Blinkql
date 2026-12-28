@@ -58,7 +58,8 @@ jobs:
       - name: List the jobs that may be skipped
         env:
           SKIP: ${{ !inputs.compare_baseline && 'bench-comparison' || '' }}
-        run: echo "May be skipped: ${SKIP:-none}"
+        run: |
+          echo "May be skipped: ${SKIP:-none}"
 
   checks:
     name: checks
