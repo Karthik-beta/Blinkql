@@ -1,6 +1,8 @@
 // Lets other parts of the workbench, such as the schema browser or the query history, type into
 // the SQL editor, read what's in it and move the keyboard focus to it.
 
+import { showQuery } from "@/features/notebook/view";
+
 type Inserter = (text: string) => void;
 
 /** The editor's whole text, to read and to replace. */
@@ -21,6 +23,7 @@ export function setEditorInserter(next: Inserter | null): void {
 
 /** Inserts `text` at the editor's cursor, replacing the selection; without an editor, appends it. */
 export function insertIntoEditor(text: string): void {
+  showQuery();
   if (inserter) inserter(text);
   else pending += text;
 }
@@ -41,6 +44,7 @@ export function editorContents(): string {
 
 /** Replaces everything in the editor, or what's waiting for one, with `text`. */
 export function replaceEditorContents(text: string): void {
+  showQuery();
   if (contents) contents.replace(text);
   else pending = text;
 }

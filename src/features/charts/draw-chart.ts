@@ -11,7 +11,8 @@ import {
 } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { afterNextPaint, measureSince, measures } from "@/lib/user-timing";
-import type { ChartData } from "./ChartPanel";
+import type { ChartData } from "./chart-data";
+import type { ChartPicture } from "./chart-settings";
 
 use([BarChart, LineChart, ScatterChart, GridComponent, TooltipComponent, CanvasRenderer]);
 
@@ -134,20 +135,28 @@ export function chartPng(container: HTMLElement, theme?: Theme): string | undefi
   const shown = getInstanceByDom(container);
   const data = drawn.get(container);
   if (!shown || !data) return undefined;
-  const colours = readColours(theme);
-  const png = (chart: EChartsType) =>
-    chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: colours.background });
-  if (!theme) return png(shown);
+  if (!theme) return toPng(shown, readColours());
   // Drawn again off screen, so the chart on screen keeps the page's colours.
-  const copy = init(document.createElement("div"), null, {
-    renderer: "canvas",
-    width: shown.getWidth(),
-    height: shown.getHeight(),
-  });
-  copy.setOption(option(data, colours));
-  const url = png(copy);
-  copy.dispose();
+  return pngOffScreen(data, theme, shown.getWidth(), shown.getHeight());
+}
+
+function pngOffScreen(data: ChartData, theme: Theme, width: number, height: number): string {
+  const colours = readColours(theme);
+  const chart = init(document.createElement("div"), null, { renderer: "canvas", width, height });
+  chart.setOption(option(data, colours));
+  const url = toPng(chart, colours);
+  chart.dispose();
   return url;
+}
+
+function toPng(chart: EChartsType, { background }: Colours): string {
+  return chart.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: background });
+}
+
+/** `data` as a picture for a report, whether or not it's on screen. */
+export function chartPicture(data: ChartData): ChartPicture {
+  const draw = (theme: Theme) => pngOffScreen(data, theme, 960, 360);
+  return { light: draw("light"), dark: draw("dark"), description: data.label };
 }
 
 /** Draws `data` in `container`, redrawing it as it resizes and the theme changes. Returns a cleanup. */

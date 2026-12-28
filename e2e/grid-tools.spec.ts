@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { animationsFinished, expect, test } from "./fixtures";
 
 // Loading the engine means fetching and compiling ~35 MB of WebAssembly.
 const ENGINE_TIMEOUT = 60_000;
@@ -122,6 +122,35 @@ test.describe("Sorting, filtering and searching results", () => {
       "2026-01-18",
     ]);
     await expect(days.getByRole("table", { name: "Histogram of day" })).toBeAttached();
+  });
+
+  test("cleans up a column with steps added to the SQL", async ({ page, makeAxeBuilder }) => {
+    await runSql(page, "SELECT * FROM (VALUES (' Ann ', '5'), ('Bob', 'n/a')) AS t(name, qty)");
+    await expect(grid(page)).toHaveAttribute("aria-rowcount", "3");
+    const editor = page.getByRole("textbox", { name: "SQL editor" });
+
+    await header(page, "name").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Clean up…" }).click();
+    const name = page.getByRole("dialog", { name: "Clean up name" });
+    await expect(name.getByRole("status")).toHaveText("1 of 2 rows will change.");
+    await animationsFinished(page);
+    const scan = await makeAxeBuilder().include('[role="dialog"]').analyze();
+    expect(scan.violations).toEqual([]);
+    await name.getByRole("button", { name: "Add step" }).click();
+    await expect(name).toBeHidden();
+    await expect(editor).toContainText("-- Trim spaces: name");
+    await expect(firstRow(page)).toHaveText(/^Ann5$/);
+
+    await header(page, "qty").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Clean up…" }).click();
+    const qty = page.getByRole("dialog", { name: "Clean up qty" });
+    await qty.getByLabel("What to do").selectOption("type");
+    await expect(qty.getByRole("status")).toHaveText(
+      "1 of 2 rows can't be converted and will become NULL, such as “n/a”.",
+    );
+    await qty.getByRole("button", { name: "Add step" }).click();
+    await expect(editor).toContainText("SELECT * FROM step_2");
+    await expect(grid(page).getByRole("row").nth(2)).toHaveText(/^BobNULL$/);
   });
 
   test("sorts two million rows without blocking the page", async ({

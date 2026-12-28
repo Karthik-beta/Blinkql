@@ -2,7 +2,14 @@
 // any of these is used.
 import { getCatalog } from "@/features/catalog/catalog";
 import { nameKey } from "@/features/catalog/formats";
-import { addTabs, getTabs, mentionedTables, setWorkbookTables } from "@/features/editor/tabs";
+import {
+  addTabs,
+  getTabs,
+  mentionedTables,
+  setNotebook,
+  setWorkbookTables,
+} from "@/features/editor/tabs";
+import { showNotebook } from "@/features/notebook/view";
 import { downloadBlob, exportFileName } from "@/features/results/export";
 import { fromBase64url, pageAddress, toBase64url } from "@/features/share/share-link";
 import { needsMatching } from "./rerun";
@@ -53,16 +60,17 @@ function savedTables(): WorkbookTable[] {
   return [...kept, ...mentionedTables(loaded, getTabs().tabs)];
 }
 
-/** Every tab that has SQL in it, as the text of a workbook. Throws if it couldn't be opened. */
+/** Every tab that has SQL or text in it, as a workbook file. Throws if it couldn't be opened. */
 function workbookText(): string {
-  const queries = getTabs()
-    .tabs.filter(({ sql }) => sql.trim())
-    .map(({ name, sql, params, chart }) => {
-      if (chart?.sql !== sql.trim()) return { name, sql, params };
+  const { tabs, title, intro } = getTabs();
+  const queries = tabs
+    .filter(({ sql, text }) => sql.trim() || text?.trim())
+    .map(({ name, sql, params, chart, text }) => {
+      if (chart?.sql !== sql.trim()) return { name, sql, params, text };
       const { sql: _drawnFrom, ...settings } = chart;
-      return { name, sql, params, chart: settings };
+      return { name, sql, params, text, chart: settings };
     });
-  const text = serializeWorkbook({ tables: savedTables(), queries });
+  const text = serializeWorkbook({ title, intro, tables: savedTables(), queries });
   // A workbook that couldn't be opened again would lose the user's work.
   parseWorkbook(text);
   return text;
@@ -110,14 +118,21 @@ export function openWorkbookLink(hash: string): Opened {
 }
 
 function openText(text: string): Opened {
-  const { tables, queries } = parseWorkbook(text);
+  const { title, intro, tables, queries } = parseWorkbook(text);
+  const open = getTabs();
+  const isUntitled = !open.title && !open.intro;
+  // The open notebook keeps its title and introduction, so the workbook's go with its first query.
+  const moved = isUntitled ? [] : [title, intro];
   addTabs(
-    queries.map(({ chart, ...query }) => ({
+    queries.map(({ chart, ...query }, i) => ({
       ...query,
-      shared: query.sql,
+      ...(i === 0 && { text: [...moved, query.text].filter(Boolean).join("\n\n") }),
+      ...(query.sql.trim() && { shared: query.sql }),
       ...(chart && { chart: { sql: query.sql.trim(), ...chart }, opensInChart: true }),
     })),
   );
+  if (isUntitled) setNotebook({ title, intro });
+  if (title || intro || queries.some((query) => query.text)) showNotebook();
   const mentioned = mentionedTables(tables, getTabs().tabs);
   setWorkbookTables(combined([...openedTables(), ...mentioned]));
   return { count: queries.length, unmatched: needsMatching(mentioned, getCatalog()) };

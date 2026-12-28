@@ -5,9 +5,11 @@ import {
   activeTab,
   addTab,
   addTabs,
+  getTabs,
   loadTabs,
   resetTabs,
   saveNow,
+  selectTab,
   updateTab,
 } from "@/features/editor/tabs";
 import { rememberSharedSql, runUnlessDeclined } from "./shared-sql";
@@ -37,7 +39,7 @@ describe("runUnlessDeclined", () => {
 
   it("runs the user's own query straight away, with its parameters filled in", () => {
     runUnlessDeclined("SELECT * FROM t WHERE a = $a", { a: "x" }, run);
-    expect(run).toHaveBeenCalledWith("SELECT * FROM t WHERE a = 'x'");
+    expect(run).toHaveBeenCalledWith({ sql: "SELECT * FROM t WHERE a = 'x'", earlier: [] });
     expect(engine.query).not.toHaveBeenCalled();
   });
 
@@ -127,6 +129,27 @@ describe("runUnlessDeclined", () => {
     runUnlessDeclined(formatted, {}, run);
     await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
     runUnlessDeclined(formatted, {}, run);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks for a query that reads an earlier shared one, until it's agreed to", async () => {
+    const shared = "SELECT * FROM read_csv($url)";
+    addTabs([
+      { name: "Totals", sql: shared, params: { url: "https://a.example/" }, shared },
+      { name: "Mine", sql: "SELECT * FROM Totals", params: {} },
+    ]);
+    selectTab(getTabs().tabs.at(-1)?.id ?? "");
+    parsesAs(UNSAFE);
+    runUnlessDeclined("SELECT * FROM Totals", {}, run);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(engine.query).toHaveBeenCalledWith(expect.stringContaining("https://a.example/"));
+    expect(run).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    runUnlessDeclined("SELECT * FROM Totals", {}, run);
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+    runUnlessDeclined("SELECT * FROM Totals", {}, run);
     expect(run).toHaveBeenCalledTimes(2);
     expect(confirm).toHaveBeenCalledTimes(2);
   });

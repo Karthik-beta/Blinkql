@@ -29,6 +29,7 @@ import { FileDropOverlay } from "@/features/catalog/FileDropOverlay";
 import { getChartPreset, subscribeToChartPreset } from "@/features/charts/chart-preset";
 import { CommandPalette } from "@/features/commands/CommandPalette";
 import type { Command } from "@/features/commands/command";
+import { CompareDialog } from "@/features/compare/CompareDialog";
 import { QueryPanel, type QueryPanelHandle } from "@/features/editor/QueryPanel";
 import {
   formatShortcut,
@@ -36,6 +37,7 @@ import {
   previousTabShortcut,
   runShortcut,
 } from "@/features/editor/shortcut";
+import { TabSaveNotice } from "@/features/editor/TabSaveNotice";
 import {
   activeTab,
   addTab,
@@ -46,13 +48,15 @@ import {
 } from "@/features/editor/tabs";
 import { HistoryPanel } from "@/features/history/HistoryPanel";
 import { startHistory } from "@/features/history/history";
+import { getView, showNotebook, showQuery, subscribeToView } from "@/features/notebook/view";
 import { ExportButtons, type ExportHandle, exportFormats } from "@/features/results/ExportButtons";
 import { GridBar } from "@/features/results/GridBar";
 import { cancelQuery, getQueryRun, subscribeToQueryRun } from "@/features/results/query-run";
 import { ResultsTable } from "@/features/results/ResultsTable";
 import { samples } from "@/features/samples/samples";
 import { ShareDialog, type ShareHandle } from "@/features/share/ShareDialog";
-import { CombineDialog, type CombineHandle } from "@/features/summarise/CombineDialog";
+import { CombineDialog } from "@/features/summarise/CombineDialog";
+import type { FormDialogHandle } from "@/features/summarise/FormDialog";
 import { SummariseDialog, type SummariseHandle } from "@/features/summarise/SummariseDialog";
 import { TemplatesDialog, type TemplatesHandle } from "@/features/templates/TemplatesDialog";
 import { Tour, TourInvite } from "@/features/tour/Tour";
@@ -74,6 +78,10 @@ import { UpdatePrompt } from "./UpdatePrompt";
 // The chart panel loads when it's first shown; many sessions only use the table.
 const ChartPanel = lazy(() =>
   import("@/features/charts/ChartPanel").then(({ ChartPanel }) => ({ default: ChartPanel })),
+);
+
+const NotebookView = lazy(() =>
+  import("./on-demand").then(({ NotebookView }) => ({ default: NotebookView })),
 );
 
 // Below Tailwind's lg breakpoint the sidebar no longer fits beside the workspace, so it becomes a
@@ -107,7 +115,8 @@ type Handles = {
   exportButtons: RefObject<ExportHandle | null>;
   share: RefObject<ShareHandle | null>;
   summarise: RefObject<SummariseHandle | null>;
-  combine: RefObject<CombineHandle | null>;
+  combine: RefObject<FormDialogHandle | null>;
+  compare: RefObject<FormDialogHandle | null>;
 };
 
 /**
@@ -116,7 +125,16 @@ type Handles = {
  * the palette, not the whole workbench.
  */
 function Commands({
-  handles: { queryPanel, catalogPanel, templates, exportButtons, share, summarise, combine },
+  handles: {
+    queryPanel,
+    catalogPanel,
+    templates,
+    exportButtons,
+    share,
+    summarise,
+    combine,
+    compare,
+  },
   onShowChart,
   onClearDeviceData,
   onRerun,
@@ -199,6 +217,17 @@ function Commands({
       disabled: tabs.length === 1,
       run: () => moveTab(-1),
     },
+    { id: "notebook", label: "Show notebook", run: showNotebook },
+    { id: "query-view", label: "Show query view", run: showQuery },
+    {
+      id: "run-notebook",
+      label: "Run the whole notebook",
+      disabled: !tabs.some(({ sql }) => sql.trim()),
+      run: () => {
+        showNotebook();
+        void import("./on-demand").then(({ runNotebook }) => runNotebook());
+      },
+    },
     { id: "table", label: "Show table", run: () => onShowChart(false) },
     { id: "chart", label: "Show chart", run: () => onShowChart(true) },
     ...exportFormats.map(({ format, label }) => ({
@@ -222,7 +251,7 @@ function Commands({
     {
       id: "save-workbook",
       label: "Save workbook",
-      disabled: !tabs.some(({ sql }) => sql.trim()),
+      disabled: !tabs.some(({ sql, text }) => sql.trim() || text?.trim()),
       run: () => void saveWorkbook(),
     },
     {
@@ -239,6 +268,7 @@ function Commands({
     { id: "templates", label: "Browse templates", run: () => templates.current?.open() },
     { id: "summarise", label: "Group and summarise", run: () => summarise.current?.open() },
     { id: "combine", label: "Combine tables", run: () => combine.current?.open() },
+    { id: "compare", label: "Compare tables", run: () => compare.current?.open() },
     { id: "import", label: "Import files", run: () => catalogPanel.current?.importFiles() },
     { id: "paste", label: "Paste table", run: () => void pasteTable() },
     ...samples.map(({ name, title }) => ({
@@ -292,6 +322,7 @@ export function App() {
   const engine = useSyncExternalStore(subscribeToEngineStatus, getEngineStatus);
   const [engineSettled, setEngineSettled] = useState(false);
   const [showChart, setShowChart] = useState(false);
+  const isNotebook = useSyncExternalStore(subscribeToView, getView) === "notebook";
   const chartPreset = useSyncExternalStore(subscribeToChartPreset, getChartPreset);
   // Not useSyncExternalStore: it reads the width in every render, so one that comes before the
   // change event would remove the focused control before the focus is noted.
@@ -342,14 +373,17 @@ export function App() {
     share: useRef(null),
     summarise: useRef(null),
     combine: useRef(null),
+    compare: useRef(null),
   };
 
-  // A query started from the sheet, such as Show rows or a history entry, closes it, so the
-  // results it's about to show aren't hidden behind it.
+  // A query started from the sheet, such as Show rows or a history entry, closes it and the
+  // notebook, so the results it's about to show aren't hidden behind them.
   useEffect(
     () =>
       subscribeToQueryRun(() => {
-        if (getQueryRun().state === "running") setSidebarOpen(false);
+        if (getQueryRun().state !== "running") return;
+        setSidebarOpen(false);
+        showQuery();
       }),
     [],
   );
@@ -436,13 +470,17 @@ export function App() {
         <div className="ml-auto flex gap-2">
           <Commands
             handles={handles}
-            onShowChart={setShowChart}
+            onShowChart={(show) => {
+              setShowChart(show);
+              showQuery();
+            }}
             onClearDeviceData={openClearDataDialog}
             onRerun={openRerunDialog}
             disabled={clearDataOpen}
           />
           <SummariseDialog ref={handles.summarise} />
           <CombineDialog ref={handles.combine} />
+          <CompareDialog ref={handles.compare} />
           <TemplatesDialog ref={handles.templates} />
         </div>
       </header>
@@ -472,49 +510,78 @@ export function App() {
           tabIndex={-1}
           className="flex min-w-0 flex-1 flex-col outline-none"
         >
-          <QueryPanel ref={handles.queryPanel} onRestart={() => void restart()} />
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-1">
-            <fieldset aria-label="Results view" className="flex gap-1">
+          <div className="flex shrink-0 items-center border-b bg-chrome px-3 py-1">
+            <fieldset aria-label="View" className="flex gap-1">
               <Button
-                variant={showChart ? "ghost" : "secondary"}
+                variant={isNotebook ? "ghost" : "secondary"}
                 size="sm"
-                aria-pressed={!showChart}
-                onClick={() => setShowChart(false)}
+                aria-pressed={!isNotebook}
+                onClick={showQuery}
               >
-                Table
+                Query
               </Button>
               <Button
-                variant={showChart ? "secondary" : "ghost"}
+                variant={isNotebook ? "secondary" : "ghost"}
                 size="sm"
-                aria-pressed={showChart}
-                onClick={() => setShowChart(true)}
+                aria-pressed={isNotebook}
+                onClick={showNotebook}
               >
-                Chart
+                Notebook
               </Button>
             </fieldset>
-            {/* Wraps below the view buttons as a whole when the bar is too narrow for both. */}
-            <div className="ml-auto flex min-w-0 items-center gap-3">
-              <ExportButtons ref={handles.exportButtons} />
-              <ShareDialog ref={handles.share} />
-            </div>
           </div>
-          {/* The table stays mounted under the chart, so it keeps its scroll and selection. */}
-          <div hidden={showChart} className="relative flex min-h-0 flex-1 flex-col">
-            <GridBar />
-            {/* Reports each render of the results to the benchmark in profiling builds. */}
-            <Profiler id="results" onRender={recordCommit}>
-              <ResultsTable />
-            </Profiler>
-            <TourInvite />
-          </div>
-          {showChart && (
-            // Fills the chart's space while it loads, so the bars around it don't move.
-            <Suspense fallback={<div className="min-h-0 flex-1 border-t" />}>
-              <ChartPanel />
+          {isNotebook && (
+            <Suspense fallback={<div className="min-h-0 flex-1" />}>
+              <NotebookView />
             </Suspense>
           )}
+          {/* Stays mounted under the notebook, so the editor keeps its undo history. */}
+          <div hidden={isNotebook} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <QueryPanel ref={handles.queryPanel} onRestart={() => void restart()} />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-1">
+              <fieldset aria-label="Results view" className="flex gap-1">
+                <Button
+                  variant={showChart ? "ghost" : "secondary"}
+                  size="sm"
+                  aria-pressed={!showChart}
+                  onClick={() => setShowChart(false)}
+                >
+                  Table
+                </Button>
+                <Button
+                  variant={showChart ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={showChart}
+                  onClick={() => setShowChart(true)}
+                >
+                  Chart
+                </Button>
+              </fieldset>
+              {/* Wraps below the view buttons as a whole when the bar is too narrow for both. */}
+              <div className="ml-auto flex min-w-0 items-center gap-3">
+                <ExportButtons ref={handles.exportButtons} />
+                <ShareDialog ref={handles.share} />
+              </div>
+            </div>
+            {/* The table stays mounted under the chart, so it keeps its scroll and selection. */}
+            <div hidden={showChart} className="relative flex min-h-0 flex-1 flex-col">
+              <GridBar />
+              {/* Reports each render of the results to the benchmark in profiling builds. */}
+              <Profiler id="results" onRender={recordCommit}>
+                <ResultsTable />
+              </Profiler>
+              <TourInvite />
+            </div>
+            {showChart && (
+              // Fills the chart's space while it loads, so the bars around it don't move.
+              <Suspense fallback={<div className="min-h-0 flex-1 border-t" />}>
+                <ChartPanel />
+              </Suspense>
+            )}
+          </div>
         </main>
       </div>
+      <TabSaveNotice />
       <WorkbookNotice onRerun={openRerunDialog} />
       <footer className="flex h-7 shrink-0 items-center gap-2 border-t bg-chrome px-4 pointer-coarse:h-auto pointer-coarse:min-h-7 pointer-coarse:flex-wrap pointer-coarse:py-0.5">
         <p

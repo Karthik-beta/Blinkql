@@ -10,7 +10,7 @@ Closes #
 
 - [ ] None
 - [ ] Used: <!-- which tool, and for what, e.g. "drafted the tests", "explained the Arrow API" -->
-- [ ] I've read every line of this change, understand it, and ran the tests myself
+- [ ] I've read every line of this change, understand it, and checked that it works
 
 ## Type of change
 

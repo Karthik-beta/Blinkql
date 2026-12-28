@@ -1,5 +1,37 @@
 # Changelog
 
+## [2.1.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v2.0.0...blinkql-v2.1.0) (2026-12-27)
+
+
+### Features
+
+* add new vs returning customers by month ([#334](https://github.com/Karthik-beta/Blinkql/issues/334)) ([d187577](https://github.com/Karthik-beta/Blinkql/commit/d187577c6c8fded832d77385c133c28ac40f521d)), refs [#320](https://github.com/Karthik-beta/Blinkql/issues/320)
+
+
+### Bug fixes
+
+* **results:** show a result's first rows up to a frame sooner ([#348](https://github.com/Karthik-beta/Blinkql/issues/348)) ([a8748b1](https://github.com/Karthik-beta/Blinkql/commit/a8748b126f5685cd2f2632c9e3e974907e5220e2))
+
+## [2.0.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.10.0...blinkql-v2.0.0) (2026-12-27)
+
+
+### Features
+
+* **results:** clean up columns and compare two tables or results ([#342](https://github.com/Karthik-beta/Blinkql/issues/342)) ([827bdb9](https://github.com/Karthik-beta/Blinkql/commit/827bdb96f020e2f845d2f579965a8396b9fc8cd3))
+
+## [1.10.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.9.0...blinkql-v1.10.0) (2026-12-27)
+
+
+### Features
+
+* **editor:** read an earlier query tab's result by its name ([#340](https://github.com/Karthik-beta/Blinkql/issues/340)) ([44077d7](https://github.com/Karthik-beta/Blinkql/commit/44077d745e0a65c2e75ff87af2036f097e4c4690))
+* **notebook:** show every query on one page, run them in order and export a report ([#346](https://github.com/Karthik-beta/Blinkql/issues/346)) ([0d25730](https://github.com/Karthik-beta/Blinkql/commit/0d257301d0a20d5914dc4506da322a2e60844836))
+
+
+### Bug fixes
+
+* **editor:** warn when the query tabs can't be saved ([#339](https://github.com/Karthik-beta/Blinkql/issues/339)) ([52ead4a](https://github.com/Karthik-beta/Blinkql/commit/52ead4a946674ce15212771a3dbb408db4612e7c))
+
 ## [1.9.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.3...blinkql-v1.9.0) (2026-12-25)
 
 

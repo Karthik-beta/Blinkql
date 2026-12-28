@@ -1,9 +1,11 @@
-@import "tailwindcss";
+@import "tailwindcss" source("./"); /* else Tailwind reads the whole repository, READMEs included */
 @import "tw-animate-css";
 @import "shadcn/tailwind.css"; /* data-open, data-checked… variants the Base UI components use */
 @import "@fontsource-variable/atkinson-hyperlegible-next";
 @import "@fontsource-variable/atkinson-hyperlegible-mono";
 @import "./styles/tokens.css";
+
+@source "../app/index.html";
 
 @media (pointer: coarse) {
   /* The results grid manages its own row and column sizes. */

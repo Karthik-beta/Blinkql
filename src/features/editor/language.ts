@@ -6,6 +6,7 @@ import { ensureSyntaxTree, LanguageSupport, syntaxTree } from "@codemirror/langu
 import type { EditorState } from "@codemirror/state";
 import { type Catalog, getCatalog } from "@/features/catalog/catalog";
 import { functions, keywords, signatures, types } from "./duckdb-words";
+import { getTabs } from "./tabs";
 
 /** The generated lists are wrapped over several lines; lang-sql wants single spaces. */
 const words = (list: string) => list.trim().split(/\s+/).join(" ");
@@ -33,11 +34,25 @@ const completeWords = keywordCompletionSource(DuckDBDialect, false, (label, type
   return signature ? { label, type: "function", detail: signature } : { label, type };
 });
 
-/** Tables and their columns, also after a table's alias. Rebuilt when the catalog changes. */
-let schema: { catalog: Catalog; complete: CompletionSource } | null = null;
+/** The names of the tabs before the active one, whose queries it can read like tables. */
+function earlierTabNames(): string[] {
+  const { tabs, activeId } = getTabs();
+  return tabs
+    .slice(
+      0,
+      tabs.findIndex(({ id }) => id === activeId),
+    )
+    .filter(({ sql }) => sql.trim())
+    .map(({ name }) => name);
+}
+
+/** Tables and their columns, also after a table's alias. Rebuilt when the names change. */
+let schema: { catalog: Catalog; earlier: string; complete: CompletionSource } | null = null;
 const completeSchema: CompletionSource = (context) => {
   const catalog = getCatalog();
-  if (schema?.catalog !== catalog) {
+  const names = earlierTabNames();
+  const earlier = JSON.stringify(names);
+  if (schema?.catalog !== catalog || schema.earlier !== earlier) {
     const tables = [...catalog.tables, ...catalog.created].map((table) => [
       table.name,
       table.columns.map((column) => ({
@@ -48,9 +63,11 @@ const completeSchema: CompletionSource = (context) => {
     ]);
     schema = {
       catalog,
+      earlier,
       complete: schemaCompletionSource({
         dialect: DuckDBDialect,
-        schema: Object.fromEntries(tables),
+        // A loaded table goes before a tab with its name.
+        schema: Object.fromEntries([...names.map((name) => [name, []]), ...tables]),
       }),
     };
   }

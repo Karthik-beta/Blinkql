@@ -46,7 +46,7 @@ export const docsPages: readonly DocsPage[] = [
     slug: "explore-results",
     title: "Explore results",
     description:
-      "Sort, filter and search a result, summarise or combine tables without writing SQL, and chart what a query returns.",
+      "Sort, filter and search a result, clean up messy columns, summarise or combine tables without writing SQL, and chart what a query returns.",
   },
   {
     section: "Guides",
@@ -54,6 +54,13 @@ export const docsPages: readonly DocsPage[] = [
     title: "Analysis templates",
     description:
       "Run ready-made analyses such as revenue by month, conversion funnels, subscription churn, two-file reconciliation and on-time delivery on sample data or your own files.",
+  },
+  {
+    section: "Guides",
+    slug: "notebooks",
+    title: "Notebooks",
+    description:
+      "Put your queries on one page with text, charts and results, build each step on the one before, and export it all as one report.",
   },
   {
     section: "Guides",

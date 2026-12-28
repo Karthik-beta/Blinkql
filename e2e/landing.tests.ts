@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
+import { siteTemplates } from "../src/features/templates/site.ts";
 import { sampleQuery } from "../src/landing/sample.ts";
 import { expect, test } from "./fixtures";
 
@@ -88,7 +89,8 @@ export function landingTests(colorScheme: "light" | "dark") {
       await page.goto("/");
 
       const templates = page.locator("section", { has: page.locator("#templates-title") });
-      await expect(templates.getByRole("listitem")).toHaveCount(16);
+      const library = await siteTemplates();
+      await expect(templates.getByRole("listitem")).toHaveCount(library.length);
       // General-purpose analyses first, production last.
       await expect(templates.getByRole("heading", { level: 3 })).toHaveText([
         "Sales, website and subscriptions",
@@ -96,7 +98,19 @@ export function landingTests(colorScheme: "light" | "dark") {
         "Logistics",
         "Production",
       ]);
+      // Each heading's list has exactly its groups' templates, in the site's order.
+      for (const [i, groups] of [
+        ["sales"],
+        ["data-quality"],
+        ["logistics"],
+        ["workforce", "production"],
+      ].entries()) {
+        await expect(templates.getByRole("list").nth(i).getByRole("listitem")).toHaveText(
+          library.filter(({ group }) => groups.includes(group)).map(({ title }) => title),
+        );
+      }
       await expect(templates).toContainText("Revenue by month");
+      await expect(templates).toContainText("New vs returning customers by month");
       await expect(templates).toContainText("Data-quality checks for an import file");
       await expect(templates).toContainText("OEE by machine");
 

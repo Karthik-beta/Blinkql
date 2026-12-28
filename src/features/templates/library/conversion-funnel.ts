@@ -1,3 +1,4 @@
+import type { TemplateSite } from "../site";
 import type { Template } from "../template";
 
 // A session reaches a step when it has that step's event and every earlier step's, in any order. A
@@ -76,4 +77,21 @@ SELECT
 FROM steps LEFT JOIN reached USING (step_no)
 ORDER BY step_no`,
   chart: { type: "bar", x: "step", y: "sessions", aggregate: "sum" },
+};
+
+export default conversionFunnel;
+
+export const site: TemplateSite = {
+  group: "sales",
+  order: 3,
+  docs: `
+<p>How many sessions reach each step of a funnel, with the share kept from the step before (<code>step_conversion_pct</code>) and from the first step (<code>overall_conversion_pct</code>). A session reaches a step when it has that step's event and every earlier one. <strong>Step 1</strong> to <strong>Step 4</strong> are the event names, <code>page_view</code>, <code>add_to_cart</code>, <code>checkout</code> and <code>purchase</code> to start with. Change them to the names in your file, and leave a step empty to leave it out. To count people rather than visits, map <strong>Session</strong> to a user column. Runs on <code>web_events</code>. The result has <code>step_no</code>, <code>step</code>, <code>sessions</code>, <code>step_conversion_pct</code> and <code>overall_conversion_pct</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Session</td><td>Text</td><td><code>session</code>, <code>session_id</code>, <code>visit_id</code></td></tr>
+    <tr><td>Event</td><td>Text</td><td><code>event</code>, <code>event_name</code>, <code>event_type</code>, <code>action</code></td></tr>
+  </tbody>
+</table>
+`,
 };

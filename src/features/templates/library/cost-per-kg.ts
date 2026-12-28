@@ -1,3 +1,4 @@
+import type { TemplateSite } from "../site";
 import type { Template } from "../template";
 
 // Cost per kg is the total cost over the total weight, so heavy shipments count for more than
@@ -90,4 +91,24 @@ GROUP BY 1, 2
 ORDER BY 1, cost_per_kg ASC NULLS LAST, 2`;
   },
   chart: { type: "bar", x: "carrier", y: "cost_per_kg", aggregate: "avg" },
+};
+
+export default costPerKg;
+
+export const site: TemplateSite = {
+  group: "logistics",
+  order: 3,
+  docs: `
+<p>Freight cost per kilogram for each carrier on each lane, cheapest carrier first within a lane, with the weight moved and what it cost. It divides total cost by total weight, so heavy shipments count for more than light ones. The result has <code>shipments</code>, <code>weight_kg</code>, <code>cost</code> and <code>cost_per_kg</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Origin</td><td>Text</td><td><code>origin</code>, <code>from</code>, <code>ship_from</code>, <code>origin_city</code></td></tr>
+    <tr><td>Destination</td><td>Text</td><td><code>destination</code>, <code>to</code>, <code>dest</code>, <code>ship_to</code></td></tr>
+    <tr><td>Carrier</td><td>Text</td><td><code>carrier</code>, <code>carrier_name</code>, <code>scac</code>, <code>haulier</code>, <code>courier</code></td></tr>
+    <tr><td>Weight (kg)</td><td>Number</td><td><code>weight_kg</code>, <code>weight</code>, <code>kg</code>, <code>gross_weight</code>, <code>chargeable_weight</code></td></tr>
+    <tr><td>Freight cost</td><td>Number</td><td><code>freight_cost</code>, <code>cost</code>, <code>freight</code>, <code>total_cost</code>, <code>amount</code></td></tr>
+  </tbody>
+</table>
+`,
 };

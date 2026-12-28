@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { animationsFinished, expect, test } from "./fixtures";
 
 // Loading the engine means fetching and compiling ~35 MB of WebAssembly.
 const ENGINE_TIMEOUT = 60_000;
@@ -113,7 +113,8 @@ test.describe("workbooks", () => {
       "aria-selected",
       "true",
     );
-    await expect(recipient.getByRole("tab")).toHaveCount(2);
+    // In place of the empty tab the workbench starts with.
+    await expect(recipient.getByRole("tab")).toHaveCount(1);
     await expect(editor(recipient)).toHaveText(SQL);
     await expect(recipient.getByText(/^Press .+ to run the query\.$/)).toBeVisible();
     await expect(results(recipient)).toHaveCount(0);
@@ -197,6 +198,7 @@ test.describe("workbooks", () => {
     });
     await expect(matching.getByLabel("region", { exact: true })).toHaveValue("Region");
     await matching.getByLabel("amount", { exact: true }).selectOption("Net sales");
+    await animationsFinished(page);
     const scan = await makeAxeBuilder().include('[role="dialog"]').analyze();
     expect(scan.violations).toEqual([]);
     await matching.getByRole("button", { name: "Use these tables" }).click();

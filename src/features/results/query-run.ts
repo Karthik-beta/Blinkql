@@ -38,6 +38,8 @@ export type QueryRun =
       durationMs: number;
       /** Where `sql` started in the editor, to point at the error there. */
       editorOffset: number;
+      /** Where the editor's query is in `sql`, when earlier queries it reads come before it. */
+      own?: { start: number; end: number };
     };
 
 let run: QueryRun = { state: "idle" };
@@ -93,13 +95,23 @@ export function canUseGridTools(target: GridToolTarget): boolean {
  * still running is cancelled, and none of its rows are shown (P-06). The query the grid has
  * sorted, filtered or searched runs with them (grid-view.ts).
  */
-export async function runQuery(query: string, editorOffset = 0): Promise<void> {
+export async function runQuery(
+  query: string,
+  editorOffset = 0,
+  ownRange?: { start: number; end: number },
+): Promise<void> {
   if (!query.trim()) return;
   supersededResultId = getResult()?.id;
-  await executeQuery(sqlForRun(query), editorOffset);
+  const sql = sqlForRun(query);
+  // A sorted or filtered grid wraps the query, which moves it.
+  await executeQuery(sql, editorOffset, sql === query ? ownRange : undefined);
 }
 
-async function executeQuery(sql: string, editorOffset: number): Promise<void> {
+async function executeQuery(
+  sql: string,
+  editorOffset: number,
+  ownRange?: { start: number; end: number },
+): Promise<void> {
   controller?.abort();
   const own = new AbortController();
   controller = own;
@@ -133,6 +145,7 @@ async function executeQuery(sql: string, editorOffset: number): Promise<void> {
       error: error instanceof Error ? error : new Error(String(error)),
       durationMs: performance.now() - startedAt,
       editorOffset,
+      ...(ownRange && { own: ownRange }),
     });
   }
 }

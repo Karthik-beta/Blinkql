@@ -41,6 +41,19 @@
 <h2>See a column's statistics</h2>
 <p>Choose <strong>Column statistics</strong> in a column's menu to see, for the whole result: how many rows and blanks it has, how many distinct values, and, for numbers and dates, the smallest and largest value with a small histogram. Screen readers read the histogram as a table. The 10 most common values are listed with their counts; choose one to filter on it. Columns that aren't text, numbers, dates or true/false values show only the counts of rows and blanks.</p>
 
+<h2>Clean up a column</h2>
+<p>Tidy a messy column without writing SQL. Choose <strong>Clean up…</strong> in the column's menu, pick what to do, and check the count under the choices before you add it:</p>
+<ul>
+<li><strong>Trim spaces</strong> removes spaces from the start and end of each value.</li>
+<li><strong>Change case</strong> makes text upper case, lower case or capitalised word by word.</li>
+<li><strong>Fill blanks</strong> puts a value of your choice where there is none. In a text column, empty text and text of only spaces count as blank too.</li>
+<li><strong>Split into columns</strong> cuts each value at a character, such as a comma, into 2 to 20 new columns at the end of the result. The original column stays.</li>
+<li><strong>Change type</strong> turns a column into numbers, dates, true or false, or text. The form counts the values that can't be converted and shows some of them; they become <code>NULL</code>. It also warns when numbers would lose digits or leading zeros, as in <code>00123</code>. Keep codes like that as text. For dates written like <code>31/12/2026</code>, choose whether the day or the month comes first. A date with the year first needs all four digits of the year.</li>
+<li><strong>Remove duplicate rows</strong> keeps the first of the rows that are the same in every column, or that have the same value in this one. The first is the one highest up as the grid is sorted, so sort by date, newest first, to keep the newest. Rows with a blank in this column aren't duplicates of each other.</li>
+</ul>
+<p>Select <strong>Add step</strong> to put the clean-up into your SQL and run it. Your query becomes <code>step_0</code>, and each clean-up is a step after it with a comment that says what it does, so you can read, change or delete it. Your file isn't changed. If the tab no longer holds the query behind the result, the steps open in a new tab.</p>
+<p>The steps are part of the query, so they're saved in a workbook and run again on next month's file. The count is taken only when you add a step, so after changing files, choose <strong>Clean up…</strong> on the column before its conversion step to see what can't be converted this time.</p>
+
 <h2>Look at a table without writing SQL</h2>
 <p>Each table under <strong>Tables</strong> has buttons that run a query for you and show its result in the grid. Select a table and press the key, or click the button next to its name.</p>
 <ul>
@@ -72,6 +85,17 @@
   <li>Select <strong>Combine</strong>.</li>
 </ol>
 <p>The SQL replaces what's in the editor and runs. The result has every column of the first table, then every column of the second. A column of the second table whose name the first already uses is renamed after its table, such as <code>shipments_qty</code>. Where a row has no match, the other table's columns are empty. A row that matches several rows of the other table appears once for each match.</p>
+
+<h2>Compare two tables or results</h2>
+<p>See what changed between two versions of the same data, such as last month's price list and this month's, or between a table and the result of a query.</p>
+<ol>
+  <li>In the header, select <strong>Compare</strong>. From the command palette, choose <strong>Compare tables</strong>.</li>
+  <li>Choose what to compare under <strong>First</strong> and <strong>Second</strong>: a table, or a query tab, which stands for that query's result.</li>
+  <li>Under <strong>Columns that identify a row</strong>, tick the columns whose values belong to one row only, such as an order number, or an order and a line number together. If they don't, the form says so. They must identify the same row on both sides: a row number that shifts between files makes every row look changed, and listing that for a very large file can run out of memory. Leave them all unticked to compare whole rows, for data with no such column.</li>
+  <li>Read the summary: the columns only one side has, the columns whose type differs, how many rows each side has, and how many rows are only in one side or have changed. When whole rows are compared, which can take a while, the differences are counted only when you list them.</li>
+  <li>Select <strong>List differences</strong>.</li>
+</ol>
+<p>The SQL opens in a new tab and runs. The result has a row for each changed value, with the row it's in, the column, and the value on each side. A row found on one side only is listed once, as <strong>Only in</strong> that table or query. Columns are matched by name, ignoring upper and lower case, and only the columns both sides have are compared. Where a column is text on one side and numbers or dates on the other, its values are compared as text, so <code>5</code> and <code>'5'</code> are the same but <code>5</code> and <code>'5.0'</code> aren't. If a number column has a different type on each side, give both the same type first, for example with <strong>Clean up…</strong>, because very long numbers can count as equal and decimals such as <code>0.1</code> as changed. When whole rows are compared, a changed row is listed twice: as it is on each side.</p>
 
 <h2>Chart a result</h2>
 <p>To chart the last result, click <strong>Chart</strong> above the results. <strong>Table</strong> takes you back to the grid, which keeps its scroll position and selection. A chart is drawn from the whole result, not only the rows in view. To draw it, the workbench runs the query again, so a query whose result changes between runs, such as one that uses <code>random()</code>, can chart different numbers from the ones in the grid. Choose what to draw with the settings above the chart:</p>

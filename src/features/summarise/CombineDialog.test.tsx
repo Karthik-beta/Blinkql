@@ -33,7 +33,10 @@ const engine = vi.hoisted(() => ({
   })),
 }));
 vi.mock("@/engine/engine", () => engine);
-const queryRun = vi.hoisted(() => ({ runQuery: vi.fn(async (_sql: string) => {}) }));
+const queryRun = vi.hoisted(() => ({
+  subscribeToQueryRun: vi.fn(),
+  runQuery: vi.fn(async (_sql: string) => {}),
+}));
 vi.mock("@/features/results/query-run", () => queryRun);
 
 describe("CombineDialog", () => {
