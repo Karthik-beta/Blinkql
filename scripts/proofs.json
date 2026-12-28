@@ -1,0 +1,114 @@
+[
+  {
+    "name": "No upload of your files",
+    "evidence": "https://github.com/Karthik-beta/Blinkql/blob/main/e2e/no-upload.spec.ts",
+    "checked": "2026-12-28",
+    "due": "2027-06-28",
+    "checkedBy": "ci.yml",
+    "renew": "Check that the test still covers what the Trust page says, and its Not covered list."
+  },
+  {
+    "name": "No third-party calls unless you ask",
+    "evidence": "https://github.com/Karthik-beta/Blinkql/blob/main/vercel.json",
+    "checked": "2026-12-28",
+    "due": "2027-06-28",
+    "checkedBy": "ci.yml",
+    "renew": "Compare the Content Security Policy and the no-upload test with the Trust page."
+  },
+  {
+    "name": "MDN HTTP Observatory grade",
+    "evidence": "https://developer.mozilla.org/en-US/observatory/analyze?host=blinkql.karthik.nz",
+    "checked": "2026-12-28",
+    "due": "2027-03-28",
+    "checkedBy": "by hand",
+    "renew": "Scan again, and put the grade and date on the Trust page."
+  },
+  {
+    "name": "Qualys SSL Labs grade",
+    "evidence": "https://www.ssllabs.com/ssltest/analyze.html?d=blinkql.karthik.nz",
+    "checked": "2026-12-28",
+    "due": "2027-03-28",
+    "checkedBy": "by hand",
+    "renew": "Scan again, and put the grade and date on the Trust page."
+  },
+  {
+    "name": "security.txt",
+    "evidence": "https://blinkql.karthik.nz/.well-known/security.txt",
+    "checked": "2026-12-28",
+    "due": "2027-12-01",
+    "checkedBy": "ci.yml",
+    "renew": "Check public/.well-known/security.txt still holds, move Expires on, and change the date on the Trust page."
+  },
+  {
+    "name": "GitHub attestations of the latest release",
+    "evidence": "https://github.com/Karthik-beta/Blinkql/blob/main/SECURITY.md#verify-a-release",
+    "checked": "2026-12-28",
+    "due": "2027-03-28",
+    "checkedBy": "release.yml",
+    "renew": "Run both gh attestation verify commands on the latest release, and put its version on the Trust page."
+  },
+  {
+    "name": "npm registry signatures of the installed packages",
+    "evidence": "https://github.com/Karthik-beta/Blinkql/blob/main/pnpm-lock.yaml",
+    "checked": "2026-12-28",
+    "due": "2027-03-28",
+    "checkedBy": "by hand",
+    "renew": "Run pnpm audit signatures after pnpm install --frozen-lockfile."
+  },
+  {
+    "name": "A release can be rebuilt",
+    "evidence": "https://github.com/Karthik-beta/Blinkql/actions/workflows/repeat-build.yml",
+    "checked": null,
+    "due": "2027-01-31",
+    "checkedBy": "repeat-build.yml",
+    "renew": "Read the latest run, and confirm that it still runs every week and passes."
+  },
+  {
+    "name": "OpenSSF Best Practices answers",
+    "evidence": "https://www.bestpractices.dev/projects/18006",
+    "checked": "2026-12-11",
+    "due": "2027-06-11",
+    "checkedBy": "by hand",
+    "renew": "Read every answer of project 18006 against the repository, and correct any that changed."
+  },
+  {
+    "name": "OpenSSF Scorecard",
+    "evidence": "https://scorecard.dev/viewer/?uri=github.com/Karthik-beta/Blinkql",
+    "checked": "2026-12-28",
+    "due": "2027-03-28",
+    "checkedBy": "scorecard.yml",
+    "renew": "Open the report, and put the score, the low checks and the date on the Trust page."
+  },
+  {
+    "name": "Scorecard's Maintained check",
+    "evidence": "https://scorecard.dev/viewer/?uri=github.com/Karthik-beta/Blinkql",
+    "checked": null,
+    "due": "2027-01-26",
+    "checkedBy": "by hand",
+    "renew": "The repository is over 90 days old after 12 January 2027. Read the new Maintained score and correct the Trust page."
+  },
+  {
+    "name": "REUSE compliance",
+    "evidence": "https://api.reuse.software/info/github.com/Karthik-beta/Blinkql",
+    "checked": "2026-12-28",
+    "due": "2027-06-28",
+    "checkedBy": "ci.yml",
+    "renew": "Open the report, and put the date on the Trust page."
+  },
+  {
+    "name": "Automated accessibility scans",
+    "evidence": "https://github.com/Karthik-beta/Blinkql/blob/main/e2e/accessibility.tests.ts",
+    "checked": "2026-12-28",
+    "due": "2027-06-28",
+    "checkedBy": "ci.yml",
+    "renew": "Check that the axe scans still cover the workbench's views in both themes."
+  },
+  {
+    "name": "Manual accessibility test with a screen reader",
+    "evidence": "https://blinkql.karthik.nz/docs/trust/",
+    "checked": null,
+    "due": "2027-03-31",
+    "checkedBy": "by hand",
+    "renew": "Not done yet. Do a full screen reader test and put the result on the Trust page, or choose a new date."
+  }
+]

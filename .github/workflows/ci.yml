@@ -172,6 +172,11 @@ jobs:
         if: ${{ !cancelled() && github.event_name == 'schedule' }}
         run: node scripts/verify-headers.ts --url https://blinkql.karthik.nz
 
+      # Fails 14 days before a public proof's date, and says how to renew it (scripts/proofs.json).
+      - name: Check that no public proof is about to go stale
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        run: node scripts/proofs.ts
+
   e2e:
     name: e2e (${{ matrix.browser }}) ${{ matrix.shard }}/4
     needs: plan
