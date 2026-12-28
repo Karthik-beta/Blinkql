@@ -3,7 +3,9 @@
 // commit. It stops at the first conflict, failure or surprise, and leaves every branch in place.
 //
 //   pnpm land 123 124
+//   pnpm land --batch 123 124 125      together, with one CI run (batch.ts). --dry-run shows the plan
 import { setTimeout as sleep } from "node:timers/promises";
+import { landBatch, repoIn } from "./batch.ts";
 import { type Gh, gh, REPO } from "./gh.ts";
 
 /** The checks that the ruleset requires, and GitHub Actions' app, which must be who reports them. */
@@ -77,7 +79,7 @@ export function refusal(pull: Pull, maintainer: string): string | undefined {
 }
 
 /** The pull request, once GitHub knows whether it conflicts. */
-async function landable(tools: Tools, number: number, maintainer: string): Promise<Pull> {
+export async function landable(tools: Tools, number: number, maintainer: string): Promise<Pull> {
   return until(tools, 5, 5, "GitHub hasn't said whether it conflicts", async () => {
     const pull = await view(tools, number);
     const reason = refusal(pull, maintainer);
@@ -133,33 +135,42 @@ export function verdict(checks: readonly CheckRun[]): {
     : { state: "green", why: "" };
 }
 
-export async function waitForGreen(tools: Tools, number: number, head: string): Promise<void> {
+export async function checksOn({ gh }: Tools, head: string): Promise<CheckRun[]> {
+  return JSON.parse(await gh(["api", `repos/${REPO}/commits/${head}/check-runs?per_page=100`]))
+    .check_runs;
+}
+
+/** Waits until a commit's checks say yes or no. */
+export function settled(tools: Tools, number: number, head: string) {
   tools.log(`#${number}: waiting for the checks on ${head.slice(0, 9)}`);
-  await until(tools, 90, 30, "the checks haven't finished", async () => {
-    const { check_runs } = JSON.parse(
-      await tools.gh(["api", `repos/${REPO}/commits/${head}/check-runs?per_page=100`]),
-    ) as { check_runs: CheckRun[] };
-    const { state, why } = verdict(check_runs);
-    if (state === "red") throw new Error(`${why} failed. Run: pnpm explain ${number}`);
-    return state === "green" ? true : undefined;
+  return until(tools, 90, 30, "the checks haven't finished", async () => {
+    const result = verdict(await checksOn(tools, head));
+    return result.state === "waiting" ? undefined : result;
   });
 }
 
+export async function waitForGreen(tools: Tools, number: number, head: string): Promise<void> {
+  const { state, why } = await settled(tools, number, head);
+  if (state === "red") throw new Error(`${why} failed. Run: pnpm explain ${number}`);
+}
+
 /**
- * Squash-merges the tested commit and no other. The subject is the pull request's title, which is
- * what commitlint checked: for a single commit GitHub would use that commit's own message.
+ * Merges the tested commit and no other, by squashing unless `how` says otherwise. The subject is
+ * the pull request's title, which is what commitlint checked: for a single commit GitHub would use
+ * that commit's own message.
  */
 export async function merge(
   tools: Tools,
   number: number,
   maintainer: string,
   head: string,
+  how?: readonly string[],
 ): Promise<void> {
   const pull = await landable(tools, number, maintainer);
   if (pull.headRefOid !== head) throw new Error("someone pushed to it while the checks ran");
   await tools.gh([
-    ...["pr", "merge", `${number}`, "--repo", REPO, "--squash"],
-    ...["--match-head-commit", head, "--subject", `${pull.title} (#${number})`],
+    ...["pr", "merge", `${number}`, "--repo", REPO, "--match-head-commit", head],
+    ...(how ?? ["--squash", "--subject", `${pull.title} (#${number})`]),
   ]);
   const { state } = await view(tools, number);
   if (state !== "MERGED") throw new Error("GitHub took the merge but hasn't merged it");
@@ -186,14 +197,29 @@ export async function land(tools: Tools, numbers: readonly number[]): Promise<vo
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
-  if (args.length === 0 || !args.every((arg) => /^#?[1-9]\d*$/.test(arg))) {
-    console.error("Usage: pnpm land <PR...>");
+  const flags = args.filter((arg) => arg.startsWith("--"));
+  const pulls = args.filter((arg) => !arg.startsWith("--"));
+  const batch = flags.includes("--batch");
+  const known = flags.every((flag) => flag === "--batch" || (batch && flag === "--dry-run"));
+  if (!known || pulls.length === 0 || !pulls.every((arg) => /^#?[1-9]\d*$/.test(arg))) {
+    console.error("Usage: pnpm land <PR...>\n       pnpm land --batch [--dry-run] <PR...>");
     process.exit(2);
   }
+  const numbers = [...new Set(pulls.map((arg) => Number(arg.replace("#", ""))))];
+  const tools = { gh, wait: sleep, log: (line: string) => process.stdout.write(`${line}\n`) };
   try {
-    await land({ gh, wait: sleep, log: (line) => process.stdout.write(`${line}\n`) }, [
-      ...new Set(args.map((arg) => Number(arg.replace("#", "")))),
-    ]);
+    if (batch) {
+      const out = await landBatch(
+        { ...tools, repo: repoIn(process.cwd()) },
+        numbers,
+        flags.includes("--dry-run"),
+      );
+      if (out.length > 0) {
+        const lines = out.map(({ number, why }) => `#${number}: ${why}`);
+        console.error(`\nStill open:\n${lines.join("\n")}`);
+        process.exit(1);
+      }
+    } else await land(tools, numbers);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

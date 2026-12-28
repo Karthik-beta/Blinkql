@@ -72,8 +72,8 @@ describe("land", () => {
     await land(tools, [1]);
     expect(merges()).toEqual([
       [
-        ...["pr", "merge", "1", "--repo", "Karthik-beta/Blinkql", "--squash"],
-        ...["--match-head-commit", OLD, "--subject", "fix: a thing (#1)"],
+        ...["pr", "merge", "1", "--repo", "Karthik-beta/Blinkql", "--match-head-commit", OLD],
+        ...["--squash", "--subject", "fix: a thing (#1)"],
       ],
     ]);
   });

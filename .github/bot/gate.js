@@ -72,7 +72,8 @@ const ticked = (text, label) => new RegExp(`^\\s*[-*] \\[x\\] ${label}`, "im").e
 export function problems(facts, now, settings = config) {
   const { title, body, author, labels, files, issues, others } = facts;
   const { gate } = settings;
-  if (author.bot || isRelease(facts, settings)) return [];
+  const isBatch = !facts.fork && facts.branch.startsWith(settings.batchBranch);
+  if (author.bot || isRelease(facts, settings) || isBatch) return [];
   if (labels.includes(gate.skipLabel)) {
     return reason(body, "Gate skipped")
       ? []

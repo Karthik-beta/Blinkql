@@ -22,8 +22,9 @@
 # Nothing is tested twice (scripts/reuse-results.ts, which explains why the results
 # can be trusted). In a pull request, the browser tests are skipped if they passed
 # with the same inputs. A push to main reuses the merged pull request's run if that
-# ran in full on exactly the same files, and otherwise runs everything, so every
-# commit on main, releases included, has had a full run of its files. The nightly
+# ran in full on exactly the same files, and otherwise runs everything, so the last
+# commit of every push, releases included, has had a full run of its files. Only a
+# batch (scripts/batch.ts) pushes more than one, and tests them together. The nightly
 # run, manual runs and "Re-run all jobs" never reuse anything; nightly-issue.yml
 # reports a nightly run that fails.
 #

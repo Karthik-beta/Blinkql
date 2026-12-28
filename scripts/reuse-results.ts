@@ -147,7 +147,7 @@ export function ranInFull(jobs: readonly Job[]): boolean {
   );
 }
 
-function git(cwd: string, ...args: string[]): string {
+export function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", args, {
     cwd,
     encoding: "utf8",
@@ -158,7 +158,7 @@ function git(cwd: string, ...args: string[]): string {
 }
 
 /** Makes sure a commit is here. Throws if GitHub no longer has it. */
-function fetchCommit(cwd: string, sha: string) {
+export function fetchCommit(cwd: string, sha: string) {
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("Not a commit");
   try {
     git(cwd, "cat-file", "-e", `${sha}^{commit}`);

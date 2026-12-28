@@ -7,6 +7,8 @@ export const config = {
   team: ["Karthik-beta"],
   /** How a release pull request's branch starts. */
   releaseBranch: "release-please--",
+  /** How the branch of a batch starts (scripts/batch.ts). Each change in it passed the gate itself. */
+  batchBranch: "batch/",
 
   /** The helper ignores anything opened, claimed or released before this. The day it merges. */
   start: "2026-12-29",

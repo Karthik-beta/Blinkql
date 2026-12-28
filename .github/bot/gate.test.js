@@ -133,6 +133,9 @@ it("leaves Dependabot and release-please alone, but not a fork that copies the b
   const release = { ...empty, author: user("owner"), headRefName };
   expect(check({ set: { ...release, isCrossRepository: false } })).toEqual([]);
   expect(check({ set: release })).not.toEqual([]);
+  const batch = { ...empty, author: user("owner"), headRefName: "batch/1-2" };
+  expect(check({ set: { ...batch, isCrossRepository: false } })).toEqual([]);
+  expect(check({ set: batch })).not.toEqual([]);
 });
 
 it("can be skipped by a label, with a written reason", () => {

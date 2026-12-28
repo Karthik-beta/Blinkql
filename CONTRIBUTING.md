@@ -46,7 +46,7 @@ The dev server starts at http://localhost:5173. `pnpm install` also installs the
 | `pnpm check` | Biome lint, formatting and import order (`pnpm check:fix` applies fixes) |
 | `pnpm preflight` | The quick checks that your changed files need, and a list of what CI adds (`--json` for a report like CI's) |
 | `pnpm explain <PR>` | What failed in a pull request's latest checks, and how to reproduce and fix it (needs the [GitHub CLI](https://cli.github.com)) |
-| `pnpm land <PR...>` | Maintainer only: update, wait for the checks and squash-merge their own pull requests, one at a time |
+| `pnpm land <PR...>` | Maintainer only: update, wait for the checks and squash-merge their own pull requests, one at a time. `--batch` lands 2 to 5 small ones with one CI run, and `--dry-run` shows its plan |
 | `pnpm credits` | Maintainer only: list new contributors in the README and on the site, before a release (needs the [GitHub CLI](https://cli.github.com)) |
 | `pnpm test` | Unit and integration tests (Vitest) |
 | `pnpm test:coverage` | Unit and integration tests with V8 coverage |
