@@ -6,6 +6,7 @@
 @import "./styles/tokens.css";
 
 @source "../app/index.html";
+@source not "./**/*.test.{ts,tsx}"; /* so a unit test can't change the app */
 
 @media (pointer: coarse) {
   /* The results grid manages its own row and column sizes. */
