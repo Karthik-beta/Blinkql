@@ -154,6 +154,33 @@ describe("runUnlessDeclined", () => {
     expect(confirm).toHaveBeenCalledTimes(2);
   });
 
+  it("still asks for a shared query after another is opened from the same tab", async () => {
+    const first = "SELECT * FROM read_csv('https://a.example/')";
+    rememberSharedSql(first);
+    rememberSharedSql("SELECT * FROM t");
+    parsesAs(UNSAFE);
+    runUnlessDeclined(first, {}, run);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("still asks for the whole query after only a part of it was agreed to", async () => {
+    const part = "SELECT * FROM read_csv('https://a.example/')";
+    const whole = `${part}; SELECT * FROM read_csv('https://b.example/')`;
+    rememberSharedSql(whole);
+    updateTab(activeTab().id, { sql: part });
+    parsesAs(UNSAFE);
+    confirm.mockReturnValue(true);
+    runUnlessDeclined(part, {}, run);
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+
+    updateTab(activeTab().id, { sql: whole });
+    confirm.mockReturnValue(false);
+    runUnlessDeclined(whole, {}, run);
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it("still asks after a reload", async () => {
     const sql = "SELECT * FROM read_csv('https://a.example/')";
     await loadTabs();

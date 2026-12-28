@@ -26,7 +26,14 @@ export type HistoryEntry = {
 /** A stored entry from before errorType, which kept the whole error message. */
 type LegacyHistoryEntry = HistoryEntry & { error?: string };
 
-export type SavedQuery = { id: string; name: string; sql: string; savedAt: number };
+export type SavedQuery = {
+  id: string;
+  name: string;
+  sql: string;
+  savedAt: number;
+  /** Whether someone else wrote it and it hasn't been agreed to run. Earlier versions didn't say. */
+  shared?: boolean;
+};
 
 export type History = {
   /** Newest first. */
@@ -138,12 +145,18 @@ export function resetHistory(): void {
 }
 
 /** Saves `sql` under `name`, trimmed. Does nothing for a blank name. */
-export async function saveQuery(name: string, sql: string): Promise<void> {
+export async function saveQuery(name: string, sql: string, shared = false): Promise<void> {
   const trimmed = name.trim();
   if (!trimmed) return;
   // Saved before the stored queries were loaded, it would be overwritten by them.
   await started;
-  const query: SavedQuery = { id: crypto.randomUUID(), name: trimmed, sql, savedAt: Date.now() };
+  const query: SavedQuery = {
+    id: crypto.randomUUID(),
+    name: trimmed,
+    sql,
+    savedAt: Date.now(),
+    ...(shared && { shared }),
+  };
   update({ ...state, saved: [...state.saved, query] });
   await store?.put("saved", query);
 }
@@ -156,6 +169,17 @@ export async function renameSavedQuery(id: string, name: string): Promise<void> 
   const renamed = { ...query, name: trimmed };
   update({ ...state, saved: state.saved.map((saved) => (saved.id === id ? renamed : saved)) });
   await store?.put("saved", renamed);
+}
+
+/** Records that the user agreed to run `sql`, trimmed, for the saved queries that are just that. */
+export function agreeToSavedQuery(sql: string): void {
+  const saved = state.saved.map((query) => {
+    if (!query.shared || query.sql.trim() !== sql) return query;
+    const agreed = { ...query, shared: false };
+    void store?.put("saved", agreed);
+    return agreed;
+  });
+  update({ ...state, saved });
 }
 
 export async function deleteSavedQuery(id: string): Promise<void> {

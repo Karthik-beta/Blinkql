@@ -2,12 +2,12 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setEditorContents } from "@/features/editor/insert";
-import { activeTab, resetTabs, setTabParam } from "@/features/editor/tabs";
+import { activeTab, addTab, closeTab, resetTabs, setTabParam } from "@/features/editor/tabs";
 import type { QueryRun } from "@/features/results/query-run";
-import { rememberSharedSql } from "@/features/share/shared-sql";
+import { rememberSharedSql, runUnlessDeclined } from "@/features/share/shared-sql";
 import { HistoryPanel } from "./HistoryPanel";
-import { getHistory, resetHistory, saveQuery, startHistory } from "./history";
-import { memoryStore } from "./storage";
+import { getHistory, resetHistory, type SavedQuery, saveQuery, startHistory } from "./history";
+import { type KeyValueStore, memoryStore } from "./storage";
 
 const queryRun = vi.hoisted(() => {
   let run: QueryRun = { state: "idle" };
@@ -158,6 +158,92 @@ describe("HistoryPanel", () => {
       resetTabs();
       vi.unstubAllGlobals();
     }
+  });
+
+  describe("once the tab a saved query came from is closed", () => {
+    const sql = "SELECT * FROM read_csv('https://a.example/')";
+    const confirm = vi.fn(() => false);
+    beforeEach(() => {
+      confirm.mockReset().mockReturnValue(false);
+      vi.stubGlobal("confirm", confirm);
+      resetTabs();
+    });
+    afterEach(() => {
+      resetTabs();
+      vi.unstubAllGlobals();
+    });
+
+    /** Saves the editor's SQL as "Copy", closes its tab and reloads the saved queries. */
+    async function saveAndCloseTab() {
+      const store = memoryStore();
+      resetHistory();
+      await startHistory(store);
+      editor = sql;
+      render(<HistoryPanel />);
+      await userEvent.click(screen.getByRole("button", { name: "Saved" }));
+      await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Copy{Enter}");
+      const { id } = activeTab();
+      addTab();
+      closeTab(id);
+      await reload(store);
+      return store;
+    }
+
+    const reload = (store: KeyValueStore) =>
+      act(async () => {
+        resetHistory();
+        await startHistory(store);
+      });
+
+    it("asks before running a shared one, until it's agreed to", async () => {
+      rememberSharedSql(sql);
+      const store = await saveAndCloseTab();
+      await userEvent.click(screen.getByRole("button", { name: "Rename Copy" }));
+      await userEvent.type(screen.getByRole("textbox", { name: "New name for Copy" }), "2{Enter}");
+
+      await userEvent.click(screen.getByRole("button", { name: "Run Copy2" }));
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+      expect(queryRun.runQuery).not.toHaveBeenCalled();
+
+      confirm.mockReturnValue(true);
+      await userEvent.click(screen.getByRole("button", { name: "Run Copy2" }));
+      await vi.waitFor(() => expect(queryRun.runQuery).toHaveBeenCalledTimes(1));
+
+      await reload(store);
+      await userEvent.click(screen.getByRole("button", { name: "Run Copy2" }));
+      expect(queryRun.runQuery).toHaveBeenCalledTimes(2);
+      expect(confirm).toHaveBeenCalledTimes(2);
+    });
+
+    it("asks for a shared one opened in the editor, even once it's deleted from Saved", async () => {
+      rememberSharedSql(sql);
+      await saveAndCloseTab();
+      await userEvent.click(screen.getByRole("button", { name: "Open Copy" }));
+      await userEvent.click(screen.getByRole("button", { name: "Delete Copy" }));
+
+      const run = vi.fn();
+      runUnlessDeclined(editor, {}, run);
+      await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+      expect(run).not.toHaveBeenCalled();
+    });
+
+    it("runs the user's own without asking", async () => {
+      await saveAndCloseTab();
+      await userEvent.click(screen.getByRole("button", { name: "Run Copy" }));
+      expect(queryRun.runQuery).toHaveBeenCalledWith(sql, 0);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it("runs one saved by an earlier version without asking", async () => {
+      const store = memoryStore();
+      await store.put("saved", { id: "old", name: "Old", sql, savedAt: 1 } as SavedQuery);
+      await reload(store);
+      render(<HistoryPanel />);
+      await userEvent.click(screen.getByRole("button", { name: "Saved" }));
+      await userEvent.click(screen.getByRole("button", { name: "Run Old" }));
+      expect(queryRun.runQuery).toHaveBeenCalledWith(sql, 0);
+      expect(confirm).not.toHaveBeenCalled();
+    });
   });
 
   it("renames and deletes a saved query", async () => {

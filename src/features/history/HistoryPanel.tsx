@@ -5,7 +5,7 @@ import { editorContents, replaceEditorContents } from "@/features/editor/insert"
 import { activeTab } from "@/features/editor/tabs";
 import { formatDuration, formatRows } from "@/features/results/format";
 import { runQuery } from "@/features/results/query-run";
-import { runUnlessDeclined } from "@/features/share/shared-sql";
+import { isShared, rememberSharedSql, runUnlessDeclined } from "@/features/share/shared-sql";
 import {
   deleteSavedQuery,
   filterHistory,
@@ -28,6 +28,11 @@ const inputClass =
 function openAndRun(sql: string): void {
   replaceEditorContents(sql);
   runUnlessDeclined(sql, activeTab().params, (complete) => void runQuery(complete.sql, 0));
+}
+
+function openSaved({ sql, shared }: SavedQuery, open: (sql: string) => void): void {
+  if (shared) rememberSharedSql(sql);
+  open(sql);
 }
 
 function Outcome({ entry }: { entry: HistoryEntry }) {
@@ -171,7 +176,7 @@ function SavedItem({ query }: { query: SavedQuery }) {
           size="icon-sm"
           aria-label={`Open ${query.name}`}
           title="Open in the editor"
-          onClick={() => replaceEditorContents(query.sql)}
+          onClick={() => openSaved(query, replaceEditorContents)}
         >
           <FolderOpen aria-hidden />
         </Button>
@@ -180,7 +185,7 @@ function SavedItem({ query }: { query: SavedQuery }) {
           size="icon-sm"
           aria-label={`Run ${query.name}`}
           title="Run"
-          onClick={() => openAndRun(query.sql)}
+          onClick={() => openSaved(query, openAndRun)}
         >
           <Play aria-hidden />
         </Button>
@@ -217,7 +222,7 @@ function SavedList({ onMessage }: { onMessage: (message: string) => void }) {
     const sql = editorContents();
     if (!sql.trim()) return onMessage("Write some SQL to save first.");
     if (!name.trim()) return onMessage("Give the query a name to save it.");
-    void saveQuery(name, sql);
+    void saveQuery(name, sql, isShared({ sql }));
     setName("");
     onMessage(`Saved ${name.trim()}.`);
   };

@@ -4,16 +4,25 @@
 import { query } from "@/engine/engine";
 import { type CompleteQuery, completeQuery } from "@/features/editor/earlier-queries";
 import { substituteParams } from "@/features/editor/params";
-import { activeTab, getTabs, type QueryTab, updateTab } from "@/features/editor/tabs";
+import { activeTab, addTab, getTabs, type QueryTab, updateTab } from "@/features/editor/tabs";
+import { agreeToSavedQuery } from "@/features/history/history";
 import { readsOnlyLoadedTables } from "./loaded-tables-only";
-
-/** Records the query a share link opened in the active tab, until it has been agreed to run. */
-export function rememberSharedSql(sql: string): void {
-  updateTab(activeTab().id, { shared: sql });
-}
 
 /** `sql` without its white space, which the editor's line breaks and Format SQL change. */
 const squeezed = (sql: string) => sql.replace(/\s+/g, "");
+
+/**
+ * Records that someone else wrote `sql`, about to open in the active tab, until it has been agreed
+ * to run. Adds a tab if the active one was opened with another shared query, which undo can restore.
+ */
+export function rememberSharedSql(sql: string): void {
+  const { shared } = activeTab();
+  if (shared !== undefined) {
+    if (squeezed(shared).includes(squeezed(sql))) return;
+    addTab();
+  }
+  updateTab(activeTab().id, { shared: sql });
+}
 
 /** The tabs opened with a query that `sql` is, or is part of. */
 function sharedTabs(sql: string) {
@@ -72,7 +81,8 @@ export async function completeUnlessDeclined(
 
 type Part = { sql: string; params: Record<string, string> };
 
-function isShared({ sql }: Part): boolean {
+/** Whether `sql` is, or is part of, a query someone else wrote that is open in a tab. */
+export function isShared({ sql }: Pick<Part, "sql">): boolean {
   return sql.trim() !== "" && sharedTabs(sql).length > 0;
 }
 
@@ -90,12 +100,14 @@ function agreedToRun(parts: readonly Part[]): boolean {
     "This query came from a share link or a workbook. It reads files or web addresses, or changes settings, so it could send data from your tables to another website. Run it anyway?",
   );
   if (!agreed) return false;
-  // Only for a tab that holds, or was opened with, just this query and these parameter values.
+  // Only for a tab that was opened with just this query and has these parameter values. Undo can
+  // bring back the rest of a longer one.
   for (const { sql, params } of parts) {
     const whole = sql.trim();
+    agreeToSavedQuery(whole);
     const filledIn = substituteParams(sql, params);
     for (const tab of sharedTabs(sql)) {
-      const isWhole = tab.sql.trim() === whole || tab.shared?.trim() === whole;
+      const isWhole = squeezed(tab.shared ?? "") === squeezed(whole);
       if (isWhole && substituteParams(sql, tab.params) === filledIn) {
         updateTab(tab.id, { shared: undefined });
       }

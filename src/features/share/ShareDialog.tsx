@@ -44,8 +44,8 @@ function openSharedQuery(): string | null {
   if (!shared) return "That share link couldn't be read, so nothing was opened.";
   // In a new tab if this one has SQL in it, so the shared query doesn't replace it.
   if (activeTab().sql.trim() || editorContents().trim()) addTab();
-  replaceEditorContents(shared.sql);
   rememberSharedSql(shared.sql);
+  replaceEditorContents(shared.sql);
   setChartPreset(shared.chart ? { sql: shared.sql, ...shared.chart } : null);
   return "Opened a shared query. Run it once its data is loaded.";
 }
