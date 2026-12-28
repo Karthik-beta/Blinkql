@@ -8,6 +8,7 @@ import {
   failedJobs,
   failures,
   markdown,
+  markFlaky,
   noJobFailed,
   type ReadLog,
   type Report,
@@ -67,7 +68,8 @@ export async function explain(
     }
   }
   const facts = await standing(api, REPO, number, head.sha);
-  return { result: report({ head: head.sha, run: link, ...facts }, found), notes };
+  const failed = await markFlaky(api, found);
+  return { result: report({ head: head.sha, run: link, ...facts }, failed), notes };
 }
 
 if (import.meta.main) {

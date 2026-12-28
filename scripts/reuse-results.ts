@@ -101,7 +101,7 @@ export function affectsBrowserTests(path: string): boolean {
 const jobId = ({ name }: Job) => name.split(" ")[0] ?? "";
 
 /** Whether a job passed and really did its work. */
-const passed = (job: Job) =>
+export const passed = (job: Job) =>
   job.conclusion === "success" &&
   job.steps?.some(({ name, conclusion }) => name === WORK[jobId(job)] && conclusion === "success");
 

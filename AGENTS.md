@@ -35,7 +35,7 @@ Blinkql is a SQL workbench that runs entirely in the browser. [CONTRIBUTING.md](
 
 Whole suites, Lighthouse and benchmarks run in CI. Don't run them to check a small change. [Every script](CONTRIBUTING.md#development-setup) is listed in CONTRIBUTING.md.
 
-A report lists each failure once, with a stable `code`, its `kind`, `where` it is, an exact command to `reproduce` it and how to `fix` it. Start with a `rule` failure, as others may follow from it. Re-run an `infrastructure` failure before you change any code. Ignore keys you don't know.
+A report lists each failure once, with a stable `code`, its `kind`, `where` it is, an exact command to `reproduce` it and how to `fix` it. Start with a `rule` failure, as others may follow from it. Re-run an `infrastructure` or `flaky` failure before you change any code. Ignore keys you don't know.
 
 ## Budgets
 

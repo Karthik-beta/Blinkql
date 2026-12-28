@@ -21,6 +21,7 @@ behaviour-results/
 coverage/
 test-results/
 playwright-report/
+deflake/
 blob-report/
 playwright/.cache/
 .lighthouseci/

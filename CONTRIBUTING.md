@@ -81,6 +81,10 @@ Intended query changes (types/*, template/oee): DuckDB 1.5 returns HUGEINT sums
 
 A query that moves between read and write, or stops asking before it runs, also needs the new behaviour stated in `cases.ts`. Edit the description, then re-run the job.
 
+### Flaky tests
+
+Every Monday, `flaky-tests.yml` lists the tests that failed at random in the "Flaky tests" issue, and CI's report marks a failure of one as `flaky`. The run still fails. Fix the cause: don't add retries, longer waits or skips. To measure a test, or to show that a fix holds with 50 clean runs, the maintainer starts the Deflake workflow on the branch with the test's name from the issue.
+
 ### Unit test coverage
 
 Run `pnpm test:coverage` and open `coverage/index.html` for per-file results or read `coverage/summary.txt` for the totals. The CI run's Summary page shows the totals, and its `unit-test-coverage` artifact contains the HTML report for 14 days.

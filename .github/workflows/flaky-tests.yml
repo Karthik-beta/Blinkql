@@ -1,0 +1,37 @@
+# Reads a week of CI runs and keeps one issue, "Flaky tests", up to date. scripts/flaky.ts says
+# what counts as flaky, and ci-report.ts reads the issue to mark those tests in its report.
+
+name: Flaky tests
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: flaky-tests
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # To read the runs, their logs and what the jobs reported.
+      actions: read
+      checks: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Find flaky tests and update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/flaky.ts report --write-issue

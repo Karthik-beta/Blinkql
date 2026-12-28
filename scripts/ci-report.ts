@@ -14,7 +14,7 @@ export interface Failure {
   code: string;
   job: string;
   step: string;
-  /** flaky: a test already known to fail at random. Nothing marks those yet. */
+  /** flaky: a test that the "Flaky tests" issue (flaky.ts) lists. The run fails all the same. */
   kind: "rule" | "test" | "budget" | "flaky" | "infrastructure";
   /** file:line, or null if the failure has no place in the code. */
   where: string | null;
@@ -128,10 +128,15 @@ type Found = Pick<Failure, "code" | "kind" | "what" | "reproduce" | "fix"> &
 const flags = (browsers: Iterable<string>) =>
   [...browsers].map((browser) => ` --project=${browser}`).join("");
 
-/** The browser tests that failed. The runner annotates at most ten, but the summary lists them all. */
-function browserFailures(job: FailedJob): Found[] {
+/**
+ * The browser tests that failed, or that passed on a retry. The runner annotates at most ten, but
+ * the summary lists them all.
+ */
+function browserFailures(job: FailedJob, outcome: "failed" | "flaky" = "failed"): Found[] {
   const summary = job.annotations.find(({ title }) => title?.includes("Playwright Run Summary"));
-  const listed = /^ *\d+ failed\n((?: {4}.*\n?)+)/m.exec(summary?.message ?? "")?.[1];
+  const section = new RegExp(`^ *\\d+ ${outcome}\\n((?: {4}.*\\n?)+)`, "m");
+  const listed = section.exec(summary?.message ?? "")?.[1];
+  if (outcome === "flaky" && !listed) return [];
   const errors = job.annotations.filter(({ title }) => title?.startsWith("["));
   const name = (title: string) => title.replace(/[\s─]+$/, "").trim();
   const titles = new Set(
@@ -238,7 +243,9 @@ function explain(job: FailedJob, step: string): Found[] {
         where: `${path}:${start_line}`,
         log: cleanLines(message ?? "", "first"),
         reproduce: safePath(path) ? `pnpm test ${path}` : "pnpm test",
-        fix: "Fix the code, or the test if the behaviour was meant to change.",
+        fix: message?.includes("Counterexample:")
+          ? "Fix the code, and add the counterexample to the property's examples so it's always tried."
+          : "Fix the code, or the test if the behaviour was meant to change.",
       }),
     );
     if (floors.length + tests.length > 0) return [...tests, ...floors];
@@ -445,8 +452,15 @@ function failuresOf(job: FailedJob): Failure[] {
       fix: "Re-run the failed jobs. If it happens again, look for something in the change that hangs.",
     });
   }
-  const log = cleanLines(failedStepLog(job.log));
-  return found.map((failure) => ({
+  return found.map((failure) => describe(job, step, failure));
+}
+
+/** The browser tests in a job that failed and then passed on a retry. */
+export const passedOnRetry = (job: FailedJob): Failure[] =>
+  browserFailures(job, "flaky").map((found) => describe(job, "Run Playwright", found));
+
+function describe(job: FailedJob, step: string, failure: Found): Failure {
+  return {
     code: failure.code,
     job: cleanLine(job.name),
     step: cleanLine(step),
@@ -455,11 +469,11 @@ function failuresOf(job: FailedJob): Failure[] {
     what: cleanLine(failure.what.split("\n")[0] ?? ""),
     also: [],
     ...(failure.budget && { budget: failure.budget }),
-    log: failure.log ?? log,
+    log: failure.log ?? cleanLines(failedStepLog(job.log)),
     reproduce: failure.reproduce,
     fix: failure.fix,
     docs: failure.docs ?? `${GUIDE}#workflow`,
-  }));
+  };
 }
 
 /** Every failure once, however many jobs it broke. */
@@ -493,6 +507,56 @@ export function failures(jobs: readonly FailedJob[]): Failure[] {
     found.delete(key);
   }
   return [...found.values()];
+}
+
+export const FLAKY_ISSUE = "Flaky tests";
+
+/** A test on one platform: the job without its shard, the file and the title. */
+export const testKey = (job: string, { where, what }: Pick<Failure, "where" | "what">) =>
+  JSON.stringify([job.replace(/ \d+(\/\d+)?$/, ""), where?.split(":")[0], what]);
+
+/** The hidden line in the issue that marks a test as flaky. Nothing in it can end the comment. */
+export const flakyMarker = (key: string) =>
+  `<!-- known-flaky ${key.replace(/[<>]/g, (c) => (c === "<" ? "\\u003c" : "\\u003e"))} -->`;
+
+interface Issue {
+  number: number;
+  title: string;
+  body: string | null;
+  html_url: string;
+  user: { login: string } | null;
+  pull_request?: object;
+}
+
+/** The open issue that flaky-tests.yml wrote. Anyone can use its title, so the author counts. */
+export async function flakyIssue(api: Api): Promise<Issue | undefined> {
+  const issues = (await api(
+    "issues?state=open&creator=github-actions%5Bbot%5D&per_page=100",
+  )) as Issue[];
+  return issues.find(
+    ({ title, user, pull_request }) =>
+      title === FLAKY_ISSUE && user?.login === "github-actions[bot]" && !pull_request,
+  );
+}
+
+/**
+ * Marks the tests that the issue lists as flaky in every browser they failed in. It only changes
+ * what the report says: the run has failed already. If the issue can't be read, nothing is marked.
+ */
+export async function markFlaky(api: Api, found: Failure[]): Promise<Failure[]> {
+  if (!found.some(({ kind }) => kind === "test")) return found;
+  const issue = await flakyIssue(api).catch(() => undefined);
+  const lines = new Set(issue?.body?.split(/\r?\n/));
+  return found.map((failure) =>
+    failure.kind === "test" &&
+    [failure.job, ...failure.also].every((job) => lines.has(flakyMarker(testKey(job, failure))))
+      ? {
+          ...failure,
+          kind: "flaky",
+          fix: `This test also fails at random (${issue?.html_url}). Unless your change affects what it tests, re-run the failed jobs and leave unrelated code alone. If it fails again, treat it as a real failure.`,
+        }
+      : failure,
+  );
 }
 
 export function report(
@@ -692,7 +756,7 @@ if (import.meta.main) {
     return response.ok ? readTail(response) : "";
   };
   const id = `actions/runs/${env.GITHUB_RUN_ID}/attempts/${context.attempt}`;
-  const found = failures(await failedJobs(context.api, readLog, id));
+  const found = await markFlaky(context.api, failures(await failedJobs(context.api, readLog, id)));
   const number = Number(/^refs\/pull\/(\d+)\/merge$/.exec(context.ref)?.[1] ?? 0);
   const head = env.HEAD_SHA || (env.GITHUB_SHA ?? "");
   const facts = number

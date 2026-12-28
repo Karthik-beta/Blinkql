@@ -629,8 +629,9 @@ jobs:
       # To look up earlier runs, and the pull request they were for.
       actions: read
       pull-requests: read
-      # To read what the failed jobs reported.
+      # To read what the failed jobs reported, and which tests are known to be flaky.
       checks: read
+      issues: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
