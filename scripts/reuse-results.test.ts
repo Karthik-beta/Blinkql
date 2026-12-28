@@ -58,9 +58,11 @@ describe("affectsBrowserTests", () => {
     "bench/datasets/generate.ts",
     "vite.config.ts",
     "playwright.config.ts",
+    "package.json",
     "pnpm-lock.yaml",
     ".nvmrc",
     ".github/workflows/ci.yml",
+    ".github/workflows/nightly-issue.yml",
     "scripts/reuse-results.ts",
     "something/unknown",
   ])("%s does", (path) => expect(affectsBrowserTests(path)).toBe(true));
