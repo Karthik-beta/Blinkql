@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { EngineStatus } from "@/engine/engine";
 import { setChartPreset } from "@/features/charts/chart-preset";
 import { activeTab, resetTabs, setTabSql } from "@/features/editor/tabs";
@@ -124,10 +124,15 @@ describe("App shell", () => {
     expect(sw.register).toHaveBeenCalledOnce();
   });
 
-  it("keeps offering a new version while the engine restarts", () => {
+  it("keeps offering a new version while the engine restarts", async () => {
     sw.waiting = true;
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { getRegistration: async () => ({ active: {}, waiting: {} }) },
+    });
+    onTestFinished(() => void Reflect.deleteProperty(navigator, "serviceWorker"));
     render(<App />);
-    act(() => engine.setStatus({ state: "ready", version: "v1.4.1" }));
+    await act(async () => engine.setStatus({ state: "ready", version: "v1.4.1" }));
     act(() => engine.setStatus({ state: "starting" }));
     sw.waiting = false;
 
