@@ -105,6 +105,7 @@ describe("unneeded", () => {
       event,
       attempt: "2",
       runNumber: 100,
+      before: "",
       ref: "",
       headRef: "feature",
     };

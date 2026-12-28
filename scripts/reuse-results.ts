@@ -18,7 +18,7 @@
 // again here, and all of them have to match. That needs main to have been the base all along.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { setTimeout } from "node:timers/promises";
 import { isTrivial } from "./change-scope.ts";
 
@@ -75,6 +75,8 @@ export interface Context {
   event: string;
   attempt: string;
   runNumber: number;
+  /** For a push, the commit the branch was at until then. */
+  before: string;
   /** For a pull request, refs/pull/<number>/merge. */
   ref: string;
   /** For a pull request, its branch. */
@@ -259,7 +261,9 @@ async function mergedRun(context: Context): Promise<Reuse | undefined> {
   if (last.head_branch !== pull.head.ref) return;
 
   const tree = git(cwd, "rev-parse", "HEAD^{tree}");
-  const tested = testedTrees(cwd, last.head_sha, "HEAD^1");
+  // Not HEAD^1: a rebase merge adds a commit for each of the pull request's.
+  git(cwd, "merge-base", "--is-ancestor", context.before, "HEAD^1");
+  const tested = testedTrees(cwd, last.head_sha, context.before);
   if (!tested.every((candidate) => candidate === tree)) return;
   return ranInFull(await jobsOf(context, last)) ? { jobs: JOBS, run: last } : undefined;
 }
@@ -326,6 +330,7 @@ export function currentRun(): Context {
     event: env.GITHUB_EVENT_NAME ?? "",
     attempt: env.GITHUB_RUN_ATTEMPT ?? "",
     runNumber: Number(env.GITHUB_RUN_NUMBER),
+    before: JSON.parse(readFileSync(env.GITHUB_EVENT_PATH ?? "", "utf8")).before ?? "",
     ref: env.GITHUB_REF ?? "",
     headRef: env.GITHUB_HEAD_REF ?? "",
     async api(path, body) {

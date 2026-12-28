@@ -140,6 +140,8 @@ describe("findReuse", () => {
   let template: string;
   let base: string;
   let time = 1_700_000_000;
+  /** Where main was before the push. */
+  let before: string;
   let runs: Run[];
   let jobs: Record<number, unknown>;
   let pulls: Pull[];
@@ -199,6 +201,7 @@ describe("findReuse", () => {
   const squash = () => {
     const head = git("rev-parse", "feature");
     git("checkout", "-qf", "main");
+    before = git("rev-parse", "HEAD");
     git("merge", "-q", "--squash", "feature");
     git("commit", "-qm", "squashed");
     pulls = [pull(head, { merged_at: "2026-12-28", merge_commit_sha: git("rev-parse", "HEAD") })];
@@ -267,6 +270,7 @@ describe("findReuse", () => {
       runNumber: 100,
       ref: "refs/pull/7/merge",
       headRef: "feature",
+      before,
       ...change,
     });
     return reuse && { jobs: reuse.jobs, run: reuse.run.id };
@@ -458,6 +462,19 @@ describe("findReuse", () => {
   describe("for a push to main", () => {
     it("reuses every job if the pull request's run tested the same files", async () => {
       const run = addRun(merged());
+      expect(await find("push")).toEqual({ jobs: JOBS, run });
+    });
+
+    it("reuses every job after a rebase merge of commits that change the same lines", async () => {
+      start();
+      commit({ "src/a.ts": "2" });
+      const run = addRun(commit({ "src/a.ts": "3" }));
+      const commits = git("rev-list", "--reverse", "main..feature").split("\n");
+      git("checkout", "-qf", "main");
+      before = git("rev-parse", "HEAD");
+      git("cherry-pick", "--no-ff", ...commits);
+      const merge_commit_sha = git("rev-parse", "HEAD");
+      pulls = [pull(commits[1] as string, { merged_at: "2026-12-28", merge_commit_sha })];
       expect(await find("push")).toEqual({ jobs: JOBS, run });
     });
 
