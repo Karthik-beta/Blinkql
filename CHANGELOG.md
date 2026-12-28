@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.2.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v2.1.0...blinkql-v2.2.0) (2026-12-28)
+
+
+### Features
+
+* **site:** thank contributors and list them in the README and on the site ([04c8ac8](https://github.com/Karthik-beta/Blinkql/commit/04c8ac86695a8c97774e9dc740422613b4dc26a2))
+
+
+### Bug fixes
+
+* **ci:** reuse the result of a pull request that lands as several commits ([2d8ddc7](https://github.com/Karthik-beta/Blinkql/commit/2d8ddc7baefcd5d67b7e59819f804b5d940f3113))
+* **history:** keep a saved query's shared mark ([908270b](https://github.com/Karthik-beta/Blinkql/commit/908270bfc064e3335dc151111e111754519e6f88))
+* **offline:** show the update notice only when an older version is active ([3ff5463](https://github.com/Karthik-beta/Blinkql/commit/3ff54633457c09125707c722ef97d480e5ad8e7f))
+
+
+### Documentation
+
+* add a Trust page that shows how to check each claim ([d1f8a36](https://github.com/Karthik-beta/Blinkql/commit/d1f8a36af47e5388d718f50ed4f33357cb7132a9))
+* add an engineering section to the README ([6494c34](https://github.com/Karthik-beta/Blinkql/commit/6494c348a2285b2ce7b11a4579d1592518bd5901))
+* claim only what has been tested ([398c6f1](https://github.com/Karthik-beta/Blinkql/commit/398c6f1c092c70bc3aba803a2fa66b34fe988171))
+
 ## [2.1.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v2.0.0...blinkql-v2.1.0) (2026-12-27)
 
 
