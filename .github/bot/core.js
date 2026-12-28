@@ -57,3 +57,28 @@ export const sent = (comments, key) =>
     ({ author, body }) =>
       author.bot && author.login === "github-actions" && body.startsWith(marker(key)),
   );
+
+/**
+ * How an outside contributor's pull request reached main, or undefined. Either it was merged, or
+ * its work landed through a pull request of the maintainer's: one that says "Lands #N", or that
+ * mentions it and has a commit by its author. Only the team's own words count for that, and when
+ * it isn't clear, nothing landed.
+ */
+export function landing(pull, all, config) {
+  if (!isOutside(pull.author, config)) return;
+  if (pull.merged) return pull.base === "main" ? { at: pull.merged } : undefined;
+  for (const other of all) {
+    if (!other.merged || other.base !== "main" || other.merged < pull.created) continue;
+    if (!isTeam(other.author, config) || isRelease(other, config)) continue;
+    const text = visible(other.body);
+    const mention = new RegExp(`#${pull.number}\\b`);
+    const lands = mention.test(text.match(/^\W*Lands(?:[\s,&]|and|#\d+)+/gim)?.join(" "));
+    const own = other.commits.filter(({ authors }) => authors.includes(pull.author.login));
+    const listed = text.split("\n").some((line) => mention.test(line) && !/\bnot\b/i.test(line));
+    // A commit that names its pull request is only about that one.
+    const theirs = own.some(({ headline }) =>
+      /#\d/.test(headline) ? mention.test(headline) : listed,
+    );
+    if (lands || theirs) return { at: other.merged, via: other.number, credited: own.length > 0 };
+  }
+}

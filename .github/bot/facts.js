@@ -11,6 +11,16 @@ const PULL = `
   closingIssuesReferences(first: 10) { nodes { number } }
   comments(first: 100) { ${COMMENTS} }`;
 
+/** Who wrote the commits, to find work that landed through someone else's pull request. */
+export const COMMITS = `landed: commits(first: 50) { nodes { commit {
+  messageHeadline authors(first: 5) { nodes { user { login } } }
+} } }`;
+export const toCommits = ({ landed }) =>
+  landed.nodes.map(({ commit }) => ({
+    headline: commit.messageHeadline,
+    authors: commit.authors.nodes.map(({ user }) => user?.login),
+  }));
+
 // shortcut: the newest 30 open pull requests and the 50 issues and closed pull requests that
 // changed last, read more pages when the repository gets busier than that between two runs.
 const QUERY = `query($owner: String!, $name: String!) {
@@ -31,7 +41,10 @@ const QUERY = `query($owner: String!, $name: String!) {
     }
     closed: pullRequests(
       states: [MERGED, CLOSED], first: 50, orderBy: { field: UPDATED_AT, direction: DESC }
-    ) { nodes { ${PULL} } }
+    ) { nodes { ${PULL} ${COMMITS} } }
+    releases(first: 5, orderBy: { field: CREATED_AT, direction: DESC }) { nodes {
+      name url tagName isDraft isPrerelease publishedAt tagCommit { committedDate }
+    } }
     issues(first: 50, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes {
       number title state createdAt
       labels(first: 50) { nodes { name } }
@@ -103,9 +116,16 @@ function toOpenPull(pull, config) {
 }
 
 /** GraphQL's answer, as the plan reads it. The rest of the facts are added by `readFacts`. */
-export const toFacts = ({ open, closed, issues }, config) => ({
+export const toFacts = ({ open, closed, issues, releases }, config) => ({
   open: open.nodes.map((pull) => ({ ...toOpenPull(pull, config), waiting: false, behind: 0 })),
-  closed: closed.nodes.map(toPull),
+  closed: closed.nodes.map((pull) => ({ ...toPull(pull), commits: toCommits(pull) })),
+  releases: releases.nodes
+    .filter(({ isDraft, isPrerelease, tagCommit }) => !isDraft && !isPrerelease && tagCommit)
+    .map(({ name, url, tagName, publishedAt, tagCommit }) => ({
+      ...{ name, url, tag: tagName, published: Date.parse(publishedAt) },
+      /** Everything merged up to then is in it. */
+      cut: Date.parse(tagCommit.committedDate),
+    })),
   issues: issues.nodes.map((issue) => ({
     number: issue.number,
     title: issue.title,

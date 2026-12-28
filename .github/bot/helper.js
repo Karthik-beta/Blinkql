@@ -79,7 +79,7 @@ const duplicateOf = (pull, open) =>
     );
   })?.number;
 
-function labelsFor(pull, config) {
+export function labelsFor(pull, config) {
   const type = lookUp(config.typeLabels, /^(\w+)(\([^)]*\))?!?:/.exec(pull.title)?.[1]);
   const areas = config.areaLabels
     .filter(([path]) => pull.files.some((file) => path.test(file)))

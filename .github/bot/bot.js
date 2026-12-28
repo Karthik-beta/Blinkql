@@ -3,7 +3,7 @@
 //
 //   BOT_MODE=live GITHUB_TOKEN=… node .github/bot/bot.js     any other BOT_MODE only says what it
 //                                                            would have done, in the job summary
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { config } from "./config.js";
 import { marker } from "./core.js";
@@ -11,8 +11,7 @@ import { readFacts } from "./facts.js";
 import { client } from "./github.js";
 import { helperPlan } from "./helper.js";
 import * as say from "./messages.js";
-
-export const planAll = (facts, now, settings) => helperPlan(facts, now, settings);
+import { thanksPlan } from "./thanks.js";
 
 async function send(action, facts, github, settings) {
   const { type, number, body } = action;
@@ -42,11 +41,11 @@ function describe({ type, number, labels, body }) {
 }
 
 /** Does one run, and returns what the job summary should say. */
-export async function run({ mode, github, now, settings = config }) {
+export async function run({ mode, github, now, credited, settings = config }) {
   const live = mode === "live";
   if (Number.isNaN(Date.parse(settings.start))) throw new Error("The start date isn't a date");
   const facts = await readFacts(github, settings);
-  const plan = planAll(facts, now, settings);
+  const plan = [...helperPlan(facts, now, settings), ...thanksPlan(facts, now, settings, credited)];
   const messages = plan.filter(({ type }) => type === "comment" || type === "alert").length;
   const tooMany = messages > settings.mostMessages;
   // Alerts go first, because some messages say that the maintainer has been told.
@@ -76,7 +75,8 @@ export async function run({ mode, github, now, settings = config }) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { BOT_MODE: mode, GITHUB_TOKEN: token, GITHUB_STEP_SUMMARY } = process.env;
   const github = client({ token, repo: config.repo });
-  const { text, failed } = await run({ mode, github, now: Date.now() });
+  const credited = Object.keys(JSON.parse(readFileSync(config.credits.list, "utf8")));
+  const { text, failed } = await run({ mode, github, credited, now: Date.now() });
   appendFileSync(GITHUB_STEP_SUMMARY, text);
   if (failed) process.exit(1);
 }

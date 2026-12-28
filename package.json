@@ -24,6 +24,7 @@
     "preflight": "node scripts/preflight.ts",
     "explain": "node scripts/explain.ts",
     "land": "node scripts/land.ts",
+    "credits": "node .github/bot/credits.js",
     "prepare": "lefthook install",
     "bench": "pnpm build && node bench/run.ts",
     "bench:micro": "node bench/micro/run.ts",

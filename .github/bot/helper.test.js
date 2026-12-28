@@ -3,6 +3,7 @@ import { run } from "./bot.js";
 import { claims, holderAt, marker, sent } from "./core.js";
 import { issue, pullAt, says, settings, user, world } from "./fixtures/world.js";
 import { client } from "./github.js";
+import * as say from "./messages.js";
 
 /** Runs the bot once at `time`, and returns the texts it wrote and the world after it. */
 async function at(time, state, mode = "live") {
@@ -405,6 +406,7 @@ describe("hostile text", () => {
     const { said, writes } = await at(time, { pulls: [pull] });
     expect(said(240)[0].body).toContain("`x`: something went wrong.");
     expect(writes.filter(({ path }) => path.endsWith("/labels"))).toEqual([]);
+    expect(say.thanks("ann", { title: `${type}: x` })).toContain("easier to keep in good shape");
   });
 
   it("can't pretend to be the bot's own message", async () => {

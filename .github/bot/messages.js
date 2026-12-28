@@ -1,6 +1,7 @@
 // Every word the bot says. Names come from GitHub logins. Titles, comments and other people's text
 // are never repeated here as they are.
 import { config } from "./config.js";
+import { lookUp } from "./core.js";
 
 const { project, repo, team } = config;
 const [maintainer] = team;
@@ -110,12 +111,64 @@ export const claimMerged = (login, pull, closed) =>
       : `@${login}, #${pull} has just been merged and touches this issue, which you've claimed. Please look at it before you go on, in case it changes what's left to do.`,
   );
 
+/** A title as an unformatted quote: nothing in it can link, mention, hide or format anything. */
+function quote(title) {
+  const words = title
+    .replace(/^\w+(\([^)]*\))?!?:\s*/, "")
+    .replace(/[`<>\p{C}]/gu, "")
+    .trim();
+  return `\`${words.length > 120 ? `${words.slice(0, 120)}…` : words || "your change"}\``;
+}
+
+/** What each type of change does for the people who use the project. */
+const benefits = {
+  feat: "so everyone who uses it can do something new",
+  fix: "so nobody else runs into that problem",
+  perf: "so it's faster for everyone who uses it",
+  docs: "so it's easier for the next person to find their way",
+  test: "so that part keeps working for everyone who uses it",
+};
+
+/** The maintainer's own words. The rest of the message is the bot's, so these are marked. */
+export const personalNote = (text) =>
+  [
+    `\`${maintainer}\` wrote this for you:`,
+    "",
+    ...text.split(/\r?\n/).map((line) => `> ${line}`),
+  ].join("\n");
+
+export function thanks(login, { title, via, credited, release, shipped, idea, personal }) {
+  const benefit =
+    lookUp(benefits, /^\w+/.exec(title)?.[0]) ?? "so it's easier to keep in good shape";
+  const lines = [`Thank you, @${login}! ${quote(title)} is now part of ${project}, ${benefit}.`];
+  if (via) {
+    const author = credited ? ", with you as the author of your commits" : "";
+    lines.push(`It reached \`main\` through #${via}${author}, which is why this one is closed.`);
+  }
+  if (shipped) lines.push(`It's already out, in [${shipped.name}](${shipped.url}).`);
+  else lines.push(`It will ship in the next release${release ? `, #${release}` : ""}.`);
+  if (personal) lines.push(personalNote(personal));
+  if (idea) {
+    lines.push(
+      `If you'd like another, #${idea} is free and in the same area. Comment \`/claim\` there to take it.`,
+    );
+  }
+  return signed(lines.join("\n\n"));
+}
+
+export const released = (login, { name, url }, pulls) =>
+  signed(
+    `@${login}, [${name}](${url}) is out, and your work is in it: ${pulls.map((n) => `#${n}`).join(", ")}. Thank you!\n\nYou can use it at ${config.site}. If you don't see it there yet, the site is still updating.`,
+  );
+
 // To the maintainer only.
 export const inboxTitle = "Contributors are waiting for a reply";
 export const inbox = `This is where ${project}'s bot tells @${maintainer} that a contributor is waiting. It adds a comment for each new case, so leave this open or closed as you like, and mute it to stop the notifications.`;
 
 const link = (number) => `https://github.com/${repo}/pull/${number}`;
 export const alerts = {
+  credits: (number, logins) =>
+    `@${maintainer}, ${link(number)} ships work by ${logins.map((login) => `\`${login}\``).join(", ")}, not yet listed as a contributor. Before you merge it, run \`${config.credits.update}\` and open that change as a pull request.`,
   approve: (number, login) =>
     `@${maintainer}, the checks on ${link(number)} by \`${login}\` wait for your approval. Read the change first, above all anything in \`.github/\`, \`scripts/\` or \`package.json\`.`,
   late: (number, login, since) =>

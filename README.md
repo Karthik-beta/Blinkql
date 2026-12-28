@@ -96,6 +96,14 @@ You don't need to write code to make a difference. Run the benchmarks on your ha
 - [Roadmap](https://github.com/Karthik-beta/Blinkql/wiki/Roadmap-and-Milestones): what's done and what's next
 - [Code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md)
 
+## Contributors
+
+Thank you to everyone whose work is in Blinkql:
+
+<!-- contributors:start, kept by `pnpm credits` -->
+[yoreva-01](https://github.com/yoreva-01), [hiyouwhatsapp](https://github.com/hiyouwhatsapp), [Furox-Art](https://github.com/Furox-Art), [flaviomartil](https://github.com/flaviomartil), [bytesofjose](https://github.com/bytesofjose) and [Sivanesh-171](https://github.com/Sivanesh-171).
+<!-- contributors:end -->
+
 ## Licence
 
 [MIT](LICENSE)

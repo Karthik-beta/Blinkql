@@ -56,6 +56,15 @@ export const config = {
   /** Checks that only repeat what others found. */
   repeats: ["ci-ok"],
 
+  /** Issues that a contributor could be offered next have one of these labels. */
+  offered: ["good first issue", "help wanted"],
+  site: "https://blinkql.karthik.nz",
+  credits: {
+    /** Every contributor so far. The site's build and the README's list come from it. */
+    list: "src/site/contributors.json",
+    update: "pnpm credits",
+  },
+
   gate: {
     /** Until this day the gate only warns: two weeks after it merged. */
     failsFrom: "2027-01-12",

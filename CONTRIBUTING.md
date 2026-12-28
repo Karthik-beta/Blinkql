@@ -47,6 +47,7 @@ The dev server starts at http://localhost:5173. `pnpm install` also installs the
 | `pnpm preflight` | The quick checks that your changed files need, and a list of what CI adds (`--json` for a report like CI's) |
 | `pnpm explain <PR>` | What failed in a pull request's latest checks, and how to reproduce and fix it (needs the [GitHub CLI](https://cli.github.com)) |
 | `pnpm land <PR...>` | Maintainer only: update, wait for the checks and squash-merge their own pull requests, one at a time |
+| `pnpm credits` | Maintainer only: list new contributors in the README and on the site, before a release (needs the [GitHub CLI](https://cli.github.com)) |
 | `pnpm test` | Unit and integration tests (Vitest) |
 | `pnpm test:coverage` | Unit and integration tests with V8 coverage |
 | `pnpm test:watch` | Unit and integration tests, rerun as you save (Vitest watch mode) |
@@ -90,6 +91,8 @@ A full `pnpm test:coverage` run at `b2ae48f` measured this baseline on Linux wit
 6. **CI must pass**: typecheck, Biome, unit tests and coverage, build, end-to-end tests in all three browsers, and the performance budgets (bundle size, Lighthouse and the benchmark smoke test). A pull request that touches only files that can't affect the app, such as this one or the README, skips everything but the title, commit, licence and Biome checks; [`scripts/change-scope.ts`](scripts/change-scope.ts) lists those files. When CI fails, its Summary page says what failed, how to reproduce it and how to fix it, and its `report` artifact holds the same as JSON. `main` is protected, so every change lands through a pull request.
 
 Releases are automated. [release-please](https://github.com/googleapis/release-please) reads the commit messages on `main` and keeps a release PR open with the next version and its `CHANGELOG.md` entry: `feat` raises the minor version, and `fix` and `perf` raise the patch version. So pick the commit type that describes the change for users, and don't edit `CHANGELOG.md` by hand.
+
+The maintainer can comment `/thanks` with a message on an outside contributor's pull request to add it to the bot's thank-you.
 
 Changes that are hard to reverse, such as a new core dependency or a change to how data flows or is stored, need an [Architecture Decision Record](https://github.com/Karthik-beta/Blinkql/wiki/Architecture-Decision-Records). Start with a discussion, then add the ADR in your pull request.
 
