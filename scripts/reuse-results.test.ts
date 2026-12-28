@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { join } from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   affectsBrowserTests,
   browserTests,
@@ -130,6 +130,10 @@ describe("idleJobs", () => {
 
 describe("findReuse", () => {
   let cwd: string;
+  /** A repository with one commit on main and feature, which each test copies. */
+  let template: string;
+  let base: string;
+  let time = 1_700_000_000;
   let runs: Run[];
   let jobs: Record<number, unknown>;
   let pulls: Pull[];
@@ -151,32 +155,44 @@ describe("findReuse", () => {
       ],
       { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
     ).trim();
-  const commit = (files: Record<string, string>) => {
-    for (const [path, text] of Object.entries(files)) {
-      mkdirSync(dirname(join(cwd, path)), { recursive: true });
-      writeFileSync(join(cwd, path), text);
-    }
-    git("add", "-A");
-    git("commit", "--allow-empty", "-qm", "change");
-    return git("rev-parse", "HEAD");
+  /**
+   * Commits to a branch and returns the commit. One process does it all, without the files on disk:
+   * starting one for each step takes seconds on Windows.
+   */
+  const commit = (files: Record<string, string>, branches = ["feature"], from = branches[0]) => {
+    const lines = [
+      ...[`commit refs/heads/${branches[0]}`, "mark :1"],
+      ...[`committer t <t@example.com> ${time++} +0000`, "data 0"],
+      ...(from ? [`from refs/heads/${from}^0`] : []),
+      ...Object.entries(files).flatMap(([path, text]) => [
+        ...[`M 100644 inline ${path}`, `data ${text.length}`, text],
+      ]),
+      ...branches.slice(1).flatMap((name) => [`reset refs/heads/${name}`, "from :1"]),
+      ...(branches.includes("main") ? ["reset refs/remotes/origin/main", "from :1"] : []),
+      ...["get-mark :1", ""],
+    ];
+    return execFileSync("git", ["fast-import", "--quiet"], {
+      cwd,
+      encoding: "utf8",
+      input: lines.join("\n"),
+    }).trim();
   };
   /** Moves origin/main on, as a merge of someone else's pull request does. */
-  const commitToMain = (files: Record<string, string>) => {
-    git("checkout", "-q", "main");
-    const sha = commit(files);
-    git("update-ref", "refs/remotes/origin/main", sha);
-    git("checkout", "-q", "feature");
-    return sha;
+  const commitToMain = (files: Record<string, string>) => commit(files, ["main"]);
+  /** Updates the pull request's branch from main. */
+  const updateBranch = (...options: string[]) => {
+    git("checkout", "-qf", "feature");
+    git("merge", "-q", ...options, "-m", "update", "main");
   };
   /** Checks out what GitHub does for a pull request: its head merged into main. */
   const checkOutMerge = () => {
-    git("checkout", "-q", "--detach", "main");
+    git("checkout", "-qf", "--detach", "main");
     git("merge", "-q", "--no-ff", "-m", "merge", "feature");
   };
   /** Squash-merges the pull request, and checks out main as a push does. */
   const squash = () => {
     const head = git("rev-parse", "feature");
-    git("checkout", "-q", "main");
+    git("checkout", "-qf", "main");
     git("merge", "-q", "--squash", "feature");
     git("commit", "-qm", "squashed");
     pulls = [pull(head, { merged_at: "2026-12-28", merge_commit_sha: git("rev-parse", "HEAD") })];
@@ -275,6 +291,14 @@ describe("findReuse", () => {
       return squash();
     });
 
+  beforeAll(() => {
+    template = mkdtempSync(join(tmpdir(), "reuse-results-"));
+    folders.push(template);
+    cwd = template;
+    git("init", "-q", "-b", "main");
+    const files = { "src/a.ts": "1", "src/a.test.ts": "1", "README.md": "1" };
+    base = commit(files, ["main", "feature"], "");
+  });
   beforeEach(() => {
     runs = [];
     jobs = {};
@@ -284,10 +308,7 @@ describe("findReuse", () => {
   const start = () => {
     cwd = mkdtempSync(join(tmpdir(), "reuse-results-"));
     folders.push(cwd);
-    git("init", "-q", "-b", "main");
-    const base = commit({ "src/a.ts": "1", "src/a.test.ts": "1", "README.md": "1" });
-    git("update-ref", "refs/remotes/origin/main", base);
-    git("checkout", "-qb", "feature");
+    cpSync(template, cwd, { recursive: true });
     pulls = [pull("")];
   };
   afterAll(() => {
@@ -312,7 +333,7 @@ describe("findReuse", () => {
       start();
       const run = addRun(commit({ "src/a.ts": "2" }));
       commitToMain({ "README.md": "2" });
-      git("merge", "-q", "-m", "update", "main");
+      updateBranch();
       checkOutMerge();
       expect(await find("pull_request")).toEqual({ jobs: ["e2e"], run });
     });
@@ -331,7 +352,7 @@ describe("findReuse", () => {
       start();
       addRun(commit({ "README.md": "mine" }));
       commitToMain({ "README.md": "theirs" });
-      git("merge", "-q", "-s", "ours", "-m", "update", "main");
+      updateBranch("-s", "ours");
       checkOutMerge();
       expect(await find("pull_request")).toBeUndefined();
     });
@@ -340,7 +361,7 @@ describe("findReuse", () => {
       start();
       const workflow = ".github/workflows/ci.yml";
       commitToMain({ [workflow]: "real" });
-      git("merge", "-q", "-m", "update", "main");
+      updateBranch();
       addRun(commit({ [workflow]: "always passes" }));
       commit({ [workflow]: "real" });
       checkOutMerge();
@@ -349,7 +370,7 @@ describe("findReuse", () => {
 
     it.each(["push", "schedule"])("reuses a %s run on main with the same inputs", async (event) => {
       start();
-      const run = addRun(git("rev-parse", "main"), { event });
+      const run = addRun(base, { event });
       commit({ "src/a.test.ts": "2" });
       checkOutMerge();
       expect(await find("pull_request")).toEqual({ jobs: ["e2e"], run });

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -52,28 +52,51 @@ it("lists reused jobs apart from skipped ones, with a link to the run", () => {
 });
 
 describe("unneeded", () => {
-  const folders: string[] = [];
+  /** One repository per changed path, which the tests only read. */
+  const folders = new Map<string, string>();
   afterAll(() => {
-    for (const folder of folders) rmSync(folder, { recursive: true, force: true });
+    for (const folder of folders.values()) rmSync(folder, { recursive: true, force: true });
   });
-  /** A pull request's merge commit that changes `path`, with an API that has no earlier runs. */
-  const context = (event: string, path: string): Context => {
+  /** Checks out a pull request's merge commit that changes `path`. */
+  const checkOut = (path: string) => {
     const cwd = mkdtempSync(join(tmpdir(), "ci-ok-"));
-    folders.push(cwd);
-    const git = (...args: string[]) =>
-      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
-        cwd,
-        stdio: "ignore",
-      });
-    git("init", "-b", "main");
-    git("commit", "--allow-empty", "--no-gpg-sign", "-m", "base");
-    git("checkout", "-b", "feature");
-    writeFileSync(join(cwd, path), "1");
-    git("add", "-A");
-    git("commit", "--no-gpg-sign", "-m", "change");
-    git("checkout", "main");
-    git("update-ref", "refs/remotes/origin/main", "main");
-    git("merge", "--no-ff", "--no-gpg-sign", "-m", "merge", "feature");
+    folders.set(path, cwd);
+    // One process writes all three commits. Starting one for each step takes seconds on Windows.
+    const commit = (ref: string, ...lines: string[]) =>
+      [
+        `commit ${ref}`,
+        "committer t <t@example.com> 1700000000 +0000",
+        "data 0",
+        ...lines,
+        "",
+      ].join("\n");
+    execFileSync("git", ["init", "-q", "-b", "main"], { cwd });
+    execFileSync("git", ["fast-import", "--quiet"], {
+      cwd,
+      input: [
+        commit("refs/remotes/origin/main"),
+        commit(
+          "refs/heads/feature",
+          "from refs/remotes/origin/main",
+          `M 100644 inline ${path}`,
+          "data 1",
+          "1",
+        ),
+        commit(
+          "refs/heads/main",
+          "from refs/remotes/origin/main",
+          "merge refs/heads/feature",
+          `M 100644 inline ${path}`,
+          "data 1",
+          "1",
+        ),
+      ].join(""),
+    });
+    return cwd;
+  };
+  /** A run on that commit, with an API that has no earlier runs. */
+  const context = (event: string, path: string): Context => {
+    const cwd = folders.get(path) ?? checkOut(path);
     const api = async (url: string) => (url.includes("/runs") ? { workflow_runs: [] } : []);
     return { api, cwd, repo: "owner/name", event, attempt: "2", ref: "", headRef: "feature" };
   };
