@@ -47,8 +47,8 @@ It's built for the exports teams live with, such as online-shop orders, website 
 - **Work from the keyboard** with the command palette (Ctrl+K, or ⌘K on a Mac) and a keyboard shortcut reference.
 - **Tell the whole story in a notebook**: your queries on one page with text, charts and results, each able to build on the one before. Run them in order, then export one HTML report.
 - **Share a query** as a link that carries the SQL and chart settings, never the data.
-- **Work offline** once the app has loaded.
-- **Use it by keyboard or screen reader**: the workbench targets WCAG 2.2 AA, with automated accessibility checks in light and dark themes, and the theme follows your system's setting.
+- **Work offline** once the app has loaded. Your first SQLite file needs a connection, to fetch its reader.
+- **Use it by keyboard**: the workbench targets WCAG 2.2 AA, with automated accessibility checks in light and dark themes. It has not yet had a full screen reader test by a person, and the theme follows your system's setting.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/chart-dark.png">

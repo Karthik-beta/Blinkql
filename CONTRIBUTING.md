@@ -62,6 +62,8 @@ The dev server starts at http://localhost:5173. `pnpm install` also installs the
 | `pnpm bench:data` | Generate the benchmark datasets |
 | `pnpm bench:smoke` | A short benchmark run against generous ceilings, after `pnpm build` |
 
+**Code style:** follow the lint rules and formatting in [`biome.json`](biome.json). `pnpm check` checks them and `pnpm check:fix` applies fixes.
+
 Before your first `pnpm test:e2e`, download Playwright's browsers with `pnpm exec playwright install`. End-to-end tests run against the production build, which Playwright starts for you.
 
 You don't need to run the full unit, end-to-end, Lighthouse or benchmark suites before opening a pull request: CI runs them. The git hooks run only quick checks. While you work, run just the tests for what you're changing, for example `pnpm test src/features/results` or `pnpm test:e2e e2e/results.spec.ts --project=chromium`.
