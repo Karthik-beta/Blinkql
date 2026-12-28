@@ -3,7 +3,16 @@
 import { appendFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { config } from "./config.js";
-import { claims, comment, holderAt, isOutside, isTeam, person, visible } from "./core.js";
+import {
+  claims,
+  comment,
+  holderAt,
+  isOutside,
+  isRelease,
+  isTeam,
+  person,
+  visible,
+} from "./core.js";
 import { client } from "./github.js";
 
 const QUERY = `query($owner: String!, $name: String!, $number: Int!) {
@@ -61,9 +70,9 @@ const ticked = (text, label) => new RegExp(`^\\s*[-*] \\[x\\] ${label}`, "im").e
 
 /** What a pull request lacks, in words for its author. */
 export function problems(facts, now, settings = config) {
-  const { title, body, branch, fork, author, labels, files, issues, others } = facts;
-  const { gate, releaseBranch } = settings;
-  if (author.bot || (!fork && branch.startsWith(releaseBranch))) return [];
+  const { title, body, author, labels, files, issues, others } = facts;
+  const { gate } = settings;
+  if (author.bot || isRelease(facts, settings)) return [];
   if (labels.includes(gate.skipLabel)) {
     return reason(body, "Gate skipped")
       ? []

@@ -1,0 +1,55 @@
+# Answers contributors, labels pull requests and tells the maintainer who is waiting
+# (.github/bot/bot.js).
+#
+# Everything here runs main's own code with a token that can write comments and labels. These
+# events always use this file as it is on main, for a fork's pull request too, and nothing from a
+# pull request is ever checked out. The repository variable BOT_MODE must be exactly "live", or
+# it only writes what it would have done to the run's summary.
+#
+# Every run does everything that's due, whatever started it, and runs wait for each other. So two
+# never overlap, and one that GitHub drops from the queue is made up for by the next.
+
+name: Contributor bot
+
+on:
+  schedule:
+    # GitHub often starts these late, so nothing promises a quarter of an hour.
+    - cron: "7,22,37,52 * * * *"
+  issue_comment:
+    types: [created]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  bot:
+    # Not in forks. Of the comments, only commands can't wait for the next scheduled run.
+    if: ${{ github.repository == 'Karthik-beta/Blinkql' && (github.event_name != 'issue_comment' || startsWith(github.event.comment.body, '/')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: contributor-bot
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      # To see which checks wait for approval, and which step failed.
+      actions: read
+      checks: read
+      statuses: read
+      # Comments and labels, on issues and on pull requests.
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: .github/bot
+
+      - name: Answer contributors
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BOT_MODE: ${{ vars.BOT_MODE }}
+        run: node .github/bot/bot.js

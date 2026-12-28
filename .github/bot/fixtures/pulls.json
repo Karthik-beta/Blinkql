@@ -1,0 +1,1280 @@
+{
+  "240": {
+    "number": 240,
+    "title": "feat(catalog): open SQLite databases saved as .db3, .s3db or .sl3",
+    "createdAt": "2026-12-08T12:29:46Z",
+    "mergedAt": "2026-12-18T06:21:27Z",
+    "closedAt": "2026-12-18T06:21:27Z",
+    "isDraft": false,
+    "maintainerCanModify": false,
+    "baseRefName": "main",
+    "headRefName": "support-sqlite-extensions",
+    "isCrossRepository": true,
+    "body": "Closes #238",
+    "authorAssociation": "FIRST_TIME_CONTRIBUTOR",
+    "author": {
+      "__typename": "User",
+      "login": "sqlite-fan"
+    },
+    "labels": {
+      "nodes": []
+    },
+    "files": {
+      "nodes": [
+        {
+          "path": "docs/browser-support/index.html"
+        },
+        {
+          "path": "docs/open-files/index.html"
+        },
+        {
+          "path": "src/features/catalog/formats.test.ts"
+        },
+        {
+          "path": "src/features/catalog/formats.ts"
+        }
+      ]
+    },
+    "closingIssuesReferences": {
+      "nodes": [
+        {
+          "number": 238
+        }
+      ]
+    },
+    "timelineItems": {
+      "filteredCount": 0
+    },
+    "comments": [
+      {
+        "databaseId": 24001,
+        "createdAt": "2026-12-10T21:51:38Z",
+        "author": {
+          "__typename": "User",
+          "login": "sqlite-fan"
+        },
+        "body": "…"
+      },
+      {
+        "databaseId": 24002,
+        "createdAt": "2026-12-12T12:18:26Z",
+        "author": {
+          "__typename": "User",
+          "login": "sqlite-fan"
+        },
+        "body": "…"
+      },
+      {
+        "databaseId": 24003,
+        "createdAt": "2026-12-18T05:27:03Z",
+        "author": {
+          "__typename": "User",
+          "login": "sqlite-fan"
+        },
+        "body": "…"
+      }
+    ],
+    "reviews": [
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-09T11:54:49Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      },
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-11T12:55:49Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      },
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-18T04:58:18Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      },
+      {
+        "state": "APPROVED",
+        "submittedAt": "2026-12-18T05:30:16Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      }
+    ],
+    "commits": [
+      {
+        "messageHeadline": "feat(catalog): open SQLite databases saved as .db3, .s3db or .sl3",
+        "authors": ["sqlite-fan"]
+      },
+      {
+        "messageHeadline": "feat(catalog): list db3, s3db and sl3 in browser support docs",
+        "authors": ["sqlite-fan"]
+      },
+      {
+        "messageHeadline": "Merge branch 'main' into support-sqlite-extensions",
+        "authors": ["owner"]
+      },
+      {
+        "messageHeadline": "Merge branch 'main' into support-sqlite-extensions",
+        "authors": ["owner"]
+      },
+      {
+        "messageHeadline": "Merge branch 'main' into support-sqlite-extensions",
+        "authors": ["owner"]
+      }
+    ],
+    "pushed": {
+      "by": "owner",
+      "at": "2026-12-18T05:59:46Z"
+    }
+  },
+  "241": {
+    "number": 241,
+    "title": "feat(samples): add retail sales_lines sample",
+    "createdAt": "2026-12-08T14:21:46Z",
+    "mergedAt": null,
+    "closedAt": null,
+    "isDraft": false,
+    "maintainerCanModify": true,
+    "baseRefName": "main",
+    "headRefName": "feat/sales-lines-sample",
+    "isCrossRepository": true,
+    "body": "Closes #234 (sample half; the template comes in a follow-up PR).",
+    "authorAssociation": "FIRST_TIME_CONTRIBUTOR",
+    "author": {
+      "__typename": "User",
+      "login": "quiet-author"
+    },
+    "labels": {
+      "nodes": []
+    },
+    "files": {
+      "nodes": [
+        {
+          "path": "docs/get-started/index.html"
+        },
+        {
+          "path": "docs/keyboard-shortcuts/index.html"
+        },
+        {
+          "path": "src/app/App.test.tsx"
+        },
+        {
+          "path": "src/features/samples/samples.test.ts"
+        },
+        {
+          "path": "src/features/samples/samples.ts"
+        }
+      ]
+    },
+    "closingIssuesReferences": {
+      "nodes": [
+        {
+          "number": 234
+        }
+      ]
+    },
+    "timelineItems": {
+      "filteredCount": 0
+    },
+    "comments": [
+      {
+        "databaseId": 24101,
+        "createdAt": "2026-12-19T07:24:12Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        },
+        "body": "…"
+      }
+    ],
+    "reviews": [
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-09T11:54:50Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      },
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-11T12:55:51Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      },
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-18T04:58:24Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      }
+    ],
+    "commits": [
+      {
+        "messageHeadline": "feat(samples): add retail sales_lines sample",
+        "authors": ["quiet-author"]
+      }
+    ],
+    "pushed": {
+      "by": "quiet-author",
+      "at": "2026-12-08T14:21:09Z"
+    }
+  },
+  "242": {
+    "number": 242,
+    "title": "feat(templates): add ABC analysis of products by revenue",
+    "createdAt": "2026-12-08T14:21:48Z",
+    "mergedAt": null,
+    "closedAt": null,
+    "isDraft": false,
+    "maintainerCanModify": true,
+    "baseRefName": "main",
+    "headRefName": "feat/abc-analysis-template",
+    "isCrossRepository": true,
+    "body": "Closes #234 (template half; the `sales_lines` sample comes in a separate PR).",
+    "authorAssociation": "FIRST_TIME_CONTRIBUTOR",
+    "author": {
+      "__typename": "User",
+      "login": "quiet-author"
+    },
+    "labels": {
+      "nodes": []
+    },
+    "files": {
+      "nodes": [
+        {
+          "path": "docs/templates/index.html"
+        },
+        {
+          "path": "src/features/templates/library/abc-analysis.test.ts"
+        },
+        {
+          "path": "src/features/templates/library/abc-analysis.ts"
+        }
+      ]
+    },
+    "closingIssuesReferences": {
+      "nodes": [
+        {
+          "number": 234
+        }
+      ]
+    },
+    "timelineItems": {
+      "filteredCount": 0
+    },
+    "comments": [
+      {
+        "databaseId": 24201,
+        "createdAt": "2026-12-19T07:24:14Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        },
+        "body": "…"
+      }
+    ],
+    "reviews": [
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-09T11:54:53Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      },
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-11T12:55:53Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      },
+      {
+        "state": "CHANGES_REQUESTED",
+        "submittedAt": "2026-12-18T04:59:26Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      }
+    ],
+    "commits": [
+      {
+        "messageHeadline": "feat(templates): add ABC analysis of products by revenue",
+        "authors": ["quiet-author"]
+      }
+    ],
+    "pushed": {
+      "by": "quiet-author",
+      "at": "2026-12-08T14:21:10Z"
+    }
+  },
+  "279": {
+    "number": 279,
+    "title": "feat(results): show Shift+F10 in the shortcuts dialog and column header hint",
+    "createdAt": "2026-12-12T03:40:42Z",
+    "mergedAt": null,
+    "closedAt": "2026-12-23T07:29:03Z",
+    "isDraft": false,
+    "maintainerCanModify": false,
+    "baseRefName": "main",
+    "headRefName": "fix/issue-236",
+    "isCrossRepository": true,
+    "body": "",
+    "authorAssociation": "FIRST_TIME_CONTRIBUTOR",
+    "author": {
+      "__typename": "User",
+      "login": "shortcut-author"
+    },
+    "labels": {
+      "nodes": []
+    },
+    "files": {
+      "nodes": [
+        {
+          "path": "src/features/commands/ShortcutsDialog.test.tsx"
+        },
+        {
+          "path": "src/features/commands/ShortcutsDialog.tsx"
+        },
+        {
+          "path": "src/features/results/ResultsTable.test.tsx"
+        },
+        {
+          "path": "src/features/results/ResultsTable.tsx"
+        }
+      ]
+    },
+    "closingIssuesReferences": {
+      "nodes": [
+        {
+          "number": 236
+        }
+      ]
+    },
+    "timelineItems": {
+      "filteredCount": 0
+    },
+    "comments": [
+      {
+        "databaseId": 27901,
+        "createdAt": "2026-12-16T09:31:03Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        },
+        "body": "…"
+      },
+      {
+        "databaseId": 27902,
+        "createdAt": "2026-12-16T09:36:20Z",
+        "author": {
+          "__typename": "User",
+          "login": "shortcut-author"
+        },
+        "body": "…"
+      },
+      {
+        "databaseId": 27903,
+        "createdAt": "2026-12-17T08:49:37Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        },
+        "body": "…"
+      },
+      {
+        "databaseId": 27904,
+        "createdAt": "2026-12-19T07:24:10Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        },
+        "body": "…"
+      },
+      {
+        "databaseId": 27905,
+        "createdAt": "2026-12-23T07:29:02Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        },
+        "body": "…"
+      }
+    ],
+    "reviews": [
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-18T04:58:15Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      }
+    ],
+    "commits": [
+      {
+        "messageHeadline": "feat: show Shift+F10 for a column's menu in the shortcuts (#236)",
+        "authors": ["shortcut-author"]
+      },
+      {
+        "messageHeadline": "Merge branch 'main' into fix/issue-236",
+        "authors": ["owner"]
+      },
+      {
+        "messageHeadline": "Merge branch 'main' into fix/issue-236",
+        "authors": ["owner"]
+      },
+      {
+        "messageHeadline": "Merge branch 'main' into fix/issue-236",
+        "authors": ["owner"]
+      }
+    ],
+    "pushed": {
+      "by": "owner",
+      "at": "2026-12-18T06:04:10Z"
+    }
+  },
+  "285": {
+    "number": 285,
+    "title": "feat(templates): add defect Pareto template for quality checks",
+    "createdAt": "2026-12-17T22:04:49Z",
+    "mergedAt": null,
+    "closedAt": "2026-12-23T07:28:59Z",
+    "isDraft": false,
+    "maintainerCanModify": false,
+    "baseRefName": "main",
+    "headRefName": "feat/defect-pareto",
+    "isCrossRepository": true,
+    "body": "Closes #231",
+    "authorAssociation": "FIRST_TIME_CONTRIBUTOR",
+    "author": {
+      "__typename": "User",
+      "login": "template-author"
+    },
+    "labels": {
+      "nodes": []
+    },
+    "files": {
+      "nodes": [
+        {
+          "path": "docs/templates/index.html"
+        },
+        {
+          "path": "e2e/landing.tests.ts"
+        },
+        {
+          "path": "index.html"
+        },
+        {
+          "path": "src/features/templates/library/defect-pareto.test.ts"
+        },
+        {
+          "path": "src/features/templates/library/defect-pareto.ts"
+        }
+      ]
+    },
+    "closingIssuesReferences": {
+      "nodes": [
+        {
+          "number": 231
+        }
+      ]
+    },
+    "timelineItems": {
+      "filteredCount": 0
+    },
+    "comments": [
+      {
+        "databaseId": 28501,
+        "createdAt": "2026-12-23T07:28:59Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        },
+        "body": "…"
+      }
+    ],
+    "reviews": [
+      {
+        "state": "CHANGES_REQUESTED",
+        "submittedAt": "2026-12-18T04:57:15Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      },
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-18T04:59:33Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      },
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-18T15:01:59Z",
+        "author": {
+          "__typename": "User",
+          "login": "template-author"
+        }
+      },
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-18T16:02:08Z",
+        "author": {
+          "__typename": "User",
+          "login": "template-author"
+        }
+      },
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-19T07:24:06Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      },
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-19T17:01:45Z",
+        "author": {
+          "__typename": "User",
+          "login": "template-author"
+        }
+      }
+    ],
+    "commits": [
+      {
+        "messageHeadline": "feat(templates): add defect Pareto template for quality checks",
+        "authors": ["template-author"]
+      },
+      {
+        "messageHeadline": "fix(templates): exclude blank defect names from defect Pareto",
+        "authors": ["template-author"]
+      },
+      {
+        "messageHeadline": "test(e2e): count Defect Pareto in the landing template list",
+        "authors": ["template-author"]
+      },
+      {
+        "messageHeadline": "Merge branch 'main' into feat/defect-pareto",
+        "authors": ["template-author"]
+      },
+      {
+        "messageHeadline": "fix(templates): keep numeric defect codes, skip blank tab/newline def…",
+        "authors": ["template-author"]
+      }
+    ],
+    "pushed": {
+      "by": "template-author",
+      "at": "2026-12-19T17:01:23Z"
+    }
+  },
+  "286": {
+    "number": 286,
+    "title": "feat(templates): add hours worked per operator template",
+    "createdAt": "2026-12-17T22:12:07Z",
+    "mergedAt": null,
+    "closedAt": "2026-12-23T07:29:00Z",
+    "isDraft": false,
+    "maintainerCanModify": false,
+    "baseRefName": "main",
+    "headRefName": "feat/hours-worked",
+    "isCrossRepository": true,
+    "body": "Closes #232",
+    "authorAssociation": "FIRST_TIME_CONTRIBUTOR",
+    "author": {
+      "__typename": "User",
+      "login": "template-author"
+    },
+    "labels": {
+      "nodes": []
+    },
+    "files": {
+      "nodes": [
+        {
+          "path": "docs/templates/index.html"
+        },
+        {
+          "path": "e2e/landing.tests.ts"
+        },
+        {
+          "path": "e2e/templates.spec.ts"
+        },
+        {
+          "path": "index.html"
+        },
+        {
+          "path": "src/features/templates/library/hours-worked.test.ts"
+        },
+        {
+          "path": "src/features/templates/library/hours-worked.ts"
+        }
+      ]
+    },
+    "closingIssuesReferences": {
+      "nodes": [
+        {
+          "number": 232
+        }
+      ]
+    },
+    "timelineItems": {
+      "filteredCount": 0
+    },
+    "comments": [
+      {
+        "databaseId": 28601,
+        "createdAt": "2026-12-19T07:23:24Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        },
+        "body": "…"
+      },
+      {
+        "databaseId": 28602,
+        "createdAt": "2026-12-19T16:38:43Z",
+        "author": {
+          "__typename": "User",
+          "login": "template-author"
+        },
+        "body": "…"
+      },
+      {
+        "databaseId": 28603,
+        "createdAt": "2026-12-23T05:54:25Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        },
+        "body": "…"
+      },
+      {
+        "databaseId": 28604,
+        "createdAt": "2026-12-23T07:28:59Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        },
+        "body": "…"
+      }
+    ],
+    "reviews": [
+      {
+        "state": "CHANGES_REQUESTED",
+        "submittedAt": "2026-12-18T04:57:11Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      },
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-18T16:24:03Z",
+        "author": {
+          "__typename": "User",
+          "login": "template-author"
+        }
+      }
+    ],
+    "commits": [
+      {
+        "messageHeadline": "feat(templates): add hours worked per operator template",
+        "authors": ["template-author"]
+      },
+      {
+        "messageHeadline": "fix(templates): count only rows with both punches as completed shifts",
+        "authors": ["template-author"]
+      },
+      {
+        "messageHeadline": "test(e2e): match the gallery Close button exactly, count 14 templates",
+        "authors": ["template-author"]
+      },
+      {
+        "messageHeadline": "Merge branch 'main' into feat/hours-worked",
+        "authors": ["template-author"]
+      }
+    ],
+    "pushed": {
+      "by": "template-author",
+      "at": "2026-12-19T16:18:24Z"
+    }
+  },
+  "287": {
+    "number": 287,
+    "title": "feat(templates): add freight spend by month and carrier template",
+    "createdAt": "2026-12-17T22:18:10Z",
+    "mergedAt": null,
+    "closedAt": "2026-12-23T07:29:00Z",
+    "isDraft": false,
+    "maintainerCanModify": false,
+    "baseRefName": "main",
+    "headRefName": "feat/freight-spend",
+    "isCrossRepository": true,
+    "body": "Closes #233",
+    "authorAssociation": "FIRST_TIME_CONTRIBUTOR",
+    "author": {
+      "__typename": "User",
+      "login": "template-author"
+    },
+    "labels": {
+      "nodes": []
+    },
+    "files": {
+      "nodes": [
+        {
+          "path": "docs/templates/index.html"
+        },
+        {
+          "path": "e2e/landing.tests.ts"
+        },
+        {
+          "path": "index.html"
+        },
+        {
+          "path": "src/features/templates/library/freight-spend.test.ts"
+        },
+        {
+          "path": "src/features/templates/library/freight-spend.ts"
+        }
+      ]
+    },
+    "closingIssuesReferences": {
+      "nodes": [
+        {
+          "number": 233
+        }
+      ]
+    },
+    "timelineItems": {
+      "filteredCount": 0
+    },
+    "comments": [
+      {
+        "databaseId": 28701,
+        "createdAt": "2026-12-23T07:28:59Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        },
+        "body": "…"
+      }
+    ],
+    "reviews": [
+      {
+        "state": "CHANGES_REQUESTED",
+        "submittedAt": "2026-12-18T04:57:19Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      },
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-18T16:43:36Z",
+        "author": {
+          "__typename": "User",
+          "login": "template-author"
+        }
+      },
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-19T07:24:08Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      },
+      {
+        "state": "COMMENTED",
+        "submittedAt": "2026-12-19T17:44:10Z",
+        "author": {
+          "__typename": "User",
+          "login": "template-author"
+        }
+      }
+    ],
+    "commits": [
+      {
+        "messageHeadline": "feat(templates): add freight spend by month and carrier template",
+        "authors": ["template-author"]
+      },
+      {
+        "messageHeadline": "fix(templates): return a null share for zero-spend months",
+        "authors": ["template-author"]
+      },
+      {
+        "messageHeadline": "test(e2e): count 14 templates on the landing page",
+        "authors": ["template-author"]
+      },
+      {
+        "messageHeadline": "Merge branch 'main' into feat/freight-spend",
+        "authors": ["template-author"]
+      },
+      {
+        "messageHeadline": "fix(templates): null share for float-cancelled months, DATE month",
+        "authors": ["template-author"]
+      }
+    ],
+    "pushed": {
+      "by": "template-author",
+      "at": "2026-12-19T17:43:59Z"
+    }
+  },
+  "322": {
+    "number": 322,
+    "title": "feat(templates): add hours worked, defect Pareto and freight spend templates",
+    "createdAt": "2026-12-23T06:49:18Z",
+    "mergedAt": "2026-12-23T07:27:35Z",
+    "closedAt": "2026-12-23T07:27:35Z",
+    "isDraft": false,
+    "maintainerCanModify": false,
+    "baseRefName": "main",
+    "headRefName": "release/v1.8-candidate",
+    "isCrossRepository": false,
+    "body": "It brings four contributions together: #286, #285, #287 and #279.\n\nNot included: #241 and #242.",
+    "authorAssociation": "OWNER",
+    "author": {
+      "__typename": "User",
+      "login": "owner"
+    },
+    "labels": {
+      "nodes": []
+    },
+    "files": {
+      "nodes": [
+        {
+          "path": "docs/templates/index.html"
+        },
+        {
+          "path": "e2e/landing.tests.ts"
+        },
+        {
+          "path": "e2e/templates.spec.ts"
+        },
+        {
+          "path": "index.html"
+        },
+        {
+          "path": "src/features/commands/ShortcutsDialog.test.tsx"
+        },
+        {
+          "path": "src/features/commands/ShortcutsDialog.tsx"
+        },
+        {
+          "path": "src/features/editor/QueryPanel.tsx"
+        },
+        {
+          "path": "src/features/editor/tabs.ts"
+        },
+        {
+          "path": "src/features/history/HistoryPanel.test.tsx"
+        },
+        {
+          "path": "src/features/history/HistoryPanel.tsx"
+        },
+        {
+          "path": "src/features/results/ResultsTable.test.tsx"
+        },
+        {
+          "path": "src/features/results/ResultsTable.tsx"
+        },
+        {
+          "path": "src/features/share/loaded-tables-only.test.ts"
+        },
+        {
+          "path": "src/features/share/loaded-tables-only.ts"
+        },
+        {
+          "path": "src/features/share/shared-sql.test.ts"
+        },
+        {
+          "path": "src/features/share/shared-sql.ts"
+        },
+        {
+          "path": "src/features/templates/library/defect-pareto.test.ts"
+        },
+        {
+          "path": "src/features/templates/library/defect-pareto.ts"
+        },
+        {
+          "path": "src/features/templates/library/freight-spend.test.ts"
+        },
+        {
+          "path": "src/features/templates/library/freight-spend.ts"
+        },
+        {
+          "path": "src/features/templates/library/hours-worked.test.ts"
+        },
+        {
+          "path": "src/features/templates/library/hours-worked.ts"
+        },
+        {
+          "path": "src/features/tour/Tour.tsx"
+        }
+      ]
+    },
+    "closingIssuesReferences": {
+      "nodes": []
+    },
+    "timelineItems": {
+      "filteredCount": 0
+    },
+    "comments": [],
+    "reviews": [],
+    "commits": [
+      {
+        "messageHeadline": "feat(templates): add hours worked per operator template (#286)",
+        "authors": ["template-author"]
+      },
+      {
+        "messageHeadline": "feat(templates): add defect Pareto template for quality checks (#285)",
+        "authors": ["template-author"]
+      },
+      {
+        "messageHeadline": "feat(templates): add freight spend by month and carrier template (#287)",
+        "authors": ["template-author"]
+      },
+      {
+        "messageHeadline": "feat(results): show Shift+F10 in the shortcuts dialog and column head…",
+        "authors": ["shortcut-author"]
+      },
+      {
+        "messageHeadline": "fix(share): keep asking before a shared query reads beyond the loaded…",
+        "authors": ["owner"]
+      }
+    ],
+    "pushed": {
+      "by": "owner",
+      "at": "2026-12-23T07:16:06Z"
+    }
+  },
+  "334": {
+    "number": 334,
+    "title": "feat: add new vs returning customers by month",
+    "createdAt": "2026-12-23T09:57:22Z",
+    "mergedAt": "2026-12-27T11:51:11Z",
+    "closedAt": "2026-12-27T11:51:11Z",
+    "isDraft": false,
+    "maintainerCanModify": false,
+    "baseRefName": "main",
+    "headRefName": "feat/new-vs-returning-customers",
+    "isCrossRepository": true,
+    "body": "Closes #320",
+    "authorAssociation": "FIRST_TIME_CONTRIBUTOR",
+    "author": {
+      "__typename": "User",
+      "login": "repeat-author"
+    },
+    "labels": {
+      "nodes": []
+    },
+    "files": {
+      "nodes": [
+        {
+          "path": "docs/templates/index.html"
+        },
+        {
+          "path": "e2e/landing.tests.ts"
+        },
+        {
+          "path": "index.html"
+        },
+        {
+          "path": "src/features/templates/library/new-vs-returning-customers.test.ts"
+        },
+        {
+          "path": "src/features/templates/library/new-vs-returning-customers.ts"
+        }
+      ]
+    },
+    "closingIssuesReferences": {
+      "nodes": [
+        {
+          "number": 320
+        }
+      ]
+    },
+    "timelineItems": {
+      "filteredCount": 0
+    },
+    "comments": [
+      {
+        "databaseId": 33401,
+        "createdAt": "2026-12-27T09:00:00Z",
+        "author": {
+          "__typename": "User",
+          "login": "repeat-author"
+        },
+        "body": "…"
+      },
+      {
+        "databaseId": 33402,
+        "createdAt": "2026-12-27T09:55:25Z",
+        "author": {
+          "__typename": "User",
+          "login": "repeat-author"
+        },
+        "body": "…"
+      },
+      {
+        "databaseId": 33403,
+        "createdAt": "2026-12-28T08:25:47Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        },
+        "body": "…"
+      }
+    ],
+    "reviews": [
+      {
+        "state": "CHANGES_REQUESTED",
+        "submittedAt": "2026-12-27T03:38:02Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      },
+      {
+        "state": "APPROVED",
+        "submittedAt": "2026-12-27T11:51:03Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        }
+      }
+    ],
+    "commits": [
+      {
+        "messageHeadline": "feat: add new vs returning customers by month",
+        "authors": ["repeat-author"]
+      },
+      {
+        "messageHeadline": "test: scope landing template count assertion",
+        "authors": ["repeat-author"]
+      },
+      {
+        "messageHeadline": "Merge branch 'main' into feat/new-vs-returning-customers",
+        "authors": ["repeat-author"]
+      },
+      {
+        "messageHeadline": "fix: handle missing customer and order dates",
+        "authors": ["repeat-author"]
+      },
+      {
+        "messageHeadline": "Merge branch 'main' into feat/new-vs-returning-customers",
+        "authors": ["owner"]
+      }
+    ],
+    "pushed": {
+      "by": "owner",
+      "at": "2026-12-27T11:38:22Z"
+    }
+  },
+  "335": {
+    "number": 335,
+    "title": "feat: add new vs returning customers by month",
+    "createdAt": "2026-12-23T17:39:55Z",
+    "mergedAt": null,
+    "closedAt": "2026-12-27T03:38:06Z",
+    "isDraft": false,
+    "maintainerCanModify": false,
+    "baseRefName": "main",
+    "headRefName": "main",
+    "isCrossRepository": true,
+    "body": "Closes #320",
+    "authorAssociation": "FIRST_TIME_CONTRIBUTOR",
+    "author": {
+      "__typename": "User",
+      "login": "repeat-author"
+    },
+    "labels": {
+      "nodes": []
+    },
+    "files": {
+      "nodes": [
+        {
+          "path": "docs/templates/index.html"
+        },
+        {
+          "path": "index.html"
+        },
+        {
+          "path": "src/features/templates/library/new-vs-returning-customers.test.ts"
+        },
+        {
+          "path": "src/features/templates/library/new-vs-returning-customers.ts"
+        }
+      ]
+    },
+    "closingIssuesReferences": {
+      "nodes": [
+        {
+          "number": 320
+        }
+      ]
+    },
+    "timelineItems": {
+      "filteredCount": 0
+    },
+    "comments": [
+      {
+        "databaseId": 33501,
+        "createdAt": "2026-12-27T03:38:05Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        },
+        "body": "…"
+      }
+    ],
+    "reviews": [],
+    "commits": [
+      {
+        "messageHeadline": "feat: add new vs returning customers by month",
+        "authors": ["repeat-author"]
+      }
+    ],
+    "pushed": {
+      "by": "repeat-author",
+      "at": "2026-12-23T17:40:17Z"
+    }
+  },
+  "312": {
+    "number": 312,
+    "title": "ci(deps): bump googleapis/release-please-action from 5.0.3 to 5.0.4 in the actions-minor-patch group across 1 directory",
+    "createdAt": "2026-12-21T22:35:44Z",
+    "mergedAt": null,
+    "closedAt": null,
+    "isDraft": false,
+    "maintainerCanModify": false,
+    "baseRefName": "main",
+    "headRefName": "dependabot/github_actions/actions-minor-patch-d1084501f3",
+    "isCrossRepository": false,
+    "body": "",
+    "authorAssociation": "CONTRIBUTOR",
+    "author": {
+      "__typename": "Bot",
+      "login": "dependabot"
+    },
+    "labels": {
+      "nodes": [
+        {
+          "name": "dependencies"
+        },
+        {
+          "name": "area: infra"
+        }
+      ]
+    },
+    "files": {
+      "nodes": [
+        {
+          "path": ".github/workflows/release-please.yml"
+        }
+      ]
+    },
+    "closingIssuesReferences": {
+      "nodes": []
+    },
+    "timelineItems": {
+      "filteredCount": 2
+    },
+    "comments": [],
+    "reviews": [],
+    "commits": [
+      {
+        "messageHeadline": "ci(deps): bump googleapis/release-please-action",
+        "authors": ["dependabot[bot]"]
+      }
+    ],
+    "pushed": {
+      "by": "dependabot[bot]",
+      "at": "2026-12-28T10:21:32Z"
+    }
+  },
+  "350": {
+    "number": 350,
+    "title": "chore(main): release blinkql 2.1.0",
+    "createdAt": "2026-12-27T09:19:19Z",
+    "mergedAt": "2026-12-27T13:13:33Z",
+    "closedAt": "2026-12-27T13:13:33Z",
+    "isDraft": false,
+    "maintainerCanModify": false,
+    "baseRefName": "main",
+    "headRefName": "release-please--branches--main--components--blinkql",
+    "isCrossRepository": false,
+    "body": "",
+    "authorAssociation": "OWNER",
+    "author": {
+      "__typename": "User",
+      "login": "owner"
+    },
+    "labels": {
+      "nodes": [
+        {
+          "name": "autorelease: tagged"
+        }
+      ]
+    },
+    "files": {
+      "nodes": [
+        {
+          "path": ".release-please-manifest.json"
+        },
+        {
+          "path": "CHANGELOG.md"
+        },
+        {
+          "path": "package.json"
+        }
+      ]
+    },
+    "closingIssuesReferences": {
+      "nodes": []
+    },
+    "timelineItems": {
+      "filteredCount": 2
+    },
+    "comments": [
+      {
+        "databaseId": 35001,
+        "createdAt": "2026-12-27T13:18:32Z",
+        "author": {
+          "__typename": "User",
+          "login": "owner"
+        },
+        "body": "…"
+      }
+    ],
+    "reviews": [],
+    "commits": [
+      {
+        "messageHeadline": "chore(main): release blinkql 2.1.0",
+        "authors": ["owner"]
+      }
+    ],
+    "pushed": {
+      "by": "owner",
+      "at": "2026-12-27T11:53:35Z"
+    }
+  }
+}
