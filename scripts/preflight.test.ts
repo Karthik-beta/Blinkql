@@ -8,6 +8,8 @@ const files = new Set([
   "src/app/App.test.tsx",
   "README.md",
   "src/index.css",
+  ".github/bot/gate.js",
+  ".github/bot/gate.test.js",
 ]);
 const steps = (...changed: string[]) =>
   checksFor(changed, (path) => files.has(path)).map(({ step, run }) => [step, run.at(-1)]);
@@ -25,6 +27,10 @@ describe("checksFor", () => {
       "Unit tests with coverage",
       "src/app/App.test.tsx",
     ]);
+    expect(steps(".github/bot/gate.js").at(-1)).toEqual([
+      "Unit tests with coverage",
+      ".github/bot/gate.test.js",
+    ]);
   });
 
   it("type-checks after a deletion, but doesn't pass on the deleted file", () => {
@@ -37,7 +43,7 @@ describe("checksFor", () => {
     for (const { run } of checks) {
       expect(run[0]).toMatch(/^(typescript|@biomejs\/biome|vitest)\//);
       if (run[0]?.startsWith("vitest")) {
-        expect(run.slice(3).every((path) => /\.test\.tsx?$/.test(path))).toBe(true);
+        expect(run.slice(3).every((path) => /\.test\.([jt]s|tsx)$/.test(path))).toBe(true);
         expect(run.length).toBeGreaterThan(3);
       }
     }

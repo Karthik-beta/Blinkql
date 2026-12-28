@@ -88,10 +88,11 @@ export interface Reuse {
 
 /**
  * Whether the browser tests' result can depend on a file. Everything can, except files on the
- * trivial list and unit tests. Playwright would run a *.test.ts file in e2e/, so those count.
+ * trivial list, unit tests and the contributor bot. Playwright would run a *.test.ts file in
+ * e2e/, so those count.
  */
 export function affectsBrowserTests(path: string): boolean {
-  return !isTrivial([path]) && !/^(src|bench|scripts)\/.*\.test\.tsx?$/.test(path);
+  return !isTrivial([path]) && !/^(src|bench|scripts)\/.*\.test\.tsx?$|^\.github\/bot\//.test(path);
 }
 
 /** The job's name in the workflow, without its browser and shard. */

@@ -2,6 +2,8 @@
 
 <!-- What does this PR change, and why? -->
 
+<!-- "Closes #123", or "No issue:" and why. -->
+
 Closes #
 
 ## AI assistance
@@ -22,7 +24,7 @@ Closes #
 
 ## Checklist
 
-- [ ] Tests added or updated for behaviour changes
+- [ ] Tests added or updated for behaviour changes (a fix without one says "No test:" and why)
 - [ ] No new `any` without a comment explaining why
 - [ ] Screenshots or a short recording for UI changes
 - [ ] **Performance-related changes include before/after benchmark numbers** ([write-up template](https://github.com/Karthik-beta/Blinkql/wiki/Performance-and-Benchmarks#write-up-template))
@@ -40,4 +42,4 @@ Closes #
 
 ## Screenshots
 
-<!-- UI changes only. -->
+<!-- UI changes only. If nothing looks different, write "No screenshot:" and why. -->

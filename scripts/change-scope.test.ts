@@ -17,6 +17,8 @@ describe("isTrivial", () => {
     ["pages and files that ship", ["docs/index.html"], false],
     ["llms.txt", ["public/llms.txt"], false],
     ["a workflow", [".github/workflows/ci.yml"], false],
+    // Its tests are unit tests, so they have to run.
+    ["the contributor bot", [".github/bot/config.js"], false],
     ["a release", [".release-please-manifest.json", "CHANGELOG.md", "package.json"], false],
     ["an empty diff", [], false],
   ])("%s", (_, paths, expected) => {

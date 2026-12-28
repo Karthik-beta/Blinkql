@@ -63,14 +63,18 @@ describe("affectsBrowserTests", () => {
     ".nvmrc",
     ".github/workflows/ci.yml",
     ".github/workflows/nightly-issue.yml",
+    ".github/workflows/gate.yml",
     "scripts/reuse-results.ts",
     "something/unknown",
   ])("%s does", (path) => expect(affectsBrowserTests(path)).toBe(true));
 
-  it.each(["README.md", "src/lib/cn.test.ts", "src/app/App.test.tsx", "scripts/ci-ok.test.ts"])(
-    "%s doesn't",
-    (path) => expect(affectsBrowserTests(path)).toBe(false),
-  );
+  it.each([
+    "README.md",
+    "src/lib/cn.test.ts",
+    "src/app/App.test.tsx",
+    "scripts/ci-ok.test.ts",
+    ".github/bot/config.js",
+  ])("%s doesn't", (path) => expect(affectsBrowserTests(path)).toBe(false));
 });
 
 describe("browserTests", () => {

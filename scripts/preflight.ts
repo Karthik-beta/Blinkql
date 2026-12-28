@@ -26,9 +26,11 @@ export function checksFor(changed: readonly string[], exists: (path: string) => 
   const formatted = files.filter((path) => FORMATTED.test(path));
   const tests = new Set(
     files.flatMap((path) => {
-      if (/\.test\.tsx?$/.test(path)) return [path];
-      const base = path.replace(/\.tsx?$/, "");
-      return base === path ? [] : [`${base}.test.ts`, `${base}.test.tsx`].filter(exists);
+      if (/\.test\.([jt]s|tsx)$/.test(path)) return [path];
+      const base = path.replace(/\.([jt]s|tsx)$/, "");
+      return base === path
+        ? []
+        : ["ts", "tsx", "js"].map((end) => `${base}.test.${end}`).filter(exists);
     }),
   );
   const checks: Check[] = [];
