@@ -25,6 +25,7 @@
     "explain": "node scripts/explain.ts",
     "behaviour": "node scripts/behaviour/run.ts",
     "land": "node scripts/land.ts",
+    "repeat-build": "node scripts/repeat-build.ts",
     "credits": "node .github/bot/credits.js",
     "prepare": "lefthook install",
     "bench": "pnpm build && node bench/run.ts",
