@@ -1,3 +1,4 @@
+import type { TemplateSite } from "../site";
 import type { Template } from "../template";
 
 // Months are calendar months of the order date. Without a group column every month is one row and
@@ -64,4 +65,22 @@ FROM ${t.table("orders")}
 GROUP BY 1, 2
 ORDER BY month, revenue DESC`,
   chart: { type: "line", x: "month", y: "revenue", aggregate: "sum" },
+};
+
+export default revenueByMonth;
+
+export const site: TemplateSite = {
+  group: "sales",
+  order: 1,
+  docs: `
+<p>The number of orders, the revenue and the average order value for each calendar month. Map <strong>Group by</strong> to a column such as a region, channel or store to get one row per month for each of its values, or leave it at <strong>None</strong> for one row a month. The chart adds the groups up, so it shows the whole month's revenue. Runs on <code>orders</code>. The result has <code>month</code>, <code>segment</code>, <code>orders</code>, <code>revenue</code> and <code>avg_order</code>.</p>
+<table>
+  <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>Order date</td><td>Date or time</td><td><code>ordered_at</code>, <code>order_date</code>, <code>date</code>, <code>created_at</code>, <code>invoice_date</code></td></tr>
+    <tr><td>Order total</td><td>Number</td><td><code>total</code>, <code>order_total</code>, <code>amount</code>, <code>revenue</code>, <code>sales</code></td></tr>
+    <tr><td>Group by (optional)</td><td>Text</td><td><code>region</code>, <code>channel</code>, <code>country</code>, <code>store</code>, <code>category</code></td></tr>
+  </tbody>
+</table>
+`,
 };

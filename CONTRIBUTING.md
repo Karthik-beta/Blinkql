@@ -20,7 +20,7 @@ Thanks for your interest in Blinkql. Contributions of every size are welcome, an
 You may use AI tools (chat assistants, code completion, coding agents) for any contribution. Two rules apply:
 
 1. **Say so.** Fill in the **AI assistance** section of the pull request template, or the matching field on an issue form: which tool you used and what for, such as "drafted the tests" or "suggested the SQL". "None" is a fine answer. The disclosure lives in the pull request, which the squash commit on `main` links to, so don't add AI co-author trailers to commits; the hooks reject them.
-2. **A person stays in charge.** You've read every line you submit, you understand it well enough to explain it and change it in review, and you've run the tests yourself. Reply to review comments in your own words. Pull requests opened by an agent with no person behind them, or code the author can't explain, are closed.
+2. **A person stays in charge.** You've read every line you submit, you understand it well enough to explain it and change it in review, and you've checked yourself that the change works. Reply to review comments in your own words. Pull requests opened by an agent with no person behind them, or code the author can't explain, are closed.
 
 The same goes for issues and comments: check every detail an AI tool wrote for you, especially steps to reproduce, and leave out anything you haven't confirmed. Maintainers review every change by hand, whoever or whatever wrote it.
 
@@ -60,6 +60,8 @@ The dev server starts at http://localhost:5173. `pnpm install` also installs the
 
 Before your first `pnpm test:e2e`, download Playwright's browsers with `pnpm exec playwright install`. End-to-end tests run against the production build, which Playwright starts for you.
 
+You don't need to run the full unit, end-to-end, Lighthouse or benchmark suites before opening a pull request: CI runs them. The git hooks run only quick checks. While you work, run just the tests for what you're changing, for example `pnpm test src/features/results` or `pnpm test:e2e e2e/results.spec.ts --project=chromium`.
+
 ### Unit test coverage
 
 Run `pnpm test:coverage` and open `coverage/index.html` for per-file results or read `coverage/summary.txt` for the totals. The CI run's Summary page shows the totals, and its `unit-test-coverage` artifact contains the HTML report for 14 days.
@@ -82,7 +84,7 @@ A full `pnpm test:coverage` run at `b2ae48f` measured this baseline on Linux wit
 3. **Commit with [Conventional Commits](https://www.conventionalcommits.org/)**, for example `feat(editor): add schema-aware autocomplete`. The git hooks (Lefthook) reject other commit messages, and messages that credit an AI tool (such as a `Co-authored-by: Claude …` trailer, because AI use is disclosed in the pull request instead; see [Using AI tools](#using-ai-tools)), and run `biome check` on staged files. CI checks every commit in a pull request for AI attribution too.
 4. **Sign off every commit** with `git commit -s`. This adds a `Signed-off-by: Your Name <email>` line certifying the [Developer Certificate of Origin](https://developercertificate.org): that you wrote the change or otherwise have the right to submit it under the project's licence. The git hooks and CI check for it. Forgot? Run `git rebase --signoff origin/main`, then `git push --force-with-lease`.
 5. **Open a pull request** and fill in the template. Pull requests are squash-merged, so the PR title must be a Conventional Commit too; CI checks it.
-6. **CI must pass**: typecheck, Biome, unit tests and coverage, build, end-to-end tests in all three browsers, and the performance budgets (bundle size, Lighthouse and the benchmark smoke test). `main` is protected, so every change lands through a pull request.
+6. **CI must pass**: typecheck, Biome, unit tests and coverage, build, end-to-end tests in all three browsers, and the performance budgets (bundle size, Lighthouse and the benchmark smoke test). A pull request that touches only files that can't affect the app, such as this one or the README, skips everything but the title, commit, licence and Biome checks; [`scripts/change-scope.ts`](scripts/change-scope.ts) lists those files. `main` is protected, so every change lands through a pull request.
 
 Releases are automated. [release-please](https://github.com/googleapis/release-please) reads the commit messages on `main` and keeps a release PR open with the next version and its `CHANGELOG.md` entry: `feat` raises the minor version, and `fix` and `perf` raise the patch version. So pick the commit type that describes the change for users, and don't edit `CHANGELOG.md` by hand.
 

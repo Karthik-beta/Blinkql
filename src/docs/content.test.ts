@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { shortcutGroups } from "@/features/commands/ShortcutsDialog";
 import { exportFormats } from "@/features/results/ExportButtons";
 import { templates } from "@/features/templates/registry";
+import { fillTemplates, siteTemplates } from "@/features/templates/site";
 
 /** A docs page's HTML. */
 function pageHtml(slug: string): string {
@@ -53,8 +54,8 @@ describe("docs pages that list what the workbench has", () => {
     }
   });
 
-  it("lists every analysis template by its title", () => {
-    const text = pageText("templates");
+  it("lists every analysis template by its title", async () => {
+    const text = plainText(fillTemplates(pageHtml("templates"), await siteTemplates()));
     for (const template of templates) expect(text).toContain(template.title);
   });
 
