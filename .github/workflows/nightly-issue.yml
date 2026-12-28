@@ -1,12 +1,12 @@
-# Opens an issue when the nightly CI run on main doesn't pass, or comments on the one that's
-# already open. It's apart from ci.yml so that no run for a pull request can write to issues:
-# workflow_run always uses this file as it is on main.
+# Opens an issue when the nightly CI run on main, or the weekly repeat build, doesn't pass, or
+# comments on the one that's already open. It's apart from ci.yml so that no run for a pull request
+# can write to issues: workflow_run always uses this file as it is on main.
 
 name: Nightly issue
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Repeat build]
     types: [completed]
     branches: [main]
 
@@ -25,11 +25,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TITLE: Nightly CI on main failed
+          TITLE: ${{ github.event.workflow_run.name == 'CI' && 'Nightly CI on main failed' || 'Weekly repeat build failed' }}
           RUN: ${{ github.event.workflow_run.html_url }}
           COMMIT: ${{ github.event.workflow_run.head_sha }}
         run: |
-          body="The nightly run didn't pass for $COMMIT: $RUN"
+          body="The scheduled run didn't pass for $COMMIT: $RUN"
           open=$(gh api --paginate "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
             --jq '.[] | select(.title == env.TITLE and .pull_request == null) | .number')
           if [ -n "$open" ]; then

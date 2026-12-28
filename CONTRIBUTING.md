@@ -54,6 +54,7 @@ The dev server starts at http://localhost:5173. `pnpm install` also installs the
 | `pnpm test:watch` | Unit and integration tests, rerun as you save (Vitest watch mode) |
 | `pnpm test:e2e` | End-to-end tests on Chromium, Firefox and WebKit (Playwright) |
 | `pnpm build` | Production build |
+| `pnpm repeat-build [tag]` | Rebuild a published release, the newest by default, and compare every file with its archive (needs git, tar and the release's Node.js version) |
 | `pnpm preview` | The production build at http://localhost:4173, with production's headers, after `pnpm build` |
 | `pnpm size` | Bundle size budgets, after `pnpm build` (size-limit) |
 | `pnpm lhci` | LCP and CLS budgets for `/` and `/app/`, after `pnpm build` (Lighthouse CI) |

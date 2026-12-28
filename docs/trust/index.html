@@ -68,6 +68,17 @@ gh attestation verify blinkql-dist.tar.gz --repo Karthik-beta/Blinkql --predicat
   <li><strong>Not covered:</strong> the hosted site is built separately from the release archive, so this check says nothing about the files your browser loads. It doesn't show that the code is safe.</li>
 </ul>
 
+<h2>You can rebuild a release yourself</h2>
+<ul>
+  <li><strong>Evidence:</strong> <a href="https://github.com/Karthik-beta/Blinkql/blob/main/scripts/repeat-build.ts">a script</a> builds a release again from its tag and lockfile, and compares every file with the release archive, byte for byte. A job runs it every week on the newest release and fails if a file differs. <a href="https://github.com/Karthik-beta/Blinkql/actions/workflows/repeat-build.yml">Its runs</a> show what it found.</li>
+  <li><strong>Kind:</strong> declared by us.</li>
+  <li><strong>Date:</strong> the weekly job was added on 28 December 2026. Each run has its own date and result.</li>
+  <li><strong>Check it:</strong> with git, pnpm and the Node.js version in the release's <code>.nvmrc</code>, run this in a copy of the repository:
+    <pre><code>node scripts/repeat-build.ts</code></pre>
+  </li>
+  <li><strong>Not covered:</strong> it compares the files in the archive, not the bytes of the archive itself. The folder you build in changes part of some file names, so the script allows for those names and their order in the list of files kept for offline use. It uses the same major version of Node.js, which may not be the same release of it. It runs the project's own code and dependencies, so it doesn't show that they are safe. The hosted site is built separately.</li>
+</ul>
+
 <h2>Project practices</h2>
 <h3>OpenSSF Best Practices</h3>
 <ul>
