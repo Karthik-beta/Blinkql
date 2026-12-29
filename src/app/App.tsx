@@ -29,7 +29,7 @@ import { FileDropOverlay } from "@/features/catalog/FileDropOverlay";
 import { getChartPreset, subscribeToChartPreset } from "@/features/charts/chart-preset";
 import { CommandPalette } from "@/features/commands/CommandPalette";
 import type { Command } from "@/features/commands/command";
-import { ShortcutsDialog } from "@/features/commands/ShortcutsDialog";
+import { CompareDialog } from "@/features/compare/CompareDialog";
 import { QueryPanel, type QueryPanelHandle } from "@/features/editor/QueryPanel";
 import {
   formatShortcut,
@@ -37,6 +37,7 @@ import {
   previousTabShortcut,
   runShortcut,
 } from "@/features/editor/shortcut";
+import { TabSaveNotice } from "@/features/editor/TabSaveNotice";
 import {
   activeTab,
   addTab,
@@ -47,17 +48,26 @@ import {
 } from "@/features/editor/tabs";
 import { HistoryPanel } from "@/features/history/HistoryPanel";
 import { startHistory } from "@/features/history/history";
+import { getView, showNotebook, showQuery, subscribeToView } from "@/features/notebook/view";
 import { ExportButtons, type ExportHandle, exportFormats } from "@/features/results/ExportButtons";
 import { GridBar } from "@/features/results/GridBar";
 import { cancelQuery, getQueryRun, subscribeToQueryRun } from "@/features/results/query-run";
 import { ResultsTable } from "@/features/results/ResultsTable";
 import { samples } from "@/features/samples/samples";
 import { ShareDialog, type ShareHandle } from "@/features/share/ShareDialog";
-import { CombineDialog, type CombineHandle } from "@/features/summarise/CombineDialog";
+import { CombineDialog } from "@/features/summarise/CombineDialog";
+import type { FormDialogHandle } from "@/features/summarise/FormDialog";
 import { SummariseDialog, type SummariseHandle } from "@/features/summarise/SummariseDialog";
 import { TemplatesDialog, type TemplatesHandle } from "@/features/templates/TemplatesDialog";
 import { Tour, TourInvite } from "@/features/tour/Tour";
 import { startTour } from "@/features/tour/tour-step";
+import { WorkbookNotice } from "@/features/workbook/WorkbookNotice";
+import {
+  openFiles,
+  openLinkedWorkbook,
+  saveWorkbook,
+  WORKBOOK_EXTENSION,
+} from "@/features/workbook/workbook-files";
 import { afterNextPaint, markOnce, marks, recordCommit } from "@/lib/user-timing";
 import wordmarkDark from "../../brand/logo/blinkql-wordmark-dark.svg";
 import wordmarkLight from "../../brand/logo/blinkql-wordmark-light.svg";
@@ -70,22 +80,16 @@ const ChartPanel = lazy(() =>
   import("@/features/charts/ChartPanel").then(({ ChartPanel }) => ({ default: ChartPanel })),
 );
 
+const NotebookView = lazy(() =>
+  import("./on-demand").then(({ NotebookView }) => ({ default: NotebookView })),
+);
+
 // Below Tailwind's lg breakpoint the sidebar no longer fits beside the workspace, so it becomes a
 // sheet that slides over it (Design Language, "Smaller screens").
 const narrowScreen = "(width < 64rem)";
 
 /** What had the focus as the screen last changed width, before the layout changed with it. */
 let focusedAtWidthChange: Element | null = null;
-
-function subscribeToScreenWidth(listener: () => void): () => void {
-  const query = matchMedia(narrowScreen);
-  const onChange = () => {
-    focusedAtWidthChange = document.activeElement;
-    listener();
-  };
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
 
 const isNarrowScreen = () => matchMedia(narrowScreen).matches;
 
@@ -111,7 +115,8 @@ type Handles = {
   exportButtons: RefObject<ExportHandle | null>;
   share: RefObject<ShareHandle | null>;
   summarise: RefObject<SummariseHandle | null>;
-  combine: RefObject<CombineHandle | null>;
+  combine: RefObject<FormDialogHandle | null>;
+  compare: RefObject<FormDialogHandle | null>;
 };
 
 /**
@@ -120,16 +125,55 @@ type Handles = {
  * the palette, not the whole workbench.
  */
 function Commands({
-  handles: { queryPanel, catalogPanel, templates, exportButtons, share, summarise, combine },
+  handles: {
+    queryPanel,
+    catalogPanel,
+    templates,
+    exportButtons,
+    share,
+    summarise,
+    combine,
+    compare,
+  },
   onShowChart,
+  onClearDeviceData,
+  onRerun,
+  disabled,
 }: {
   handles: Handles;
   onShowChart: (show: boolean) => void;
+  onClearDeviceData: () => void;
+  onRerun: () => void;
+  disabled: boolean;
 }) {
   const queryRun = useSyncExternalStore(subscribeToQueryRun, getQueryRun);
   const catalog = useSyncExternalStore(subscribeToCatalog, getCatalog);
-  const { tabs } = useSyncExternalStore(subscribeToTabs, getTabs);
+  const { tabs, workbookTables } = useSyncExternalStore(subscribeToTabs, getTabs);
+  const workbookInput = useRef<HTMLInputElement>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [shortcutsDialog, setShortcutsDialog] = useState<typeof import("./on-demand") | string>();
+
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkDialog, setLinkDialog] = useState<typeof import("./on-demand") | string>();
+
+  async function openLinkDialog() {
+    try {
+      setLinkDialog(await import("./on-demand"));
+      setLinkOpen(true);
+    } catch (error) {
+      setLinkDialog(String(error));
+    }
+  }
+
+  async function openShortcutsDialog() {
+    try {
+      setShortcutsDialog(await import("./on-demand"));
+      setShortcutsOpen(true);
+    } catch (error) {
+      setShortcutsDialog(String(error));
+    }
+  }
+
   const commands: Command[] = [
     {
       id: "run",
@@ -173,6 +217,17 @@ function Commands({
       disabled: tabs.length === 1,
       run: () => moveTab(-1),
     },
+    { id: "notebook", label: "Show notebook", run: showNotebook },
+    { id: "query-view", label: "Show query view", run: showQuery },
+    {
+      id: "run-notebook",
+      label: "Run the whole notebook",
+      disabled: !tabs.some(({ sql }) => sql.trim()),
+      run: () => {
+        showNotebook();
+        void import("./on-demand").then(({ runNotebook }) => runNotebook());
+      },
+    },
     { id: "table", label: "Show table", run: () => onShowChart(false) },
     { id: "chart", label: "Show chart", run: () => onShowChart(true) },
     ...exportFormats.map(({ format, label }) => ({
@@ -187,9 +242,33 @@ function Commands({
       disabled: queryRun.state !== "done",
       run: () => share.current?.open(),
     },
+    {
+      id: "share-workbook",
+      label: "Share workbook",
+      disabled: !tabs.some(({ sql }) => sql.trim()),
+      run: openLinkDialog,
+    },
+    {
+      id: "save-workbook",
+      label: "Save workbook",
+      disabled: !tabs.some(({ sql, text }) => sql.trim() || text?.trim()),
+      run: () => void saveWorkbook(),
+    },
+    {
+      id: "open-workbook",
+      label: "Open workbook",
+      run: () => workbookInput.current?.click(),
+    },
+    {
+      id: "rerun-workbook",
+      label: "Re-run a workbook on a new file",
+      disabled: !workbookTables?.length,
+      run: onRerun,
+    },
     { id: "templates", label: "Browse templates", run: () => templates.current?.open() },
     { id: "summarise", label: "Group and summarise", run: () => summarise.current?.open() },
     { id: "combine", label: "Combine tables", run: () => combine.current?.open() },
+    { id: "compare", label: "Compare tables", run: () => compare.current?.open() },
     { id: "import", label: "Import files", run: () => catalogPanel.current?.importFiles() },
     { id: "paste", label: "Paste table", run: () => void pasteTable() },
     ...samples.map(({ name, title }) => ({
@@ -200,34 +279,87 @@ function Commands({
     })),
     { id: "tour", label: "Take the tour", run: startTour },
     { id: "restart", label: "Restart engine", run: () => void restart() },
-    { id: "shortcuts", label: "Show keyboard shortcuts", run: () => setShortcutsOpen(true) },
+    { id: "clear-device-data", label: "Clear all data on this device", run: onClearDeviceData },
+    { id: "shortcuts", label: "Show keyboard shortcuts", run: openShortcutsDialog },
   ];
   return (
     <>
-      <CommandPalette commands={commands} />
-      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <CommandPalette commands={commands} disabled={disabled} />
+      <input
+        ref={workbookInput}
+        type="file"
+        accept={WORKBOOK_EXTENSION}
+        className="hidden"
+        aria-label="Open workbook"
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? []);
+          // Clear the selection so picking the same file again still fires a change event.
+          event.currentTarget.value = "";
+          void openFiles(files);
+        }}
+      />
+      {linkDialog &&
+        (typeof linkDialog === "string" ? (
+          <p role="alert" className="text-destructive text-xs">
+            Couldn't open the workbook link. {linkDialog}
+          </p>
+        ) : (
+          <linkDialog.WorkbookLinkDialog open={linkOpen} onOpenChange={setLinkOpen} />
+        ))}
+      {shortcutsDialog &&
+        (typeof shortcutsDialog === "string" ? (
+          <p role="alert" className="text-destructive text-xs">
+            Couldn't open the keyboard shortcuts. {shortcutsDialog}
+          </p>
+        ) : (
+          <shortcutsDialog.ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+        ))}
     </>
   );
 }
 
 export function App() {
   const engine = useSyncExternalStore(subscribeToEngineStatus, getEngineStatus);
+  const [engineSettled, setEngineSettled] = useState(false);
   const [showChart, setShowChart] = useState(false);
+  const isNotebook = useSyncExternalStore(subscribeToView, getView) === "notebook";
   const chartPreset = useSyncExternalStore(subscribeToChartPreset, getChartPreset);
-  const narrow = useSyncExternalStore(subscribeToScreenWidth, isNarrowScreen);
+  // Not useSyncExternalStore: it reads the width in every render, so one that comes before the
+  // change event would remove the focused control before the focus is noted.
+  const [narrow, setNarrow] = useState(isNarrowScreen);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [clearDataOpen, setClearDataOpen] = useState(false);
+  const [clearDataDialog, setClearDataDialog] = useState<typeof import("./on-demand") | string>();
+  const [rerunOpen, setRerunOpen] = useState(false);
+  const [rerunDialog, setRerunDialog] = useState<typeof import("./on-demand") | string>();
   const tablesButton = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLElement>(null);
 
-  // The sidebar is back beside the workspace, as when a tablet turns sideways, so the sheet is
-  // closed for when the screen narrows again. If the focus was on something that went with the
-  // narrow layout, such as Tables or the sheet, it's put in the workspace instead of being lost.
   useEffect(() => {
-    if (narrow) return;
-    setSidebarOpen(false);
-    if (focusedAtWidthChange?.isConnected === false) workspace.current?.focus();
+    const query = matchMedia(narrowScreen);
+    const onChange = () => {
+      focusedAtWidthChange = document.activeElement;
+      setNarrow(query.matches);
+    };
+    // The width may have changed since the first render.
+    onChange();
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  // Close the sheet on widening so it stays closed if the screen narrows again. If resizing
+  // removed the focused control, move focus to Tables or the workspace in the new layout.
+  useEffect(() => {
+    if (!narrow) setSidebarOpen(false);
+    if (focusedAtWidthChange?.isConnected === false) {
+      (narrow ? tablesButton : workspace).current?.focus();
+    }
     focusedAtWidthChange = null;
   }, [narrow]);
+
+  useEffect(() => {
+    if (engine.state !== "idle" && engine.state !== "starting") setEngineSettled(true);
+  }, [engine.state]);
 
   useEffect(() => {
     if (chartPreset) setShowChart(true);
@@ -241,14 +373,17 @@ export function App() {
     share: useRef(null),
     summarise: useRef(null),
     combine: useRef(null),
+    compare: useRef(null),
   };
 
-  // A query started from the sheet, such as Show rows or a history entry, closes it, so the
-  // results it's about to show aren't hidden behind it.
+  // A query started from the sheet, such as Show rows or a history entry, closes it and the
+  // notebook, so the results it's about to show aren't hidden behind them.
   useEffect(
     () =>
       subscribeToQueryRun(() => {
-        if (getQueryRun().state === "running") setSidebarOpen(false);
+        if (getQueryRun().state !== "running") return;
+        setSidebarOpen(false);
+        showQuery();
       }),
     [],
   );
@@ -256,6 +391,7 @@ export function App() {
   useEffect(() => {
     // Benchmarked as "time to app shell" (bench/scenarios/time-to-app-shell.ts).
     markOnce(marks.appShell);
+    void openLinkedWorkbook();
     void restoreDatasets();
     void startHistory();
     const unfollow = followQueries();
@@ -269,11 +405,30 @@ export function App() {
     };
   }, []);
 
+  async function openClearDataDialog() {
+    try {
+      setClearDataDialog(await import("./on-demand"));
+      setClearDataOpen(true);
+    } catch (error) {
+      setClearDataDialog(String(error));
+    }
+  }
+
+  async function openRerunDialog() {
+    try {
+      setRerunDialog(await import("./on-demand"));
+      setRerunOpen(true);
+    } catch (error) {
+      setRerunDialog(String(error));
+    }
+  }
+
   const sidebar = (
     <>
       <CatalogPanel
         ref={handles.catalogPanel}
         onSummarise={(table) => handles.summarise.current?.open(table)}
+        onClearDeviceData={openClearDataDialog}
       />
       <HistoryPanel />
     </>
@@ -286,7 +441,7 @@ export function App() {
       {/* biome-ignore lint/a11y/useValidAnchor: skip links are links, which is what screen reader users expect to find */}
       <a
         href="#workspace"
-        className="sr-only z-50 rounded-md border bg-popover px-3 py-1 text-popover-foreground text-xs focus:not-sr-only focus:fixed focus:top-2 focus:left-4 focus:outline-2 focus:outline-ring"
+        className="sr-only z-50 rounded-md border bg-popover px-3 py-1 text-popover-foreground text-xs focus:not-sr-only focus:fixed focus:top-2 focus:left-4 focus:outline-2 focus:outline-ring pointer-coarse:focus:inline-flex pointer-coarse:focus:min-h-[44px] pointer-coarse:focus:min-w-[44px] pointer-coarse:focus:items-center"
         onClick={(event) => {
           event.preventDefault();
           document.getElementById("workspace")?.focus();
@@ -294,7 +449,7 @@ export function App() {
       >
         Skip to the workspace
       </a>
-      <header className="flex h-11 shrink-0 items-center border-b bg-chrome px-4">
+      <header className="flex h-11 shrink-0 items-center border-b bg-chrome px-4 pointer-coarse:h-auto pointer-coarse:py-0.5">
         {narrow && (
           <Button
             ref={tablesButton}
@@ -308,12 +463,24 @@ export function App() {
             Tables
           </Button>
         )}
-        <img src={wordmarkLight} alt="Blinkql" className="h-5 w-auto dark:hidden" />
-        <img src={wordmarkDark} alt="Blinkql" className="hidden h-5 w-auto dark:block" />
+        <h1>
+          <img src={wordmarkLight} alt="Blinkql" className="h-5 w-auto dark:hidden" />
+          <img src={wordmarkDark} alt="Blinkql" className="hidden h-5 w-auto dark:block" />
+        </h1>
         <div className="ml-auto flex gap-2">
-          <Commands handles={handles} onShowChart={setShowChart} />
+          <Commands
+            handles={handles}
+            onShowChart={(show) => {
+              setShowChart(show);
+              showQuery();
+            }}
+            onClearDeviceData={openClearDataDialog}
+            onRerun={openRerunDialog}
+            disabled={clearDataOpen}
+          />
           <SummariseDialog ref={handles.summarise} />
           <CombineDialog ref={handles.combine} />
+          <CompareDialog ref={handles.compare} />
           <TemplatesDialog ref={handles.templates} />
         </div>
       </header>
@@ -323,7 +490,7 @@ export function App() {
             {/* Named, because Safari doesn't focus a tapped button for the sheet to go back to. */}
             <SheetContent finalFocus={tablesButton}>
               {/* Lines up with the top bar, so Close is where Tables was. */}
-              <div className="flex h-11 shrink-0 items-center border-b px-4">
+              <div className="flex h-11 shrink-0 items-center border-b px-4 pointer-coarse:h-auto pointer-coarse:py-0.5">
                 <SheetClose render={<Button variant="outline" size="sm" />}>
                   <X data-icon="inline-start" aria-hidden />
                   Close
@@ -343,50 +510,80 @@ export function App() {
           tabIndex={-1}
           className="flex min-w-0 flex-1 flex-col outline-none"
         >
-          <QueryPanel ref={handles.queryPanel} onRestart={() => void restart()} />
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-1">
-            <fieldset aria-label="Results view" className="flex gap-1">
+          <div className="flex shrink-0 items-center border-b bg-chrome px-3 py-1">
+            <fieldset aria-label="View" className="flex gap-1">
               <Button
-                variant={showChart ? "ghost" : "secondary"}
+                variant={isNotebook ? "ghost" : "secondary"}
                 size="sm"
-                aria-pressed={!showChart}
-                onClick={() => setShowChart(false)}
+                aria-pressed={!isNotebook}
+                onClick={showQuery}
               >
-                Table
+                Query
               </Button>
               <Button
-                variant={showChart ? "secondary" : "ghost"}
+                variant={isNotebook ? "secondary" : "ghost"}
                 size="sm"
-                aria-pressed={showChart}
-                onClick={() => setShowChart(true)}
+                aria-pressed={isNotebook}
+                onClick={showNotebook}
               >
-                Chart
+                Notebook
               </Button>
             </fieldset>
-            {/* Wraps below the view buttons as a whole when the bar is too narrow for both. */}
-            <div className="ml-auto flex min-w-0 items-center gap-3">
-              <ExportButtons ref={handles.exportButtons} />
-              <ShareDialog ref={handles.share} />
-            </div>
           </div>
-          {/* The table stays mounted under the chart, so it keeps its scroll and selection. */}
-          <div hidden={showChart} className="relative flex min-h-0 flex-1 flex-col">
-            <GridBar />
-            {/* Reports each render of the results to the benchmark in profiling builds. */}
-            <Profiler id="results" onRender={recordCommit}>
-              <ResultsTable />
-            </Profiler>
-            <TourInvite />
-          </div>
-          {showChart && (
-            // Fills the chart's space while it loads, so the bars around it don't move.
-            <Suspense fallback={<div className="min-h-0 flex-1 border-t" />}>
-              <ChartPanel />
+          {isNotebook && (
+            <Suspense fallback={<div className="min-h-0 flex-1" />}>
+              <NotebookView />
             </Suspense>
           )}
+          {/* Stays mounted under the notebook, so the editor keeps its undo history. */}
+          <div hidden={isNotebook} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <QueryPanel ref={handles.queryPanel} onRestart={() => void restart()} />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-3 py-1">
+              <fieldset aria-label="Results view" className="flex gap-1">
+                <Button
+                  variant={showChart ? "ghost" : "secondary"}
+                  size="sm"
+                  aria-pressed={!showChart}
+                  onClick={() => setShowChart(false)}
+                >
+                  Table
+                </Button>
+                <Button
+                  variant={showChart ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={showChart}
+                  onClick={() => setShowChart(true)}
+                >
+                  Chart
+                </Button>
+              </fieldset>
+              {/* Wraps below the view buttons as a whole when the bar is too narrow for both. */}
+              <div className="ml-auto flex min-w-0 items-center gap-3">
+                <ExportButtons ref={handles.exportButtons} />
+                <ShareDialog ref={handles.share} />
+              </div>
+            </div>
+            {/* The table stays mounted under the chart, so it keeps its scroll and selection. */}
+            <div hidden={showChart} className="relative flex min-h-0 flex-1 flex-col">
+              <GridBar />
+              {/* Reports each render of the results to the benchmark in profiling builds. */}
+              <Profiler id="results" onRender={recordCommit}>
+                <ResultsTable />
+              </Profiler>
+              <TourInvite />
+            </div>
+            {showChart && (
+              // Fills the chart's space while it loads, so the bars around it don't move.
+              <Suspense fallback={<div className="min-h-0 flex-1 border-t" />}>
+                <ChartPanel />
+              </Suspense>
+            )}
+          </div>
         </main>
       </div>
-      <footer className="flex h-7 shrink-0 items-center gap-2 border-t bg-chrome px-4">
+      <TabSaveNotice />
+      <WorkbookNotice onRerun={openRerunDialog} />
+      <footer className="flex h-7 shrink-0 items-center gap-2 border-t bg-chrome px-4 pointer-coarse:h-auto pointer-coarse:min-h-7 pointer-coarse:flex-wrap pointer-coarse:py-0.5">
         <p
           role="status"
           className={`min-w-0 truncate text-xs ${
@@ -404,12 +601,33 @@ export function App() {
           </Button>
         )}
         <div className="ml-auto flex items-center gap-4">
-          <UpdatePrompt />
+          {/* The service worker downloads the engine too. In a private window, Chromium can fail the
+              second of two overlapping downloads of a file that size, so it waits for the first. */}
+          {engineSettled && <UpdatePrompt />}
           <OfflineIndicator />
         </div>
       </footer>
       <FileDropOverlay />
       <Tour />
+      {rerunDialog &&
+        (typeof rerunDialog === "string" ? (
+          <p role="alert" className="border-t px-4 py-2 text-xs text-destructive">
+            Couldn't open the form that matches a new file. {rerunDialog}
+          </p>
+        ) : (
+          <rerunDialog.RerunDialog open={rerunOpen} onOpenChange={setRerunOpen} />
+        ))}
+      {clearDataDialog &&
+        (typeof clearDataDialog === "string" ? (
+          <p role="alert" className="border-t px-4 py-2 text-xs text-destructive">
+            Couldn't open the device reset dialog. {clearDataDialog}
+          </p>
+        ) : (
+          <clearDataDialog.ClearDeviceDataDialog
+            open={clearDataOpen}
+            onOpenChange={setClearDataOpen}
+          />
+        ))}
     </div>
   );
 }

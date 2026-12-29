@@ -4,6 +4,7 @@ import { EditorState } from "@codemirror/state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { importFiles, resetCatalog } from "@/features/catalog/catalog";
 import { DuckDBDialect, duckdbSql } from "./language";
+import { addTabs, getTabs, resetTabs, selectTab } from "./tabs";
 
 // The engine is replaced by a fake that "describes" every view as having two columns.
 const engine = vi.hoisted(() => ({
@@ -118,6 +119,18 @@ describe("DuckDB autocomplete", () => {
     expect((await complete("SELECT * FROM |")).has("orders")).toBe(false);
     await importOrders();
     expect((await complete("SELECT * FROM |")).has("orders")).toBe(true);
+  });
+
+  it("completes the names of the tabs before this one, quoted if need be", async () => {
+    addTabs(
+      ["Totals", "Monthly sales", "Next"].map((name) => ({ name, sql: "SELECT 1", params: {} })),
+    );
+    selectTab(getTabs().tabs.at(-1)?.id ?? "");
+    const names = await complete("SELECT * FROM |");
+    expect(names.has("Totals")).toBe(true);
+    expect(names.has("Monthly sales")).toBe(true);
+    expect(names.has("Next")).toBe(false);
+    resetTabs();
   });
 
   it("completes a table's columns", async () => {

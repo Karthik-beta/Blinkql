@@ -10,7 +10,7 @@ const MILLION_ROWS_TIMEOUT = 30_000;
 const results = (page: Page) => page.getByRole("grid", { name: "Results" });
 
 async function runSql(page: Page, sql: string) {
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
   await page.getByRole("textbox", { name: "SQL editor" }).click();
   await page.keyboard.type(sql);

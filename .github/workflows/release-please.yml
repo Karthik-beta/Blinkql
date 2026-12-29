@@ -4,14 +4,16 @@
 #   minor version until 1.0, see bump-minor-pre-major)
 #
 # The PR updates CHANGELOG.md, package.json and .release-please-manifest.json.
-# Merging it tags the release and publishes it on GitHub. Configuration lives
-# in release-please-config.json.
+# Merging it makes the release's tag and a draft release. The tag starts
+# release.yml, which attaches the files and publishes the draft. Configuration
+# lives in release-please-config.json, where force-tag-creation is needed
+# because GitHub doesn't tag a draft until it's published.
 #
 # Needs the repository secret RELEASE_PLEASE_TOKEN: a fine-grained personal
 # access token for this repository with read and write access to Contents,
 # Issues and Pull requests. The default GITHUB_TOKEN won't do: Actions isn't
-# allowed to open PRs here, and PRs it opens wouldn't trigger CI, which the
-# `main` ruleset requires before merging.
+# allowed to open PRs here, PRs it opens wouldn't trigger CI, which the `main`
+# ruleset requires before merging, and tags it makes wouldn't start release.yml.
 
 name: Release Please
 
@@ -41,7 +43,7 @@ jobs:
             exit 1
           fi
 
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           config-file: release-please-config.json

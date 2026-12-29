@@ -104,7 +104,7 @@ function repeatQueryScenario(dataset: Dataset): Scenario {
         const convertedAt = await page.waitForFunction(
           (t) => {
             const row = [...document.querySelectorAll('[role="treeitem"]')].find((item) =>
-              item.textContent?.startsWith(`${t}Parquet`),
+              item.textContent?.startsWith(`${t} Parquet`),
             );
             if (row) return performance.now();
             const alert = document.querySelector('[role="alert"]');

@@ -1,0 +1,40 @@
+# Checks that a pull request's description has what a reviewer needs (.github/bot/gate.js).
+#
+# A fork's pull request gets a read-only token here, and this needs no more: it reads the
+# description through the API, comments on nothing, and puts what's missing in the run's summary.
+# It isn't a required check.
+
+name: Gate
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review, labeled, unlabeled]
+
+permissions: {}
+
+concurrency:
+  group: gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    # A draft isn't ready for these questions yet.
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/bot
+
+      # The runner's own Node is enough: the bot has no dependencies.
+      - name: Check the description
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node .github/bot/gate.js

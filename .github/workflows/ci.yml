@@ -1,15 +1,39 @@
-# Checks every pull request and every push to main.
+# Checks pull requests, pushes to main, main once a night, and manually selected
+# release commits.
 #
-#   checks          typecheck, Biome, unit tests, production build
-#   e2e (browser)   Playwright on Chromium, Firefox and WebKit, in parallel
+#   plan            on main only: whether the merged pull request already tested this
+#   checks          typecheck, Biome, unit tests and coverage, production build
+#   e2e (browser)   Playwright on Chromium, Firefox and WebKit, in four shards each
 #   size            initial JavaScript of each page against its budget (.size-limit.ts)
 #   lighthouse      LCP and CLS of / and /app/ (lighthouserc.json)
 #   bench-smoke     a short benchmark run against generous ceilings
 #                   (bench/smoke-thresholds.json)
+#   behaviour       on a pull request that can change query results: what changed for real
+#                   queries, compared with main (scripts/behaviour/)
+#   ci-ok           passes only if every other job did its work and passed, or needn't
+#                   do it (scripts/ci-ok.ts), and otherwise reports what failed
+#                   (scripts/ci-report.ts)
 #
-# The job names are the required status checks in the `main` ruleset, so
-# renaming a job means updating the ruleset too. Production deploys wait for
-# this workflow to pass on main (see deploy.yml).
+# In a pull request no job waits for another before ci-ok, because each one queues
+# for a runner, which can take minutes. plan is skipped there, which takes no runner.
+#
+# A pull request that touches only files that can't affect the app, such as the
+# README, runs just the licence check and Biome: every job starts, reads the diff
+# (scripts/change-scope.ts) and skips its heavy steps.
+#
+# Nothing is tested twice (scripts/reuse-results.ts, which explains why the results
+# can be trusted). In a pull request, the browser tests are skipped if they passed
+# with the same inputs. A push to main reuses the merged pull request's run if that
+# ran in full on exactly the same files, and otherwise runs everything, so the last
+# commit of every push, releases included, has had a full run of its files. Only a
+# batch (scripts/batch.ts) pushes more than one, and tests them together. The nightly
+# run, manual runs and "Re-run all jobs" never reuse anything; nightly-issue.yml
+# reports a nightly run that fails.
+#
+# ci-ok is a required status check in the `main` ruleset, with commitlint from
+# pr-title.yml. The other jobs aren't, so they can be renamed freely; ci-ok has to
+# list every one of them, which its test checks.
+# Production deploys wait for this workflow to pass on main (see deploy.yml).
 
 name: CI
 
@@ -17,12 +41,25 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "23 17 * * *"
+  workflow_dispatch:
+    inputs:
+      compare_baseline:
+        description: Compare the full benchmark suite with Blinkql v1.6.1
+        type: boolean
+        default: false
+      behaviour_proof:
+        description: Prove the query behaviour check (main against main, planted faults, newer DuckDB)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Nightly runs have a group of their own too, or they'd replace a waiting push to main.
+  group: ci-${{ contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && github.run_id || github.ref }}
   # Superseded PR runs are cancelled; runs on main always finish because the
   # production deploy waits for them.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -32,77 +69,179 @@ env:
   LEFTHOOK: 0
 
 jobs:
+  plan:
+    name: plan
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # To look up earlier runs, and the pull request they were for.
+      actions: read
+      pull-requests: read
+    outputs:
+      # The jobs that an earlier run already did for these files.
+      reused: ${{ steps.reuse.outputs.reused }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # All of main's history, to work out what earlier runs tested.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Look for an earlier result
+        id: reuse
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/reuse-results.ts
+
   checks:
     name: checks
+    needs: plan
+    if: ${{ !cancelled() && !contains(needs.plan.outputs.reused, 'checks') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
+
+      # Every file must declare its copyright and licence (REUSE.toml).
+      - uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5 # v6.0.0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check what changed
+        id: scope
+        run: node scripts/change-scope.ts
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           cache: true
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Typecheck
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm typecheck
 
       - name: Lint and format (Biome)
         run: pnpm exec biome ci
 
-      - name: Unit tests
-        run: pnpm test
+      - name: Unit tests with coverage
+        id: unit-tests
+        if: steps.scope.outputs.trivial != 'true'
+        run: pnpm test:coverage
+
+      - name: Summarise unit test coverage
+        id: coverage-summary
+        if: ${{ !cancelled() && (steps.unit-tests.outcome == 'success' || hashFiles('coverage/summary.txt') != '') }}
+        run: |
+          test -s coverage/index.html
+          printf '## Unit test coverage\n\n```text\n' >> "$GITHUB_STEP_SUMMARY"
+          tee -a "$GITHUB_STEP_SUMMARY" < coverage/summary.txt
+          printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload unit test coverage
+        if: ${{ !cancelled() && steps.coverage-summary.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unit-test-coverage
+          path: coverage/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Build
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm build
 
+      - name: Test Vercel REST preview client
+        if: steps.scope.outputs.trivial != 'true'
+        run: node --test scripts/vercel-rest-proof/api.test.mts
+
+      # A failed nightly run opens an issue, so a header dropped from the live site shows there.
+      - name: Check the live site's headers
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        run: node scripts/verify-headers.ts --url https://blinkql.karthik.nz
+
+      # Fails 14 days before a public proof's date, and says how to renew it (scripts/proofs.json).
+      - name: Check that no public proof is about to go stale
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        run: node scripts/proofs.ts
+
   e2e:
-    name: e2e (${{ matrix.browser }})
+    name: e2e (${{ matrix.browser }}) ${{ matrix.shard }}/4
+    needs: plan
+    if: ${{ !cancelled() && !contains(needs.plan.outputs.reused, 'e2e') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # To look up earlier runs, and the pull request they were for.
+      actions: read
+      pull-requests: read
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # All of main's history, to work out what earlier runs tested.
+          fetch-depth: 0
           persist-credentials: false
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          cache: true
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
+      - name: Check what changed
+        id: scope
+        run: node scripts/change-scope.ts
+
+      # Not a job of its own: every shard would have to wait for it to get a runner.
+      - name: Look for an earlier result
+        id: reuse
+        if: github.event_name == 'pull_request' && steps.scope.outputs.trivial != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/reuse-results.ts
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.trivial != 'true' && !steps.reuse.outputs.reused
+        with:
+          cache: true
+
       - name: Install dependencies
+        if: steps.scope.outputs.trivial != 'true' && !steps.reuse.outputs.reused
         run: pnpm install --frozen-lockfile
 
       - name: Read Playwright version
         id: playwright
+        if: steps.scope.outputs.trivial != 'true' && !steps.reuse.outputs.reused
         run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
 
       # One cache entry per browser and Playwright version, so a Playwright
       # upgrade starts a fresh cache and each job restores only its browser.
       - name: Cache Playwright browser
         id: browser-cache
+        if: steps.scope.outputs.trivial != 'true' && !steps.reuse.outputs.reused
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ matrix.browser }}-${{ steps.playwright.outputs.version }}
 
       - name: Install browser
-        if: steps.browser-cache.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.trivial != 'true' && !steps.reuse.outputs.reused && steps.browser-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install ${{ matrix.browser }}
 
       # The packages apt downloaded for the browser's OS libraries on earlier runs,
@@ -110,6 +249,7 @@ jobs:
       # The mirror sometimes serves them at a few dozen KB a second, too slowly
       # for one run to finish; each run then carries on from the last one's.
       - name: Restore system dependency packages
+        if: steps.scope.outputs.trivial != 'true' && !steps.reuse.outputs.reused
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/apt-archives
@@ -125,6 +265,7 @@ jobs:
       # what a killed attempt left half-installed.
       - name: Install system dependencies
         id: system-deps
+        if: steps.scope.outputs.trivial != 'true' && !steps.reuse.outputs.reused
         run: |
           archives=/var/cache/apt/archives
           mkdir -p ~/apt-archives
@@ -161,13 +302,16 @@ jobs:
           key: apt-${{ runner.os }}-${{ matrix.browser }}-${{ steps.playwright.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Run Playwright
-        run: pnpm exec playwright test --project=${{ matrix.browser }}
+        if: steps.scope.outputs.trivial != 'true' && !steps.reuse.outputs.reused
+        run: >-
+          pnpm exec playwright test --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4
+          ${{ github.event_name == 'workflow_dispatch' && '--retries=0' || '' }}
 
       - name: Upload report
         if: ${{ !cancelled() && failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
@@ -175,51 +319,72 @@ jobs:
 
   size:
     name: size
+    needs: plan
+    if: ${{ !cancelled() && !contains(needs.plan.outputs.reused, 'size') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          cache: true
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
+      - name: Check what changed
+        id: scope
+        run: node scripts/change-scope.ts
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.trivial != 'true'
+        with:
+          cache: true
+
       - name: Install dependencies
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Build
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm build
 
       - name: Check bundle budgets
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm size
 
   lighthouse:
     name: lighthouse
+    needs: plan
+    if: ${{ !cancelled() && !contains(needs.plan.outputs.reused, 'lighthouse') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          cache: true
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
+      - name: Check what changed
+        id: scope
+        run: node scripts/change-scope.ts
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.trivial != 'true'
+        with:
+          cache: true
+
       - name: Install dependencies
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Build
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm build
 
       # Uses the runner's preinstalled Google Chrome, with the desktop preset: the
@@ -227,6 +392,7 @@ jobs:
       # (NO_NAVSTART) when the page's Cross-Origin-Opener-Policy moves it to a new
       # process, so lighthouserc.json starts each run from a same-origin blank page.
       - name: Run Lighthouse CI
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm lhci
 
       - name: Upload reports
@@ -239,42 +405,54 @@ jobs:
 
   bench-smoke:
     name: bench-smoke
+    needs: plan
+    if: ${{ !cancelled() && !contains(needs.plan.outputs.reused, 'bench-smoke') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          cache: true
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
+      - name: Check what changed
+        id: scope
+        run: node scripts/change-scope.ts
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.trivial != 'true'
+        with:
+          cache: true
+
       - name: Install dependencies
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Read Playwright version
         id: playwright
+        if: steps.scope.outputs.trivial != 'true'
         run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
 
-      # The same cache entry as the e2e (chromium) job.
+      # The same cache entry as the e2e (chromium) shards.
       - name: Cache Playwright browser
         id: browser-cache
+        if: steps.scope.outputs.trivial != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-chromium-${{ steps.playwright.outputs.version }}
 
       - name: Install browser
-        if: steps.browser-cache.outputs.cache-hit != 'true'
+        if: steps.scope.outputs.trivial != 'true' && steps.browser-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install chromium
 
-      # The packages the e2e (chromium) job saved, so the slow mirror is skipped.
+      # The packages the e2e (chromium) shards saved, so the slow mirror is skipped.
       - name: Restore system dependency packages
+        if: steps.scope.outputs.trivial != 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/apt-archives
@@ -283,6 +461,7 @@ jobs:
 
       # As in the e2e job: apt sometimes stalls, so each attempt gets 3 minutes.
       - name: Install system dependencies
+        if: steps.scope.outputs.trivial != 'true'
         run: |
           sudo cp -r ~/apt-archives/. /var/cache/apt/archives/ 2>/dev/null || true
           sudo chown -R _apt:root /var/cache/apt/archives/partial || true
@@ -298,9 +477,11 @@ jobs:
           exit 1
 
       - name: Build
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm build
 
       - name: Run benchmark smoke test
+        if: steps.scope.outputs.trivial != 'true'
         run: pnpm bench:smoke
 
       - name: Upload results
@@ -309,4 +490,192 @@ jobs:
         with:
           name: bench-smoke-results
           path: bench/smoke-results/
+          retention-days: 14
+
+  bench-comparison:
+    name: bench-comparison
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.compare_baseline }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: candidate
+          persist-credentials: false
+
+      - name: Check out v1.6.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: blinkql-v1.6.1
+          path: baseline
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.11.2
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: candidate/.nvmrc
+
+      - name: Install and build both versions
+        run: |
+          test "$(git -C baseline rev-parse HEAD)" = 538a831dff4708c9b46bfbe0a365141e3a9c2a18
+          for version in baseline candidate; do
+            (cd "$version" && pnpm install --frozen-lockfile && pnpm build)
+          done
+          baseline_playwright=$(cd baseline && pnpm exec playwright --version)
+          candidate_playwright=$(cd candidate && pnpm exec playwright --version)
+          test "$baseline_playwright" = "$candidate_playwright"
+
+      - name: Install Chromium
+        working-directory: candidate
+        run: pnpm exec playwright install --with-deps chromium
+
+      # Both versions run the candidate's harness on exactly the same dataset bytes.
+      - name: Share the harness and datasets
+        run: |
+          (cd candidate && pnpm bench:data)
+          rm -rf baseline/bench
+          cp -a candidate/bench baseline/bench
+          mkdir -p results
+          cp candidate/bench/datasets/data/manifest.json results/datasets-manifest.json
+
+      # Full harness defaults: 3 warm-ups and 10 measured iterations. Results
+      # include the commit, browser, environment, median, p95 and raw samples.
+      - name: Run both benchmark suites
+        run: |
+          for version in baseline candidate; do
+            (cd "$version" && node bench/run.ts --out "$GITHUB_WORKSPACE/results/$version")
+          done
+
+      - name: Upload benchmark results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-comparison-results
+          path: results/
+          if-no-files-found: error
+          retention-days: 14
+
+  behaviour:
+    name: behaviour
+    if: github.event_name == 'pull_request' || inputs.behaviour_proof
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.behaviour_proof && 45 || 10 }}
+    permissions:
+      contents: read
+      # To read the pull request's description, which says which changes are meant.
+      pull-requests: read
+    outputs:
+      report: ${{ steps.compare.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The base to compare with is the merge commit's first parent, or main on a manual run.
+          # A string: a number 0 would count as false and give 2.
+          fetch-depth: ${{ inputs.behaviour_proof && '0' || '2' }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check what changed
+        id: scope
+        run: node scripts/change-scope.ts
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.queries == 'true'
+        with:
+          cache: true
+
+      - name: Install dependencies
+        if: steps.scope.outputs.queries == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Install browser
+        if: steps.scope.outputs.queries == 'true'
+        run: pnpm exec playwright install chromium
+
+      - name: Compare query results
+        id: compare
+        if: steps.scope.outputs.queries == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ inputs.behaviour_proof && 'origin/main' || 'HEAD^1' }}
+        run: node scripts/behaviour/run.ts --base-ref "$BASE_REF"
+
+      - name: Prove the comparison
+        if: ${{ !cancelled() && inputs.behaviour_proof }}
+        run: node scripts/behaviour/proof.ts
+
+      - name: Upload the answers
+        if: ${{ !cancelled() && steps.scope.outputs.queries == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: behaviour
+          path: behaviour-results/
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 14
+
+  # Runs even when another job failed or was cancelled, because a skipped ci-ok
+  # would count as passed.
+  ci-ok:
+    name: ci-ok
+    needs: [plan, checks, e2e, size, lighthouse, bench-smoke, bench-comparison, behaviour]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # To look up earlier runs, and the pull request they were for.
+      actions: read
+      pull-requests: read
+      # To read what the failed jobs reported, and which tests are known to be flaky.
+      checks: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Require every job to have done its work, or not to need to
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          COMPARE: ${{ inputs.compare_baseline }}
+          PROOF: ${{ inputs.behaviour_proof }}
+        run: node scripts/ci-ok.ts
+
+      # What failed, for people and agents: a summary and report.json. The step above has already
+      # decided, so nothing here can change the result. A fork's run has the same read-only token,
+      # so its report is the same.
+      - name: Report what failed
+        if: failure()
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEHAVIOUR: ${{ needs.behaviour.outputs.report }}
+        run: node scripts/ci-report.ts
+
+      - name: Upload the report
+        if: failure()
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report
+          path: report.json
+          if-no-files-found: ignore
+          overwrite: true
           retention-days: 14

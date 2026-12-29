@@ -11,7 +11,7 @@ test.describe("Charts", () => {
     longWorkDuringQueries,
   }) => {
     test.setTimeout(120_000);
-    await page.goto("/app/");
+    await page.goto("/app/", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
     await page.getByRole("textbox", { name: "SQL editor" }).click();
     await page.keyboard.type("SELECT range % 7 AS weekday, random() AS v FROM range(1000000)");
@@ -47,7 +47,7 @@ test.describe("Charts", () => {
   });
 
   test("charts an hourly result as a line over time", async ({ page }) => {
-    await page.goto("/app/");
+    await page.goto("/app/", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
     await page.getByRole("textbox", { name: "SQL editor" }).click();
     await page.keyboard.type(
@@ -62,7 +62,7 @@ test.describe("Charts", () => {
   });
 
   test("describes a chart and shows its data as a table", async ({ page, makeAxeBuilder }) => {
-    await page.goto("/app/");
+    await page.goto("/app/", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
     await page.getByRole("textbox", { name: "SQL editor" }).click();
     await page.keyboard.type("SELECT range % 3 AS weekday FROM range(10)");

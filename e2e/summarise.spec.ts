@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { animationsFinished, expect, test } from "./fixtures";
 
 // Loading the engine means fetching and compiling ~35 MB of WebAssembly.
 const ENGINE_TIMEOUT = 60_000;
@@ -17,7 +17,7 @@ async function runCommand(page: Page, label: string) {
 }
 
 async function loadSamples(page: Page, ...titles: string[]) {
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
   for (const title of titles) {
     await runCommand(page, `Load sample data: ${title}`);
@@ -46,10 +46,13 @@ test.describe("Summarise without SQL", () => {
     await dialog.getByRole("button", { name: "Add a total" }).press("Enter");
     await expect(dialog.getByLabel("Total 2", { exact: true })).toBeFocused();
     await dialog.getByLabel("Column for total 2").selectOption("reported_qty");
+    const run = dialog.getByRole("button", { name: "Run" });
+    await expect(run).toBeEnabled();
+    await animationsFinished(page);
     const scan = await makeAxeBuilder().include('[role="dialog"]').analyze();
     expect(scan.violations).toEqual([]);
 
-    await dialog.getByRole("button", { name: "Run" }).click();
+    await run.click();
     await expect(dialog).toBeHidden();
     await expect(results(page).getByRole("columnheader")).toHaveText(
       ["item_code", "row_count", "sum_reported_qty"],
@@ -76,6 +79,7 @@ test.describe("Summarise without SQL", () => {
       timeout: QUERY_TIMEOUT,
     });
     await dialog.getByRole("radio", { name: "All rows from either" }).check();
+    await animationsFinished(page);
     const scan = await makeAxeBuilder().include('[role="dialog"]').analyze();
     expect(scan.violations).toEqual([]);
 
@@ -85,5 +89,45 @@ test.describe("Summarise without SQL", () => {
       timeout: QUERY_TIMEOUT,
     });
     await expect(results(page).getByRole("columnheader", { name: "work_order" })).toBeVisible();
+  });
+
+  test("compares a table with a query's result, then lists what changed", async ({
+    page,
+    makeAxeBuilder,
+  }) => {
+    await loadSamples(page, "Plants");
+    await expect(page.getByRole("treeitem", { name: /^plants/ })).toBeVisible({
+      timeout: SAMPLE_TIMEOUT,
+    });
+    await page.getByRole("textbox", { name: "SQL editor" }).click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type(
+      "SELECT plant_code, CASE WHEN plant_code = (SELECT min(plant_code) FROM plants) THEN 'Renamed' ELSE plant_name END AS plant_name FROM plants",
+    );
+
+    await runCommand(page, "Compare tables");
+    const dialog = page.getByRole("dialog", { name: "Compare tables" });
+    await dialog.getByLabel("First", { exact: true }).selectOption("plants");
+    await dialog.getByLabel("Second", { exact: true }).selectOption("Query 1");
+    await expect(dialog.getByRole("checkbox", { name: /^plant_code/ })).toBeChecked();
+    await expect(dialog.getByRole("status")).toContainText(
+      "0 rows only in the first, 0 rows only in the second, 1 row changed.",
+      { timeout: QUERY_TIMEOUT },
+    );
+    await animationsFinished(page);
+    const scan = await makeAxeBuilder().include('[role="dialog"]').analyze();
+    expect(scan.violations).toEqual([]);
+
+    await dialog.getByRole("button", { name: "List differences" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(results(page).getByRole("columnheader")).toHaveText(
+      ["plant_code", "difference", "column_name", "first_value", "second_value"],
+      { timeout: QUERY_TIMEOUT },
+    );
+    await expect(results(page).getByRole("row").nth(1)).toContainText("Renamed");
+    await expect(page.getByRole("tab", { name: "Query 2" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 });

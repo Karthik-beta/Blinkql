@@ -12,7 +12,7 @@ const editor = (page: Page) => page.getByRole("textbox", { name: "SQL editor" })
 const summary = (page: Page) => page.getByRole("region", { name: "Query" }).getByText(/ in \d/);
 
 async function openWorkbench(page: Page) {
-  await page.goto("/app/");
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
 }
 
@@ -147,12 +147,18 @@ test.describe("Keyboard", () => {
     await page.goto("/app/");
 
     const skip = page.getByRole("link", { name: "Skip to the workspace" });
+    await expect(skip).toBeAttached();
     // Playwright's WebKit leaves links out of the Tab order, as Safari does unless "Press Tab to
     // highlight each item" is on, so there the link is focused directly.
     if (browserName === "webkit") await skip.focus();
     else await pressUntilFocused(page, skip, "Tab", 1);
     await page.keyboard.press("Enter");
-    // The workspace starts with the query tabs (one stop for the whole tab list), New tab, then Run.
+    // The workspace starts with its two views, then the query tabs (one stop for the whole tab
+    // list), New tab and Run.
+    for (const view of ["Query", "Notebook"]) {
+      const button = page.getByRole("button", { name: view, exact: true });
+      await pressUntilFocused(page, button, "Tab", 1);
+    }
     await pressUntilFocused(page, page.getByRole("tab", { name: "Query 1" }), "Tab", 1);
     await pressUntilFocused(page, page.getByRole("button", { name: "New tab" }), "Tab", 1);
     await pressUntilFocused(page, page.getByRole("button", { name: "Run", exact: true }), "Tab", 1);

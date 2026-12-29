@@ -14,6 +14,9 @@ const chrome = EditorView.theme({
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "21px" },
   ".cm-content": { caretColor: "var(--primary)" },
+  "@media (width < 64rem)": {
+    ".cm-content": { whiteSpace: "pre-wrap", overflowWrap: "anywhere", flexShrink: 1 },
+  },
   ".cm-gutters": {
     backgroundColor: "var(--background)",
     color: "var(--muted-foreground)",
@@ -35,6 +38,13 @@ const chrome = EditorView.theme({
   ".cm-tooltip-autocomplete ul li[aria-selected]": {
     backgroundColor: "var(--accent)",
     color: "var(--foreground)",
+  },
+  "@media (pointer: coarse)": {
+    '.cm-tooltip-autocomplete [role="option"]': {
+      minWidth: "44px",
+      minHeight: "44px",
+      alignContent: "center",
+    },
   },
 });
 

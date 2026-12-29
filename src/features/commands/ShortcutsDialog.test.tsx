@@ -22,7 +22,9 @@ describe("ShortcutsDialog", () => {
     expect(row("Undo")).toHaveTextContent("Ctrl+Z");
     expect(row("Format the SQL")).toHaveTextContent("Shift+Alt+F");
     expect(row("Next or previous query tab")).toHaveTextContent("Alt+Page Down / Alt+Page Up");
+    expect(row("Reopen closed query tab")).toHaveTextContent("Shift+Alt+Page Up");
     expect(row("Rename the tab")).toHaveTextContent("F2");
+    expect(row("Open the column's menu")).toHaveTextContent("Alt+↓ / Shift+F10");
   });
 
   it("lists Home and End in the tables list", () => {

@@ -58,6 +58,15 @@ export function renderGrid(
   return `<table class="grid"><caption class="sr-only">${caption}</caption><thead><tr><th scope="col" class="row-number"><span class="sr-only">Row</span></th>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
+/** Everyone whose work is in Blinkql, as links in one sentence. */
+export function renderContributors(logins: readonly string[]): string {
+  const links = logins.map((login) => {
+    const name = escapeHtml(login);
+    return `<a href="https://github.com/${name}">${name}</a>`;
+  });
+  return new Intl.ListFormat("en-GB").format(links);
+}
+
 /** The version the page shows, major.minor: "1.0" for 1.0.3, so a patch release reads the same. */
 export function shortVersion(version: string): string {
   const match = /^(\d+)\.(\d+)\.\d+/.exec(version);

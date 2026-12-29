@@ -2,9 +2,11 @@
 <p>Blinkql has no server that receives your data and no accounts. When you open a file, your browser reads it and the engine runs your queries inside the tab. Your files, queries and results aren't sent anywhere, and Blinkql collects nothing about them.</p>
 <p>Data leaves the workbench only when you take it out yourself.</p>
 <ul>
-  <li>An export, a chart image or an HTML report is a file in your downloads folder. It holds the data it shows, so check it before you send it.</li>
+  <li>An export, a chart image, an HTML report or a notebook report is a file in your downloads folder. It holds the data it shows, so check it before you send it.</li>
   <li>Copied cells go to your clipboard.</li>
   <li>A share link holds the query and the chart's settings, never the results. Values written into the query, such as <code>'Deccan Haulage'</code> in <code>WHERE carrier = 'Deccan Haulage'</code>, are part of the link. The <strong>Share query</strong> dialog points out the quoted text and numbers it finds, but not what's in comments, so read the whole query before you share it.</li>
+  <li>A workbook holds your queries, the title and text of your notebook, parameter values, chart settings, and the names and column types of the tables they mention, never rows. Chart settings can include a result column's name, which after a <code>PIVOT</code> can be a value from your data.</li>
+  <li>A workbook link holds the same as a workbook file, so anyone with the link can read it.</li>
 </ul>
 <p><a href="/docs/share-and-export/">Share and export</a> explains each of these.</p>
 
@@ -13,40 +15,48 @@
 <table>
   <thead><tr><th scope="col">What</th><th scope="col">What's in it</th><th scope="col">How to remove it</th></tr></thead>
   <tbody>
-    <tr><td>Files you import from your computer, and samples you load</td><td>A copy of each file, so its table comes back after a reload under the same name. A CSV table converted to Parquet keeps the Parquet copy instead.</td><td>Forget the table, or clear the site's data</td></tr>
-    <tr><td>Query history</td><td>The last 500 queries you ran, with when they ran, how long they took, and their row count or, for a failed run, the kind of error, such as a conversion error. Cancelled and failed runs are included.</td><td>Clear the site's data</td></tr>
-    <tr><td>Saved queries</td><td>The name and SQL of each query you saved</td><td>Delete the saved query, or clear the site's data</td></tr>
-    <tr><td>Query tabs</td><td>The name and SQL of each tab, and the values typed for its parameters</td><td>Close the tab, or clear the site's data</td></tr>
-    <tr><td>The tour</td><td>Whether you've finished or skipped it, so it isn't offered again</td><td>Clear the site's data</td></tr>
+    <tr><td>Files you import from your computer, and samples you load</td><td>A copy of each file, so its table comes back after a reload under the same name. A CSV table converted to Parquet keeps the Parquet copy instead.</td><td>Forget the table, or clear all Blinkql data</td></tr>
+    <tr><td>Query history</td><td>The last 500 queries you ran, with when they ran, how long they took, and their row count or, for a failed run, the kind of error, such as a conversion error. Cancelled and failed runs are included.</td><td>Clear all Blinkql data</td></tr>
+    <tr><td>Saved queries</td><td>The name and SQL of each query you saved</td><td>Delete the saved query, or clear all Blinkql data</td></tr>
+    <tr><td>Query tabs</td><td>The names, SQL, text and parameter values in up to ten browser tabs' saved sets, the notebook's title and introduction, and the names and column types of the tables listed in workbooks you opened</td><td>Close a query tab to remove it from its set, along with the details of tables no other tab's SQL mentions, or clear all Blinkql data to remove every set</td></tr>
+    <tr><td>Preferences</td><td>Whether you've finished or skipped the tour, and any saved theme preference</td><td>Clear all Blinkql data</td></tr>
     <tr><td>The workbench itself</td><td>A copy of the workbench and its engine, so it opens without a network connection</td><td>Clear the site's data</td></tr>
   </tbody>
 </table>
+<p>Each browser tab saves its own query tabs, so changes in one window stay there when you reload. A new window starts with a copy of the most recently saved set. Blinkql keeps the ten newest sets.</p>
 <p>Some things aren't kept. A file you add from a web address isn't copied, so after a reload you add it again. The results on screen are gone when you close the browser tab.</p>
 <p>The first time Blinkql keeps a file, it asks the browser not to delete stored files when disk space runs low. The browser can say no, and some browsers ask you first. In a private window, or if storage is full or blocked, the workbench says "This browser can't keep these files, so their tables will be gone after a reload." The tables still work until then. <a href="/docs/browser-support/">Browser support and limits</a> covers storage limits.</p>
 
 <h2>What goes over the network</h2>
 <p>The workbench makes only these requests:</p>
 <ul>
-  <li>Loading the workbench downloads its page, scripts, styles, fonts and engine from <code>blinkql.karthik.nz</code>, including the engine's readers for Parquet, JSON and Excel. That's code coming in. Nothing goes out. After the first visit they come from the browser's copy.</li>
+  <li>Loading the workbench downloads its page, scripts, styles, fonts and engine from <code>blinkql.karthik.nz</code>, including the engine's readers for Parquet, JSON and Excel. The SQLite reader comes down when you first open a SQLite file. That's code coming in. Nothing goes out. After the first visit they come from the browser's copy.</li>
   <li>When you add a file from a web address, your browser asks that server for the file directly. It first asks for one byte, to check the server allows it, then for the parts your queries need. Blinkql's own site isn't involved.</li>
+  <li>A query you write can read a web address, as in <code>read_csv('https://…')</code>, or install an engine extension from another server. Your browser then asks that server, and the address can hold anything the query puts in it. A query from a share link or a workbook asks you before it does either.</li>
   <li>From time to time the browser checks for a new version of the workbench. When there is one, the status bar says "A new version of Blinkql is ready." with <strong>Reload</strong> and <strong>Not now</strong>.</li>
 </ul>
-<p>There are no analytics, no cookies for tracking and no requests to other companies' servers. A share link keeps the query after the <code>#</code> in the address, and browsers don't send that part to any server.</p>
+<p>There are no analytics, no cookies for tracking and no requests to other companies' servers. A share link or workbook link keeps its queries after the <code>#</code> in the address, and browsers don't send that part to any server.</p>
 
 <h2>Remove what Blinkql keeps</h2>
 <ul>
   <li>To remove one table and its kept copy, select its forget button in the <strong>Tables</strong> list. The button's tooltip starts with "Forget". From the keyboard, focus the table and press <kbd>Delete</kbd>. There's no confirmation.</li>
   <li>To remove a saved query, open <strong>Saved</strong> in the sidebar and select <strong>Delete</strong> on it.</li>
-  <li>To remove everything, including the query history, clear the site data for <code>blinkql.karthik.nz</code> in your browser's settings. In Chrome and Edge, you can also open the developer tools and select <strong>Application</strong>, then <strong>Storage</strong>, then <strong>Clear site data</strong>.</li>
+  <li>To start over, select <strong>Clear all data on this device</strong> below the table list or in <strong>Commands</strong>. On a phone, open <strong>Tables</strong> to find it below the list. Close any tabs or windows running an older version of Blinkql, then confirm with <strong>Clear all data</strong>. This removes Blinkql's kept file copies, history, saved queries, query tabs and parameters, and preferences in this browser profile. Open tabs running this version of Blinkql restart with an empty engine, editor and results, and their chart presets are cleared. The browser can still open the cached workbench offline.</li>
 </ul>
-<p>Clearing site data doesn't touch the original files on your computer. Blinkql only ever reads those.</p>
+<p>If another tab is blocking the browser from deleting query history or saved queries, close the other Blinkql tabs or windows. The same attempt will finish when the browser can delete the database. If Blinkql stops waiting for access before clearing begins, your other workbenches resume where you left off.</p>
+<p>If a store can't be cleared, Blinkql clears what it can reach and reports the failure. Select <strong>Try again</strong>, then confirm with <strong>Clear all data</strong>. A new attempt also clears work saved since the last attempt. For a storage error that persists, use the browser's site data settings below.</p>
+<p>If you return to a cached workbench with your browser's Back or Forward button after using <strong>Clear all data on this device</strong>, Blinkql opens a fresh workbench. Blinkql keeps a reset marker in local storage called <code>blinkql-device-storage-generation</code> so an older workbench can detect that its data was cleared. The marker holds no workbench contents.</p>
+<p>To remove the offline copy of the workbench as well, clear the site data for <code>blinkql.karthik.nz</code> in your browser's settings. In Chrome and Edge, you can also open the developer tools and select <strong>Application</strong>, then <strong>Storage</strong>, then <strong>Clear site data</strong>. The files Blinkql keeps are browser copies of your imports.</p>
 
 <h2>Check it yourself</h2>
-<p>You don't have to take this page's word for it. Your browser's developer tools show what the workbench does.</p>
+<p>You don't have to take this page's word for it. You only need your browser, and a file with nothing private in it.</p>
 <ol>
-  <li>Open the developer tools and select the <strong>Network</strong> tab.</li>
-  <li>Import a file and run a query on it.</li>
-  <li>Look at the requests. None of them carry your file or your results, and none go to a server you didn't ask for.</li>
+  <li>Open the workbench and wait until the status bar says the engine is ready.</li>
+  <li>Open the developer tools, select the <strong>Network</strong> tab and clear the list.</li>
+  <li>Import your file, run a query on it and export the result.</li>
+  <li>Look at what was added. There may be downloads of Blinkql's own files, such as the reader for a file format. Every one should be a <code>GET</code> from <code>blinkql.karthik.nz</code> with no request body, and none should carry your file's name, your data or your query in its address.</li>
+  <li>Turn off your network connection, reload the page, then run your query again, importing the file again if its table has gone. It still works, because the engine runs in the tab.</li>
 </ol>
-<p>To see what's stored, open the <strong>Application</strong> tab in Chrome or Edge, or <strong>Storage</strong> in Firefox. The query history and saved queries are in IndexedDB, in a database called <code>blinkql</code>. The query tabs are in local storage, under <code>blinkql-tabs</code>, and the tour's flag under <code>blinkql-tour-seen</code>.</p>
+<p>Give the first visit time to store the workbench before you go offline, and don't use a private window. The reader for SQLite files is stored only once you've opened one. A file at a web address can't be read offline.</p>
+<p>To see what's stored, open the <strong>Application</strong> tab in Chrome or Edge, or <strong>Storage</strong> in Firefox. The query history and saved queries are in IndexedDB, in a database called <code>blinkql</code>. The query-tab sets are in local storage under keys starting with <code>blinkql-tabs:</code>, and the tour's flag is under <code>blinkql-tour-seen</code>.</p>
 <p>Blinkql's source code is public on <a href="https://github.com/Karthik-beta/Blinkql">GitHub</a>, if you'd rather read how it works.</p>

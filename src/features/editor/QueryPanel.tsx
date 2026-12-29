@@ -12,8 +12,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { setChartPreset } from "@/features/charts/chart-preset";
 import { ErrorPanel } from "@/features/results/ErrorPanel";
-import { errorSpan, parseEngineError } from "@/features/results/engine-error";
+import { errorInOwnSql, errorSpan } from "@/features/results/engine-error";
 import { formatDuration, formatRows } from "@/features/results/format";
 import {
   cancelQuery,
@@ -22,11 +23,13 @@ import {
   runQuery,
   subscribeToQueryRun,
 } from "@/features/results/query-run";
-import { paramNames, substituteParams } from "./params";
+import { runUnlessDeclined } from "@/features/share/shared-sql";
+import { useEscape } from "@/lib/use-escape";
+import { QueryParams } from "./QueryParams";
 import { QueryTabs, type QueryTabsHandle } from "./QueryTabs";
 import type { SqlEditorHandle, SqlRange } from "./SqlEditor";
-import { runShortcut } from "./shortcut";
-import { activeTab, getTabs, setTabParam, subscribeToTabs } from "./tabs";
+import { reopenTabShortcut, runShortcut } from "./shortcut";
+import { activeTab, canReopenTab, getTabs, subscribeToTabs } from "./tabs";
 
 // CodeMirror is almost half of the workbench's script, so it loads after the first paint instead of
 // holding it up. Until it arrives, the editor's space stays empty and nothing around it moves.
@@ -86,11 +89,14 @@ type Props = {
  */
 export function QueryPanel({ ref, onRestart }: Props) {
   const run = useSyncExternalStore(subscribeToQueryRun, getQueryRun);
-  useSyncExternalStore(subscribeToTabs, getTabs);
+  const { tabs: openTabs } = useSyncExternalStore(subscribeToTabs, getTabs);
   const tab = activeTab();
-  const params = useMemo(() => paramNames(tab.sql), [tab.sql]);
   const editor = useRef<SqlEditorHandle>(null);
   const tabs = useRef<QueryTabsHandle>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
+  const [closedTabId, setClosedTabId] = useState<string>();
+  const showUndo =
+    closedTabId !== undefined && canReopenTab() && !openTabs.some(({ id }) => id === closedTabId);
   const panelId = useId();
   // A format failure is news only until the next run or another tab.
   const [formatFailed, setFormatFailed] = useState<{ run: QueryRun; tabId: string } | null>(null);
@@ -103,12 +109,11 @@ export function QueryPanel({ ref, onRestart }: Props) {
 
   const failure = useMemo(() => {
     if (run.state !== "failed") return null;
-    const error = parseEngineError(run.error, run.sql);
-    const range: SqlRange | null =
-      error.position === undefined
-        ? null
-        : { sql: run.sql, from: run.editorOffset, ...errorSpan(run.sql, error.position) };
-    return { error, range };
+    const { error, sql, isOwn } = errorInOwnSql(run.error, run.sql, run.own);
+    const range: SqlRange | null = isOwn
+      ? { sql, from: run.editorOffset, ...errorSpan(sql, error.position ?? 0) }
+      : null;
+    return { error, sql, range };
   }, [run]);
 
   // Underline the error in the editor; whether "Go to error" can work depends on it.
@@ -119,18 +124,51 @@ export function QueryPanel({ ref, onRestart }: Props) {
     if (!range) editor.current?.clearError();
   }, [failure]);
 
-  // Escape cancels from anywhere on the page, unless something else (e.g. autocomplete) used it.
+  useEscape(running, cancelQuery);
+
   useEffect(() => {
-    if (!running) return;
+    let previous = getTabs().tabs;
+    // The store also reports closes made from the command palette.
+    return subscribeToTabs(() => {
+      const current = getTabs().tabs;
+      if (current.length + 1 === previous.length && canReopenTab()) {
+        setClosedTabId(previous.find(({ id }) => !current.some((tab) => tab.id === id))?.id);
+      }
+      previous = current;
+    });
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) cancelQuery();
+      // The Tables sheet stays mounted when closed.
+      if (
+        event.key !== "PageUp" ||
+        !event.shiftKey ||
+        !event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.defaultPrevented ||
+        event.repeat ||
+        event.isComposing ||
+        document.querySelector(
+          'dialog[open], [role="dialog"][data-open], [role="alertdialog"][data-open]',
+        )
+      )
+        return;
+      if (tabs.current?.reopen(document.activeElement === undoButton.current))
+        event.preventDefault();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [running]);
+  }, []);
 
-  const runSql = ({ sql, from }: { sql: string; from: number }) =>
-    void runQuery(substituteParams(sql, activeTab().params), from);
+  const runSql = ({ sql, from }: { sql: string; from: number }) => {
+    const { params, chart, opensInChart } = activeTab();
+    runUnlessDeclined(sql, params, (complete) => {
+      if (opensInChart && chart?.sql === sql) setChartPreset({ ...chart, sql: complete.sql });
+      void runQuery(complete.sql, from, complete.own);
+    });
+  };
   const runEditor = () => editor.current && runSql(editor.current.sqlToRun());
   const onFormat = (formatted: boolean) =>
     setFormatFailed(formatted ? null : { run: getQueryRun(), tabId: activeTab().id });
@@ -141,8 +179,8 @@ export function QueryPanel({ ref, onRestart }: Props) {
   }));
 
   return (
-    <section aria-label="Query" className="flex min-h-0 flex-col">
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b bg-chrome pr-2">
+    <section aria-label="Query" className="flex shrink-0 flex-col">
+      <div className="flex h-9 shrink-0 items-center gap-2 border-b bg-chrome pr-2 pointer-coarse:h-auto pointer-coarse:py-0.5">
         <QueryTabs ref={tabs} panelId={panelId} />
         {running && (
           <Button variant="outline" aria-keyshortcuts="Escape" onClick={cancelQuery}>
@@ -190,38 +228,38 @@ export function QueryPanel({ ref, onRestart }: Props) {
         </Suspense>
       </div>
 
-      {params.length > 0 && (
-        <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t bg-chrome px-3 py-1.5 text-xs">
-          <legend className="sr-only">Query parameters</legend>
-          {params.map((name) => (
-            <label key={name} className="flex items-center gap-1.5">
-              <span className="font-mono">${name}</span>
-              <input
-                value={tab.params[name] ?? ""}
-                onChange={(event) => setTabParam(tab.id, name, event.currentTarget.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") runEditor();
-                }}
-                className="h-6 w-36 rounded-md border bg-background px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-              />
-            </label>
-          ))}
-        </fieldset>
-      )}
+      <QueryParams tab={tab} onEnter={runEditor} />
 
       <div className="flex h-10 shrink-0 items-center gap-2 border-t bg-chrome px-3 text-xs">
         <p aria-live="polite" className="text-muted-foreground tabular-nums">
           <Summary run={run} />
         </p>
-        <p aria-live="polite" className="ml-auto text-destructive">
-          {notice}
+        <p aria-live="polite" aria-atomic="true" className="ml-auto flex items-center gap-2">
+          {notice && <span className="text-destructive">{notice}</span>}
+          {showUndo && (
+            <span key={closedTabId} className="text-muted-foreground">
+              Tab closed.<span className="sr-only"> Undo available.</span>
+            </span>
+          )}
         </p>
+        {showUndo && (
+          <Button
+            ref={undoButton}
+            variant="outline"
+            size="xs"
+            aria-label="Undo close query tab"
+            aria-keyshortcuts={reopenTabShortcut.aria}
+            onClick={() => tabs.current?.reopen(true)}
+          >
+            Undo
+          </Button>
+        )}
       </div>
 
       {run.state === "failed" && failure && (
         <ErrorPanel
           error={failure.error}
-          sql={run.sql}
+          sql={failure.sql}
           onGoTo={
             marked && failure.range
               ? () => failure.range && editor.current?.goTo(failure.range)

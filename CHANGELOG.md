@@ -1,5 +1,175 @@
 # Changelog
 
+## [2.2.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v2.1.0...blinkql-v2.2.0) (2026-12-28)
+
+
+### Features
+
+* **site:** thank contributors and list them in the README and on the site ([04c8ac8](https://github.com/Karthik-beta/Blinkql/commit/04c8ac86695a8c97774e9dc740422613b4dc26a2))
+
+
+### Bug fixes
+
+* **ci:** reuse the result of a pull request that lands as several commits ([2d8ddc7](https://github.com/Karthik-beta/Blinkql/commit/2d8ddc7baefcd5d67b7e59819f804b5d940f3113))
+* **history:** keep a saved query's shared mark ([908270b](https://github.com/Karthik-beta/Blinkql/commit/908270bfc064e3335dc151111e111754519e6f88))
+* **offline:** show the update notice only when an older version is active ([3ff5463](https://github.com/Karthik-beta/Blinkql/commit/3ff54633457c09125707c722ef97d480e5ad8e7f))
+
+
+### Documentation
+
+* add a Trust page that shows how to check each claim ([d1f8a36](https://github.com/Karthik-beta/Blinkql/commit/d1f8a36af47e5388d718f50ed4f33357cb7132a9))
+* add an engineering section to the README ([6494c34](https://github.com/Karthik-beta/Blinkql/commit/6494c348a2285b2ce7b11a4579d1592518bd5901))
+* claim only what has been tested ([398c6f1](https://github.com/Karthik-beta/Blinkql/commit/398c6f1c092c70bc3aba803a2fa66b34fe988171))
+
+## [2.1.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v2.0.0...blinkql-v2.1.0) (2026-12-27)
+
+
+### Features
+
+* add new vs returning customers by month ([#334](https://github.com/Karthik-beta/Blinkql/issues/334)) ([d187577](https://github.com/Karthik-beta/Blinkql/commit/d187577c6c8fded832d77385c133c28ac40f521d)), refs [#320](https://github.com/Karthik-beta/Blinkql/issues/320)
+
+
+### Bug fixes
+
+* **results:** show a result's first rows up to a frame sooner ([#348](https://github.com/Karthik-beta/Blinkql/issues/348)) ([a8748b1](https://github.com/Karthik-beta/Blinkql/commit/a8748b126f5685cd2f2632c9e3e974907e5220e2))
+
+## [2.0.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.10.0...blinkql-v2.0.0) (2026-12-27)
+
+
+### Features
+
+* **results:** clean up columns and compare two tables or results ([#342](https://github.com/Karthik-beta/Blinkql/issues/342)) ([827bdb9](https://github.com/Karthik-beta/Blinkql/commit/827bdb96f020e2f845d2f579965a8396b9fc8cd3))
+
+## [1.10.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.9.0...blinkql-v1.10.0) (2026-12-27)
+
+
+### Features
+
+* **editor:** read an earlier query tab's result by its name ([#340](https://github.com/Karthik-beta/Blinkql/issues/340)) ([44077d7](https://github.com/Karthik-beta/Blinkql/commit/44077d745e0a65c2e75ff87af2036f097e4c4690))
+* **notebook:** show every query on one page, run them in order and export a report ([#346](https://github.com/Karthik-beta/Blinkql/issues/346)) ([0d25730](https://github.com/Karthik-beta/Blinkql/commit/0d257301d0a20d5914dc4506da322a2e60844836))
+
+
+### Bug fixes
+
+* **editor:** warn when the query tabs can't be saved ([#339](https://github.com/Karthik-beta/Blinkql/issues/339)) ([52ead4a](https://github.com/Karthik-beta/Blinkql/commit/52ead4a946674ce15212771a3dbb408db4612e7c))
+
+## [1.9.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.3...blinkql-v1.9.0) (2026-12-25)
+
+
+### Features
+
+* **workbook:** re-run a workbook on a new file with renamed columns ([ef4888e](https://github.com/Karthik-beta/Blinkql/commit/ef4888e4e1cd8d5bb629c8b3855ad9687d24c1e5))
+* **workbook:** save the query tabs as a workbook file and open one ([3742b5e](https://github.com/Karthik-beta/Blinkql/commit/3742b5e7f4ede626d742c347756d9051c960a28c))
+* **workbook:** share a small workbook as a link ([7a03992](https://github.com/Karthik-beta/Blinkql/commit/7a0399245ae25e1a873a902797bde4818bb57081))
+
+## [1.8.3](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.2...blinkql-v1.8.3) (2026-12-25)
+
+
+### Bug fixes
+
+* **engine:** retry a failed engine download ([#333](https://github.com/Karthik-beta/Blinkql/issues/333)) ([79a2dd2](https://github.com/Karthik-beta/Blinkql/commit/79a2dd2c0c6cebdc31fa43fbe4ef87769fcfb0c8))
+
+## [1.8.2](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.1...blinkql-v1.8.2) (2026-12-23)
+
+
+### Bug fixes
+
+* **share:** ask about shared queries more thoroughly ([#331](https://github.com/Karthik-beta/Blinkql/issues/331)) ([8afd770](https://github.com/Karthik-beta/Blinkql/commit/8afd77087387462455ff8153c81542f393c36cda))
+
+## [1.8.1](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.8.0...blinkql-v1.8.1) (2026-12-23)
+
+
+### Bug fixes
+
+* **app:** install the offline copy only after the engine has started ([#327](https://github.com/Karthik-beta/Blinkql/issues/327)) ([7108eba](https://github.com/Karthik-beta/Blinkql/commit/7108eba6b8548cd3c44e53f0c294540170bbae6d))
+
+## [1.8.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.7.1...blinkql-v1.8.0) (2026-12-23)
+
+
+### Features
+
+* **results:** show Shift+F10 in the shortcuts dialog and column header hint ([#279](https://github.com/Karthik-beta/Blinkql/issues/279)) ([ca93d9f](https://github.com/Karthik-beta/Blinkql/commit/ca93d9fb60bfd8e85c4b41a553a559e466ed88a1)), refs [#236](https://github.com/Karthik-beta/Blinkql/issues/236)
+* **templates:** add defect Pareto template for quality checks ([#285](https://github.com/Karthik-beta/Blinkql/issues/285)) ([665dce6](https://github.com/Karthik-beta/Blinkql/commit/665dce6e631d01302c54b4f29fb241ad92904673)), refs [#231](https://github.com/Karthik-beta/Blinkql/issues/231)
+* **templates:** add freight spend by month and carrier template ([#287](https://github.com/Karthik-beta/Blinkql/issues/287)) ([809471d](https://github.com/Karthik-beta/Blinkql/commit/809471d5f690ebfa848f1c94b02e6d6d9d3f08d0)), refs [#233](https://github.com/Karthik-beta/Blinkql/issues/233)
+* **templates:** add hours worked per operator template ([#286](https://github.com/Karthik-beta/Blinkql/issues/286)) ([0fbe342](https://github.com/Karthik-beta/Blinkql/commit/0fbe3428d6d4e590e202be5b86bfd7ad89413300)), refs [#232](https://github.com/Karthik-beta/Blinkql/issues/232)
+
+
+### Bug fixes
+
+* **share:** keep asking before a shared query reads beyond the loaded tables ([55d87ff](https://github.com/Karthik-beta/Blinkql/commit/55d87ff0d47a5e6e715984ca092dd28ea7f6f6d1))
+
+## [1.7.1](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.7.0...blinkql-v1.7.1) (2026-12-22)
+
+
+### Bug fixes
+
+* **app:** give the workbench a main heading and repair the release checks ([#315](https://github.com/Karthik-beta/Blinkql/issues/315)) ([cb91009](https://github.com/Karthik-beta/Blinkql/commit/cb910092ac3da00d2ae91acfb6cdc960bcf344d5))
+* **app:** keep the focus when the sidebar turns into a sheet ([#318](https://github.com/Karthik-beta/Blinkql/issues/318)) ([00b280a](https://github.com/Karthik-beta/Blinkql/commit/00b280a09c551a23a1ce566324988281186d0568))
+* **results:** show a wide result's first rows sooner ([#317](https://github.com/Karthik-beta/Blinkql/issues/317)) ([fd9ddb3](https://github.com/Karthik-beta/Blinkql/commit/fd9ddb3f7e00f8405c4bcb25d8a00ce9806281ed))
+
+## [1.7.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.6.2...blinkql-v1.7.0) (2026-12-20)
+
+
+### Features
+
+* **catalog:** open SQLite databases saved as .db3, .s3db or .sl3 ([#240](https://github.com/Karthik-beta/Blinkql/issues/240)) ([a7cc6b5](https://github.com/Karthik-beta/Blinkql/commit/a7cc6b50313395a5b2b9ee7a0b807ec5655cebdf))
+* **editor:** reopen a closed query tab with Undo or Shift+Alt+Page Up ([#308](https://github.com/Karthik-beta/Blinkql/issues/308)) ([ce85bc4](https://github.com/Karthik-beta/Blinkql/commit/ce85bc4bc1bf4d6d87fc1c23340b37ba41d554fa)), closes [#221](https://github.com/Karthik-beta/Blinkql/issues/221)
+* **release:** attach a signed list of the software in each release (SPDX SBOM) ([#308](https://github.com/Karthik-beta/Blinkql/issues/308)) ([ce85bc4](https://github.com/Karthik-beta/Blinkql/commit/ce85bc4bc1bf4d6d87fc1c23340b37ba41d554fa)), closes [#270](https://github.com/Karthik-beta/Blinkql/issues/270)
+* **results:** add an accessible column options button ([#301](https://github.com/Karthik-beta/Blinkql/issues/301)) ([e1f1aaf](https://github.com/Karthik-beta/Blinkql/commit/e1f1aafd0bee1b3c56953ecbd4696b1bb2273f17)), refs [#225](https://github.com/Karthik-beta/Blinkql/issues/225)
+* **storage:** clear all Blinkql data on this device ([#308](https://github.com/Karthik-beta/Blinkql/issues/308)) ([ce85bc4](https://github.com/Karthik-beta/Blinkql/commit/ce85bc4bc1bf4d6d87fc1c23340b37ba41d554fa)), closes [#269](https://github.com/Karthik-beta/Blinkql/issues/269)
+
+
+### Bug fixes
+
+* **catalog:** ignore stray clipboard paste ([#293](https://github.com/Karthik-beta/Blinkql/issues/293)) ([5ce6a13](https://github.com/Karthik-beta/Blinkql/commit/5ce6a13327b7962e65d692bb96219ba97f33b30e))
+* **catalog:** keep DuckDB table names across reloads ([#295](https://github.com/Karthik-beta/Blinkql/issues/295)) ([219840b](https://github.com/Karthik-beta/Blinkql/commit/219840b4c5515b89ec83ed20ae3e89f85f01480d))
+* **deps:** update semver to patched versions ([#308](https://github.com/Karthik-beta/Blinkql/issues/308)) ([ce85bc4](https://github.com/Karthik-beta/Blinkql/commit/ce85bc4bc1bf4d6d87fc1c23340b37ba41d554fa))
+* **editor:** keep query tabs separate across browser windows ([#299](https://github.com/Karthik-beta/Blinkql/issues/299)) ([2a0cd3c](https://github.com/Karthik-beta/Blinkql/commit/2a0cd3cf55a64de590ce8d87e91bbf382aefdc0a))
+* **results:** bind grid tools to the displayed query ([#296](https://github.com/Karthik-beta/Blinkql/issues/296)) ([4cb988e](https://github.com/Karthik-beta/Blinkql/commit/4cb988e2b2ebcb004313d681636db17b3c13445a))
+* **results:** stabilize exports, sorting and report tests ([#300](https://github.com/Karthik-beta/Blinkql/issues/300)) ([18cb3d7](https://github.com/Karthik-beta/Blinkql/commit/18cb3d7c4dac132ec20ce817f48595a7b7a44bb0))
+* **ui:** keep primary button hover contrast accessible ([#306](https://github.com/Karthik-beta/Blinkql/issues/306)) ([ced4df1](https://github.com/Karthik-beta/Blinkql/commit/ced4df144999597dbd0131d93dab740c995bace5))
+* **workbench:** keep the focus and wrap long SQL on narrow screens ([#308](https://github.com/Karthik-beta/Blinkql/issues/308)) ([ce85bc4](https://github.com/Karthik-beta/Blinkql/commit/ce85bc4bc1bf4d6d87fc1c23340b37ba41d554fa)), closes [#268](https://github.com/Karthik-beta/Blinkql/issues/268)
+* **workbench:** make controls large enough to tap on touch screens ([#308](https://github.com/Karthik-beta/Blinkql/issues/308)) ([ce85bc4](https://github.com/Karthik-beta/Blinkql/commit/ce85bc4bc1bf4d6d87fc1c23340b37ba41d554fa)), closes [#268](https://github.com/Karthik-beta/Blinkql/issues/268)
+* **workbench:** show dialogs above the Tables sheet they were opened from ([#308](https://github.com/Karthik-beta/Blinkql/issues/308)) ([ce85bc4](https://github.com/Karthik-beta/Blinkql/commit/ce85bc4bc1bf4d6d87fc1c23340b37ba41d554fa)), closes [#268](https://github.com/Karthik-beta/Blinkql/issues/268)
+
+## [1.6.2](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.6.1...blinkql-v1.6.2) (2026-12-15)
+
+
+### Documentation
+
+* **keyboard-shortcuts:** list every command palette command ([#281](https://github.com/Karthik-beta/Blinkql/issues/281)) ([eaed983](https://github.com/Karthik-beta/Blinkql/commit/eaed98392f2250125afa046452847e1f931217de))
+* show the REUSE compliance badge ([#276](https://github.com/Karthik-beta/Blinkql/issues/276)) ([ee0e332](https://github.com/Karthik-beta/Blinkql/commit/ee0e3324dd2459837bb0f65147668f5782da0dbf))
+
+## [1.6.1](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.6.0...blinkql-v1.6.1) (2026-12-11)
+
+
+### Bug fixes
+
+* **charts:** stop slow regex backtracking when stripping a final semicolon ([#253](https://github.com/Karthik-beta/Blinkql/issues/253)) ([68b9f2b](https://github.com/Karthik-beta/Blinkql/commit/68b9f2b7f4381b46985bdb34cdad6edc874a5334))
+* **share:** ask before running a shared query that reads beyond the loaded tables ([#266](https://github.com/Karthik-beta/Blinkql/issues/266)) ([c64e54b](https://github.com/Karthik-beta/Blinkql/commit/c64e54b5bed3c3493ee00931cf616f54764f86a7))
+
+
+### Documentation
+
+* add governance, dependency policy and vulnerability disclosure ([#265](https://github.com/Karthik-beta/Blinkql/issues/265)) ([0b5575f](https://github.com/Karthik-beta/Blinkql/commit/0b5575fcb03c057457c26a456506f2398a3cc1a2))
+* **readme:** add the OpenSSF Best Practices and Baseline badges ([#260](https://github.com/Karthik-beta/Blinkql/issues/260)) ([b0c0fad](https://github.com/Karthik-beta/Blinkql/commit/b0c0fad575a9d44e41e901b0e1e8163acb343f06))
+* **security:** commit to acknowledging reports within 14 days ([#249](https://github.com/Karthik-beta/Blinkql/issues/249)) ([aded627](https://github.com/Karthik-beta/Blinkql/commit/aded627f8785c92ad1f2e922d01c9c9539d601c2))
+
+## [1.6.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.5.1...blinkql-v1.6.0) (2026-12-11)
+
+
+### Features
+
+* **samples:** add shop, website and subscription samples and templates, and lead with them ([#245](https://github.com/Karthik-beta/Blinkql/issues/245)) ([8c1e03c](https://github.com/Karthik-beta/Blinkql/commit/8c1e03c1f615901edc3731d9577e8b6dc5e4a4e3))
+
+
+### Documentation
+
+* **contributing:** allow AI tools when disclosed and reviewed by a person ([#230](https://github.com/Karthik-beta/Blinkql/issues/230)) ([e39ed4b](https://github.com/Karthik-beta/Blinkql/commit/e39ed4b0525ac00f7ec95cb33699f390573ec09d))
+* **readme:** name DuckDB and SQLite files in the opening sentence ([#243](https://github.com/Karthik-beta/Blinkql/issues/243)) ([a47886b](https://github.com/Karthik-beta/Blinkql/commit/a47886bb7517a0950385deae03fb708576f54fd6))
+* show an online shop's orders instead of factory data in screenshots and previews ([#244](https://github.com/Karthik-beta/Blinkql/issues/244)) ([d65446c](https://github.com/Karthik-beta/Blinkql/commit/d65446cc132bf379fffb11b939dd77da3d67f35d))
+* **site:** describe 1.5 on the landing page, docs and llms.txt ([#228](https://github.com/Karthik-beta/Blinkql/issues/228)) ([25a181a](https://github.com/Karthik-beta/Blinkql/commit/25a181a6db35c7e1cc17b56824a54f9b3cf6212e))
+
 ## [1.5.1](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v1.5.0...blinkql-v1.5.1) (2026-12-08)
 
 

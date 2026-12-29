@@ -4,7 +4,9 @@
 #
 #   CI passes on main   -> production (a push to main deploys only after CI succeeds)
 #   pull request        -> preview (same-repo branches only; forks and Dependabot
-#                          get no secrets)
+#                          get no secrets), unless the Vercel account is close
+#                          to its daily deployment limit or the change can't
+#                          affect the app
 #   manual run on main  -> production (a run started from another branch is skipped)
 #
 # workflow_run always uses this file as it is on main, so changes to the
@@ -16,6 +18,21 @@ name: Deploy
 
 on:
   pull_request:
+    # Changes that can't affect the app, kept in step with scripts/change-scope.ts by its test.
+    paths-ignore:
+      - ".editorconfig"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/pull_request_template.md"
+      - ".vscode/**"
+      - "AGENTS.md"
+      - "CODE_OF_CONDUCT.md"
+      - "CONTRIBUTING.md"
+      - "GOVERNANCE.md"
+      - "LICENSE"
+      - "README.md"
+      - "SECURITY.md"
+      - "bench/README.md"
+      - "brand/README.md"
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -26,21 +43,28 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-${{ github.ref }}
+  # A CI run that won't be deployed (nightly, failed, or no longer main's tip) gets a group
+  # of its own. In main's group it would cancel a production deployment in progress.
+  group: >-
+    deploy-${{ github.event_name == 'workflow_run' && !(github.event.workflow_run.conclusion == 'success' &&
+    github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha == github.sha) &&
+    github.run_id || github.ref }}
   cancel-in-progress: true
 
 env:
   VERCEL_ORG_ID: team_9s3k9SAVh1EvcghKkL2Lv3hh
   VERCEL_PROJECT_ID: prj_ZYMbLwKzTqOSE51hwfvZPsWVGkoY
-  VERCEL_CLI_VERSION: 64.3.1
 
 jobs:
   deploy:
     # Previews: same-repo PRs, except Dependabot's. Production: CI succeeded for a push to main, or a manual run from main.
+    # A workflow_run checks out main's current tip (github.sha), so it runs only while that is
+    # still the commit CI tested; if main has moved on, that newer commit's CI run deploys it.
     if: >-
       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
         github.event.pull_request.user.login != 'dependabot[bot]') ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_sha == github.sha) ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -57,10 +81,8 @@ jobs:
             exit 1
           fi
 
-      # For workflow_run, deploy exactly the commit CI tested, not whatever main points to now.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
       # Installs the pnpm version pinned in package.json's packageManager field,
@@ -72,12 +94,15 @@ jobs:
       # Development and CI use Node 26 (.nvmrc), but Vercel does not accept Node 26
       # deployments yet. The site is static, so Node only runs the build. Switch
       # back to .nvmrc once Vercel supports Node 26.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
+      # The CLI version and every package's hash are locked in .github/vercel-cli.
       - name: Install Vercel CLI
-        run: npm install --global vercel@${{ env.VERCEL_CLI_VERSION }}
+        run: |
+          npm ci --prefix .github/vercel-cli --ignore-scripts --no-audit --no-fund
+          echo "$GITHUB_WORKSPACE/.github/vercel-cli/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Set target
         id: target
@@ -101,8 +126,31 @@ jobs:
       - name: Check headers in build output
         run: node scripts/verify-headers.ts --build-output .vercel/output
 
+      # Vercel allows 100 deployments in 24 hours across every project in the account, and refuses
+      # releases too once they're used up. Previews stop at 80, so releases have 20 left. If the
+      # count can't be read, the preview goes ahead.
+      - name: Keep deployments free for releases
+        id: allowance
+        if: github.event_name == 'pull_request'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          since=$(( ($(date +%s) - 86400) * 1000 ))
+          if ! used=$(curl -fsS --max-time 20 --retry 2 -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v6/deployments?teamId=$VERCEL_ORG_ID&since=$since&limit=100" |
+            jq -e '.deployments | length'); then
+            echo "::warning::Couldn't count the Vercel account's deployments, so the preview goes ahead."
+            exit 0
+          fi
+          echo "Vercel deployments in the last 24 hours, across all projects: $used" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$used" -ge 80 ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::No preview: the Vercel account has made $used of its 100 deployments in the last 24 hours, and the rest are kept for releases. Re-run this job later for a preview."
+          fi
+
       - name: Deploy
         id: deploy
+        if: steps.allowance.outputs.skip != 'true'
         run: |
           url=$(vercel deploy --prebuilt ${{ steps.target.outputs.prod_flag }} --token=${{ secrets.VERCEL_TOKEN }})
           echo "url=$url" >> "$GITHUB_OUTPUT"

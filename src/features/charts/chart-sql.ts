@@ -107,7 +107,20 @@ export function chartLabel(spec: ChartSpec): string {
 
 /** `sql` without its final semicolon and any comments after it, so it can be a subquery. */
 export function withoutFinalSemicolon(sql: string): string {
-  return sql.trim().replace(/;(\s|--[^\n]*|\/\*[\s\S]*?\*\/)*$/, "");
+  // Each comment can match only one way (a line comment runs to the end of its line, a block
+  // comment stops at its first */), so the match can't backtrack exponentially.
+  return sql.trim().replace(/;(\s|--[^\n]*(?![^\n])|\/\*(?:(?!\*\/)[\s\S])*\*\/)*$/, "");
+}
+
+/**
+ * `sql` on lines of its own as the body of a named subquery (WITH … AS), which has to be a SELECT:
+ * DESCRIBE, SHOW and SUMMARIZE only work inside one.
+ */
+export function subqueryBody(sql: string): string {
+  const query = withoutFinalSemicolon(sql);
+  return /^\s*(?:select|with|from|values)\b/i.test(query)
+    ? `\n${query}\n`
+    : `\nSELECT * FROM (\n${query}\n)\n`;
 }
 
 function fromSource(source: string): string {

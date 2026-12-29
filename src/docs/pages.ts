@@ -46,21 +46,28 @@ export const docsPages: readonly DocsPage[] = [
     slug: "explore-results",
     title: "Explore results",
     description:
-      "Sort, filter and search a result, summarise or combine tables without writing SQL, and chart what a query returns.",
+      "Sort, filter and search a result, clean up messy columns, summarise or combine tables without writing SQL, and chart what a query returns.",
   },
   {
     section: "Guides",
     slug: "templates",
     title: "Analysis templates",
     description:
-      "Run ready-made analyses such as two-file reconciliation, on-time delivery and OEE on sample data or your own files.",
+      "Run ready-made analyses such as revenue by month, conversion funnels, subscription churn, two-file reconciliation and on-time delivery on sample data or your own files.",
+  },
+  {
+    section: "Guides",
+    slug: "notebooks",
+    title: "Notebooks",
+    description:
+      "Put your queries on one page with text, charts and results, build each step on the one before, and export it all as one report.",
   },
   {
     section: "Guides",
     slug: "share-and-export",
     title: "Share and export",
     description:
-      "Export results to CSV, Parquet, Excel or JSON, save an analysis as an HTML report, and share a query as a link.",
+      "Export results to CSV, Parquet, Excel or JSON, save an analysis as an HTML report, share a query as a link, and save your queries as a workbook.",
   },
   {
     section: "Reference",
@@ -81,6 +88,13 @@ export const docsPages: readonly DocsPage[] = [
     title: "Browser support and limits",
     description:
       "Which browsers Blinkql supports, how large a file it handles, and what to do when something doesn't work.",
+  },
+  {
+    section: "Reference",
+    slug: "trust",
+    title: "Trust",
+    description:
+      "What Blinkql claims about privacy, security and quality, the evidence for each claim and how to check it yourself.",
   },
 ];
 

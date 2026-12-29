@@ -1,5 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { getWorkbookNotice, setWorkbookNotice } from "@/features/workbook/workbook-files";
+// Loaded up front, so the test that drops a workbook doesn't wait for the lazy import.
+import "@/features/workbook/workbook-tabs";
 import { importFiles, importPastedTable } from "./catalog";
 import { FileDropOverlay } from "./FileDropOverlay";
 
@@ -65,6 +68,19 @@ describe("FileDropOverlay", () => {
     expect(importFiles).toHaveBeenCalledWith([file]);
   });
 
+  it("opens a dropped workbook instead of importing it", async () => {
+    render(<FileDropOverlay />);
+    const data = new File(["id\n1\n"], "orders.csv");
+
+    drag("drop", ["Files"], [new File(["not a workbook"], "Monthly.BLINKQL"), data]);
+
+    expect(importFiles).toHaveBeenCalledWith([data]);
+    await vi.waitFor(() =>
+      expect(getWorkbookNotice()).toMatch(/^Couldn't open Monthly\.BLINKQL\./),
+    );
+    setWorkbookNotice(null);
+  });
+
   /** Pastes `text` into `target`. jsdom has no ClipboardEvent, so the data is attached by hand. */
   function paste(target: EventTarget, text: string): Event {
     const event = new Event("paste", { bubbles: true, cancelable: true });
@@ -80,6 +96,26 @@ describe("FileDropOverlay", () => {
 
     expect(importPastedTable).toHaveBeenCalledWith("id\tname\n1\tpress\n");
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("leaves a table pasted while a dialog is open alone", () => {
+    render(
+      <>
+        <FileDropOverlay />
+        <div role="dialog" aria-label="Keyboard shortcuts" data-open="" />
+      </>,
+    );
+
+    const dialog = screen.getByLabelText("Keyboard shortcuts");
+    const text = "id\tname\n1\tpress\n";
+    expect(paste(dialog, text).defaultPrevented).toBe(false);
+    expect(paste(document.body, text).defaultPrevented).toBe(false);
+    expect(importPastedTable).not.toHaveBeenCalled();
+
+    dialog.removeAttribute("data-open");
+    dialog.hidden = true;
+    expect(paste(document.body, text).defaultPrevented).toBe(true);
+    expect(importPastedTable).toHaveBeenCalledWith(text);
   });
 
   it("leaves pastes into the editor or a field, and text that isn't a table, alone", () => {

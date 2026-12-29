@@ -55,11 +55,48 @@ export function streamModuleFromFetch(source: string): string {
   return source.replace(PROGRESS_COPY, "return $2");
 }
 
+// DuckDB-wasm's workers ignore a failed module download, so the engine would never finish starting.
+// It can fail with the network up: where Chromium's HTTP cache is in memory, as in a private
+// window, a download this large fails if it overlaps another of the same file (a second tab, or the
+// service worker's copy). So the built workers try once more past the cache.
+const MODULE_LOAD =
+  /(WebAssembly\.instantiateStreaming\(\w,(\w)\))(\.then\((\w)=>\{\w\(\4\.instance,\4\.module\)\}\))/g;
+
+/**
+ * `source`, a DuckDB-wasm browser worker, downloading the module again if the first attempt fails.
+ * If that fails too, it throws outside the promise, which the page gets as the worker's error event.
+ */
+export function retryModuleLoad(source: string): string {
+  const matches = source.match(MODULE_LOAD)?.length ?? 0;
+  if (matches !== 1) {
+    throw new Error(
+      `Expected DuckDB-wasm's worker to load the module once, found ${matches}; check src/engine/vite-plugin.ts against the new version`,
+    );
+  }
+  return source.replace(
+    MODULE_LOAD,
+    '$1.catch(()=>WebAssembly.instantiateStreaming(fetch(this.mainModuleURL,{cache:"no-store"}),$2))$3.catch(error=>{setTimeout(()=>{throw error})})',
+  );
+}
+
+const FILE_BUFFER_COPY = /(type:"FILE_BUFFER",data:(\w+)\},)\[\]/g;
+
+/** Transfers DuckDB-wasm's standalone file buffer to the page just like a query result. */
+export function transferFileBuffer(source: string): string {
+  const matches = source.match(FILE_BUFFER_COPY)?.length ?? 0;
+  if (matches !== 1) {
+    throw new Error(
+      `Expected DuckDB-wasm's worker to clone the file buffer once, found ${matches}; check src/engine/vite-plugin.ts against the new version`,
+    );
+  }
+  return source.replace(FILE_BUFFER_COPY, "$1[$2.buffer]");
+}
+
 const WORKER = /\/@duckdb\/duckdb-wasm\/dist\/(duckdb-browser-(?:eh|mvp)\.worker\.js)\?url$/;
 
 /**
- * Builds DuckDB-wasm's eh and mvp workers with streamModuleFromFetch(). The worker is emitted as
- * an asset of its own, so its content hash covers the change. The dev server serves them as is.
+ * Builds DuckDB-wasm's eh and mvp workers as separate assets, so their content hashes cover the
+ * changes. The dev server serves the original workers.
  */
 export function duckdbWorkers(): Plugin {
   return {
@@ -73,7 +110,7 @@ export function duckdbWorkers(): Plugin {
       const ref = this.emitFile({
         type: "asset",
         name: worker[1],
-        source: streamModuleFromFetch(source),
+        source: transferFileBuffer(retryModuleLoad(streamModuleFromFetch(source))),
       });
       return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
     },

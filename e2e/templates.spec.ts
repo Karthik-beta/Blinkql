@@ -1,4 +1,6 @@
-import { expect, test } from "./fixtures";
+import type { Page } from "@playwright/test";
+import { blend, wcagContrast } from "culori";
+import { animationsFinished, expect, test } from "./fixtures";
 
 // Loading the engine means fetching and compiling ~35 MB of WebAssembly.
 const ENGINE_TIMEOUT = 60_000;
@@ -7,26 +9,34 @@ const SAMPLE_TIMEOUT = 30_000;
 // Even small queries can take seconds in WebKit on a busy machine.
 const QUERY_TIMEOUT = 20_000;
 
+async function loadRejectRateSample(page: Page) {
+  await page.goto("/app/", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
+
+  await page.getByRole("button", { name: "Templates" }).click();
+  await page.getByRole("button", { name: /^Reject rate by machine/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Reject rate by machine" });
+  const run = dialog.getByRole("button", { name: "Run" });
+  await expect(run).toBeDisabled();
+
+  await dialog.getByRole("button", { name: "Load sample data" }).click();
+  await expect(dialog.getByLabel("Table")).toHaveValue("quality_checks");
+  await expect(dialog.getByLabel("Machine")).toHaveValue("machine_id");
+  await expect(run).toBeEnabled();
+  await animationsFinished(page);
+  return { dialog, run };
+}
+
 test.describe("Templates", () => {
   test("runs a template on its sample data and opens its chart", async ({
     page,
     makeAxeBuilder,
   }) => {
-    await page.goto("/app/");
-    await expect(page.getByRole("status")).toHaveText(/^Engine ready/, { timeout: ENGINE_TIMEOUT });
-
-    await page.getByRole("button", { name: "Templates" }).click();
-    await page.getByRole("button", { name: /^Reject rate by machine/ }).click();
-    const dialog = page.getByRole("dialog", { name: "Reject rate by machine" });
-    await expect(dialog.getByRole("button", { name: "Run" })).toBeDisabled();
-
-    await dialog.getByRole("button", { name: "Load sample data" }).click();
-    await expect(dialog.getByLabel("Table")).toHaveValue("quality_checks");
-    await expect(dialog.getByLabel("Machine")).toHaveValue("machine_id");
+    const { dialog, run } = await loadRejectRateSample(page);
     const scan = await makeAxeBuilder().include('[role="dialog"]').analyze();
     expect(scan.violations).toEqual([]);
 
-    await dialog.getByRole("button", { name: "Run" }).click();
+    await run.click();
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("button", { name: "Chart" })).toHaveAttribute(
       "aria-pressed",
@@ -36,6 +46,23 @@ test.describe("Templates", () => {
       page.getByRole("img", { name: /^Bar chart of avg\(reject_rate_pct\) by machine_id/ }),
     ).toBeVisible();
   });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`keeps Run legible on hover in ${theme} mode`, async ({ page }) => {
+      await page.addInitScript((theme) => localStorage.setItem("blinkql-theme", theme), theme);
+      const { dialog, run } = await loadRejectRateSample(page);
+      await expect(page.locator("html")).toHaveCSS("color-scheme", theme);
+      await run.hover();
+      await animationsFinished(page);
+      const { color, backgroundColor } = await run.evaluate((button) => {
+        const style = getComputedStyle(button);
+        return { color: style.color, backgroundColor: style.backgroundColor };
+      });
+      const surface = await dialog.evaluate((panel) => getComputedStyle(panel).backgroundColor);
+      const background = blend([surface, backgroundColor]);
+      expect(wcagContrast(blend([background, color]), background)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 
   test("moves focus to the form's first field and back to the chosen template", async ({
     page,
@@ -60,7 +87,7 @@ test.describe("Templates", () => {
 
     await page.getByRole("button", { name: "Templates" }).click();
     const dialog = page.getByRole("dialog", { name: "Templates" });
-    const close = dialog.getByRole("button", { name: "Close" });
+    const close = dialog.getByRole("button", { name: "Close", exact: true });
     await expect(close).toBeInViewport({ ratio: 1 });
 
     const last = dialog.getByRole("button", { name: /^Two-file reconciliation/ });
@@ -75,17 +102,37 @@ test.describe("Templates", () => {
     expect(closeBox.y + closeBox.height).toBeLessThanOrEqual(box.y + box.height);
   });
 
-  for (const { title, chart } of [
-    { title: "On-time delivery by carrier", chart: /^Bar chart of avg\(on_time_pct\) by carrier/ },
-    { title: "Delivery lead time by lane", chart: /^Bar chart of avg\(p90_days\) by lane/ },
+  for (const { title, table, chart } of [
+    { title: "Revenue by month", table: "orders", chart: /^Line chart of sum\(revenue\) by month/ },
+    {
+      title: "Conversion funnel",
+      table: "web_events",
+      chart: /^Bar chart of sum\(sessions\) by step/,
+    },
+    {
+      title: "Monthly recurring revenue and churn",
+      table: "subscriptions",
+      chart: /^Line chart of sum\(mrr\) by month/,
+    },
+    {
+      title: "On-time delivery by carrier",
+      table: "shipments",
+      chart: /^Bar chart of avg\(on_time_pct\) by carrier/,
+    },
+    {
+      title: "Delivery lead time by lane",
+      table: "shipments",
+      chart: /^Bar chart of avg\(p90_days\) by lane/,
+    },
     {
       title: "Cost per kg by lane and carrier",
+      table: "shipments",
       chart: /^Bar chart of avg\(cost_per_kg\) by carrier/,
     },
   ]) {
-    test(`runs ${title} on the shipments sample`, async ({ page }) => {
+    test(`runs ${title} on the ${table} sample`, async ({ page }) => {
       test.setTimeout(120_000);
-      await page.goto("/app/");
+      await page.goto("/app/", { waitUntil: "domcontentloaded" });
       await expect(page.getByRole("status")).toHaveText(/^Engine ready/, {
         timeout: ENGINE_TIMEOUT,
       });
@@ -94,7 +141,7 @@ test.describe("Templates", () => {
       await page.getByRole("button", { name: new RegExp(`^${title}`) }).click();
       const dialog = page.getByRole("dialog", { name: title });
       await dialog.getByRole("button", { name: "Load sample data" }).click();
-      await expect(dialog.getByLabel("Table")).toHaveValue("shipments", {
+      await expect(dialog.getByLabel("Table")).toHaveValue(table, {
         timeout: SAMPLE_TIMEOUT,
       });
 

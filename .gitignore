@@ -17,9 +17,11 @@ dist-ssr/
 *.local
 
 # Test and benchmark artifacts
+behaviour-results/
 coverage/
 test-results/
 playwright-report/
+deflake/
 blob-report/
 playwright/.cache/
 .lighthouseci/

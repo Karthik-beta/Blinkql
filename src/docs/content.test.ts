@@ -1,18 +1,43 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { shortcutGroups } from "@/features/commands/ShortcutsDialog";
+import { exportFormats } from "@/features/results/ExportButtons";
 import { templates } from "@/features/templates/registry";
+import { fillTemplates, siteTemplates } from "@/features/templates/site";
 
-/** A docs page's text as a reader sees it, without tags. */
-function pageText(slug: string): string {
+/** A docs page's HTML. */
+function pageHtml(slug: string): string {
   // Relative to the repository root, where Vitest runs.
-  const html = readFileSync(`docs/${slug}/index.html`, "utf8");
+  return readFileSync(`docs/${slug}/index.html`, "utf8");
+}
+
+/** HTML as a reader sees it, without tags. */
+function plainText(html: string): string {
   return html
     .replace(/<[^>]*>/g, " ")
     .replaceAll("&#39;", "'")
     .replaceAll("&quot;", '"')
     .replaceAll("&amp;", "&")
     .replace(/\s+/g, " ");
+}
+
+/** A docs page's text as a reader sees it, without tags. */
+function pageText(slug: string): string {
+  return plainText(pageHtml(slug));
+}
+
+/** The command palette table's [command, available] rows, in page order. */
+function paletteRows(): [string, string][] {
+  const html = pageHtml("keyboard-shortcuts");
+  const [, rows] =
+    html.match(
+      /<th scope="col">Command<\/th><th scope="col">Available<\/th>.*?<tbody>(.*?)<\/tbody>/s,
+    ) ?? [];
+  if (!rows) throw new Error("keyboard-shortcuts has no command palette table");
+  return [...rows.matchAll(/<tr><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g)].map((row) => [
+    plainText(row[1] ?? ""),
+    plainText(row[2] ?? ""),
+  ]);
 }
 
 describe("docs pages that list what the workbench has", () => {
@@ -23,8 +48,58 @@ describe("docs pages that list what the workbench has", () => {
     }
   });
 
-  it("lists every analysis template by its title", () => {
-    const text = pageText("templates");
+  it("says a workbook's chart settings can name a value from the data", () => {
+    for (const slug of ["privacy-and-storage", "share-and-export"]) {
+      expect(pageText(slug), slug).toMatch(/chart settings can include .* PIVOT/i);
+    }
+  });
+
+  it("lists every analysis template by its title", async () => {
+    const text = plainText(fillTemplates(pageHtml("templates"), await siteTemplates()));
     for (const template of templates) expect(text).toContain(template.title);
+  });
+
+  it("lists every export format in palette order, once a query succeeds with at least one row", () => {
+    const rows = paletteRows();
+    const labels = exportFormats.map(({ label }) => `Export as ${label}`);
+    const start = rows.findIndex(([command]) => command === labels[0]);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(rows.slice(start, start + labels.length)).toEqual(
+      labels.map((command) => [command, "After a query succeeds with at least one row"]),
+    );
+    expect(rows[start + labels.length]).toEqual(["Share query", "After a query succeeds"]);
+  });
+
+  it("lists the other command palette commands added beside the exports, in palette order", () => {
+    const rows = paletteRows();
+    const commands = rows.map(([command]) => command);
+    let previous = -1;
+    for (const command of [
+      "Share workbook",
+      "Save workbook",
+      "Open workbook",
+      "Re-run a workbook on a new file",
+      "Browse templates",
+      "Group and summarise",
+      "Combine tables",
+      "Compare tables",
+      "Import files",
+      "Paste table",
+    ]) {
+      const index = commands.indexOf(command);
+      expect(index, command).toBeGreaterThan(previous);
+      previous = index;
+    }
+    for (const command of [
+      "Group and summarise",
+      "Combine tables",
+      "Compare tables",
+      "Paste table",
+    ]) {
+      expect(
+        rows.find(([label]) => label === command),
+        command,
+      ).toEqual([command, "Always"]);
+    }
   });
 });

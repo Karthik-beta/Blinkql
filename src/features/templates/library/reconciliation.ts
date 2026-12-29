@@ -1,3 +1,4 @@
+import type { TemplateSite } from "../site";
 import type { Template, TemplateColumn } from "../template";
 
 const key: TemplateColumn = {
@@ -18,18 +19,18 @@ export const reconciliation: Template = {
   id: "reconciliation",
   title: "Two-file reconciliation",
   description:
-    "Every key where two systems disagree, such as ERP and MES: missing on one side or with a " +
+    "Every key where two systems disagree, such as an order system and a warehouse: missing on one side or with a " +
     "different quantity, largest variance first.",
   tables: [
     {
       key: "left",
-      label: "First system (e.g. ERP)",
+      label: "First system (e.g. orders)",
       sample: "erp_orders",
       columns: [key, quantity(["reported_qty", "confirmed_qty", "booked_qty"])],
     },
     {
       key: "right",
-      label: "Second system (e.g. MES)",
+      label: "Second system (e.g. warehouse)",
       sample: "mes_orders",
       columns: [key, quantity(["good_qty", "produced_qty", "output"])],
     },
@@ -79,4 +80,23 @@ WHERE NOT (in_first AND in_second) OR abs(variance) > ${t.param("tolerance")}
 ORDER BY abs_variance DESC, key`;
   },
   chart: { type: "bar", x: "key", y: "abs_variance" },
+};
+
+export default reconciliation;
+
+export const site: TemplateSite = {
+  group: "data-quality",
+  order: 1,
+  docs: `
+<p>Every key where two systems disagree, such as an order system and a warehouse, or an ERP and an MES. A key is listed when it's missing on one side or has a different quantity, largest variance first. Each side's quantities are added up per key first, and keys are compared as text, so <code>1001</code> matches <code>'1001'</code>. The <code>status</code> column says <code>Only in first</code>, <code>Only in second</code> or <code>Quantities differ</code>. <strong>Tolerance</strong> leaves out keys found on both sides whose quantities differ by no more than that amount. Runs on <code>erp_orders</code> and <code>mes_orders</code>, whose columns have different names, as they often do in real exports.</p>
+<table>
+  <thead><tr><th scope="col">Table and field</th><th scope="col">Type</th><th scope="col">Matches columns named, for example</th></tr></thead>
+  <tbody>
+    <tr><td>First system (e.g. orders), Key</td><td>Text</td><td><code>key</code>, <code>order_id</code>, <code>work_order</code>, <code>order_number</code></td></tr>
+    <tr><td>First system (e.g. orders), Quantity</td><td>Number</td><td><code>quantity</code>, <code>qty</code>, <code>reported_qty</code>, <code>confirmed_qty</code></td></tr>
+    <tr><td>Second system (e.g. warehouse), Key</td><td>Text</td><td><code>key</code>, <code>order_id</code>, <code>work_order</code>, <code>order_number</code></td></tr>
+    <tr><td>Second system (e.g. warehouse), Quantity</td><td>Number</td><td><code>quantity</code>, <code>qty</code>, <code>good_qty</code>, <code>produced_qty</code></td></tr>
+  </tbody>
+</table>
+`,
 };

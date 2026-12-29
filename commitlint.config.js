@@ -17,5 +17,7 @@ export default {
   ],
   rules: {
     "no-ai-attribution": [2, "always"],
+    // Dependabot writes its own titles. A grouped one is 100 characters before the group's name.
+    ...(process.env.PR_AUTHOR === "dependabot[bot]" && { "header-max-length": [0] }),
   },
 };

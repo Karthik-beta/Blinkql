@@ -78,7 +78,7 @@ describe("export", () => {
 
   /** Shows `table` as the result on screen. */
   function show(table: Table): void {
-    startResult(table.schema, 0);
+    startResult(table.schema, 0, "SELECT * FROM result");
     for (const rows of table.batches) appendRows(rows);
     finishResult(0);
   }

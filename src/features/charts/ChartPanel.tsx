@@ -1,23 +1,12 @@
 // A chart of the last query's result. Its points are computed by the engine (chart-sql.ts) and
 // drawn by ECharts, which loads the first time a chart is drawn.
-import type { Table } from "apache-arrow";
-import {
-  type RefObject,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
-import { query } from "@/engine/engine";
-import {
-  describeError,
-  type ErrorDescription,
-  parseEngineError,
-} from "@/features/results/engine-error";
+import { completeQuery } from "@/features/editor/earlier-queries";
+import { activeTab, getTabs, updateTab } from "@/features/editor/tabs";
+import { describeFailure, type ErrorDescription } from "@/features/results/engine-error";
 import { download, exportFileName } from "@/features/results/export";
+import { getGridView } from "@/features/results/grid-view";
 import { getQueryRun, subscribeToQueryRun } from "@/features/results/query-run";
 import {
   getResult,
@@ -25,71 +14,25 @@ import {
   readCell,
   subscribeToResult,
 } from "@/features/results/result-store";
+import { ChartCanvas } from "./ChartCanvas";
+import { type ChartData, loadChart } from "./chart-data";
 import { getChartPreset, subscribeToChartPreset } from "./chart-preset";
-import { type ChartPicture, setShownChart, setShownChartPicture } from "./chart-settings";
+import {
+  type ChartPicture,
+  type ChartSettings,
+  setShownChart,
+  setShownChartPicture,
+} from "./chart-settings";
 import {
   type Aggregate,
   type ChartColumn,
   type ChartSpec,
   type ChartType,
   chartLabel,
-  chartSql,
   columnKind,
-  downsampling,
-  LINE_POINTS,
-  lineSeriesSql,
   measureName,
 } from "./chart-sql";
-import { chartSummary, formatValue } from "./chart-summary";
-import { lttb } from "./lttb";
-
-/** A chart's points, as its query returned them (see chartSql). */
-export type ChartData = {
-  spec: ChartSpec;
-  /** The chart's accessible name: what it shows, then a summary of its data. */
-  label: string;
-  rows: {
-    x: (string | number | null)[];
-    y: (number | null)[];
-    xEnd: (number | null)[];
-    cumulative: (number | null)[];
-  };
-  /** When the spec was chosen (a `performance.now()` time), for the chart-render measure. */
-  startedAt: number;
-};
-
-/** Read once: switching strategy means reloading the page with another `?downsample=`. */
-const DOWNSAMPLING = downsampling(location.search);
-
-/** Whether `spec` is a line chart whose points are fetched one per row and reduced here. */
-function downsamplesHere(spec: ChartSpec): boolean {
-  return (
-    DOWNSAMPLING === "client" &&
-    spec.type === "line" &&
-    spec.y !== null &&
-    spec.aggregate !== "count"
-  );
-}
-
-/** `spec`'s chart, from the engine's query and, when it downsamples here, LTTB. */
-async function chartRows(source: string, spec: ChartSpec): Promise<ChartData["rows"]> {
-  if (downsamplesHere(spec)) {
-    const table = await query(lineSeriesSql(source, spec));
-    const { x, y } = lttb(
-      table.getChild("x")?.toArray() ?? [],
-      table.getChild("y")?.toArray() ?? [],
-      LINE_POINTS,
-    );
-    return { x, y, xEnd: [], cumulative: [] };
-  }
-  const table = await query(chartSql(source, spec));
-  return {
-    x: column(table, "x"),
-    y: column(table, "y"),
-    xEnd: column(table, "x_end"),
-    cumulative: column(table, "cumulative_pct"),
-  };
-}
+import { formatValue } from "./chart-summary";
 
 const CHART_TYPES: { value: ChartType; label: string }[] = [
   { value: "bar", label: "Bar" },
@@ -135,10 +78,6 @@ function groupedBy(result: Result, name: string): boolean {
   return true;
 }
 
-function column<T>(table: Table, name: string): T[] {
-  return Array.from(table.getChild(name) ?? []) as T[];
-}
-
 function Select({
   label,
   value,
@@ -172,21 +111,6 @@ function Select({
   );
 }
 
-function ChartCanvas({ data, ref }: { data: ChartData; ref: RefObject<HTMLDivElement | null> }) {
-  useEffect(() => {
-    let cleanUp: (() => void) | undefined;
-    let removed = false;
-    void import("./draw-chart").then(({ drawChart }) => {
-      if (!removed && ref.current) cleanUp = drawChart(ref.current, data);
-    });
-    return () => {
-      removed = true;
-      cleanUp?.();
-    };
-  }, [data, ref]);
-  return <div ref={ref} className="min-h-0 flex-1" />;
-}
-
 /** The chart's points as a table, for those who can't see the canvas. */
 function ChartTable({ data: { spec, rows } }: { data: ChartData }) {
   const headers = [spec.x.name, spec.type === "scatter" ? (spec.y?.name ?? "") : measureName(spec)];
@@ -197,7 +121,7 @@ function ChartTable({ data: { spec, rows } }: { data: ChartData }) {
       : formatValue(rows.x[i] ?? null, spec.x.kind);
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take focus so the keyboard can scroll it.
-    <div tabIndex={0} className="min-h-0 flex-1 overflow-auto">
+    <div tabIndex={0} className="min-h-0 flex-[1_0_14rem] overflow-auto">
       <table className="w-full text-xs tabular-nums">
         <caption className="sr-only">{chartLabel(spec)}</caption>
         <thead className="sticky top-0 bg-chrome">
@@ -224,6 +148,16 @@ function ChartTable({ data: { spec, rows } }: { data: ChartData }) {
       </table>
     </div>
   );
+}
+
+/** Keeps the drawn chart with the tab whose query it's for, so a workbook can hold each tab's. */
+function keepWithTab(settings: ChartSettings): void {
+  const { sql: ran } = getGridView();
+  const tab = [activeTab(), ...getTabs().tabs].find(
+    ({ id, sql, params }) => sql.trim() && completeQuery(sql.trim(), params, id).sql === ran,
+  );
+  if (!tab) return;
+  updateTab(tab.id, { chart: { sql: tab.sql.trim(), ...settings }, opensInChart: undefined });
 }
 
 export function ChartPanel() {
@@ -314,23 +248,16 @@ export function ChartPanel() {
       return;
     }
     let current = true;
-    const startedAt = performance.now();
-    chartRows(source, spec).then(
-      (rows) => {
+    loadChart(source, spec).then(
+      (chart) => {
         if (!current) return;
         setError(null);
-        setChart({
-          spec,
-          label: `${chartLabel(spec)}, ${chartSummary({ spec, rows })}`,
-          rows,
-          startedAt,
-        });
+        setChart(chart);
       },
       (failure: unknown) => {
         if (!current) return;
         setChart(null);
-        const problem = failure instanceof Error ? failure : new Error(String(failure));
-        setError(describeError(parseEngineError(problem, "")));
+        setError(describeFailure(failure));
       },
     );
     return () => {
@@ -343,7 +270,9 @@ export function ChartPanel() {
   useEffect(() => {
     if (!chart) return;
     const { type, x, y, aggregate } = chart.spec;
-    setShownChart({ type, x: x.name, ...(y && { y: y.name }), aggregate });
+    const settings = { type, x: x.name, ...(y && { y: y.name }), aggregate };
+    setShownChart(settings);
+    keepWithTab(settings);
     setShownChartPicture(() => pictureOf(canvas.current, chart.label));
     return () => {
       setShownChart(null);
@@ -355,7 +284,8 @@ export function ChartPanel() {
     options.map(({ name }) => ({ value: name, label: name }));
 
   return (
-    <section aria-label="Chart" className="flex min-h-0 flex-1 flex-col border-t">
+    // Keeps room for the chart below its controls. On a short screen, the workspace scrolls instead.
+    <section aria-label="Chart" className="flex min-h-fit flex-1 flex-col border-t">
       <div className="flex flex-wrap items-center gap-3 border-b bg-chrome px-3 py-1.5 text-xs">
         <Select
           label="Chart type"

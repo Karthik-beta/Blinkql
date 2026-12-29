@@ -36,6 +36,7 @@ import { insertIntoEditor } from "@/features/editor/insert";
 import { parseEngineError } from "@/features/results/engine-error";
 import { runQuery } from "@/features/results/query-run";
 import { loadSample, samples } from "@/features/samples/samples";
+import { openFiles, WORKBOOK_EXTENSION } from "@/features/workbook/workbook-files";
 import {
   type CreatedTable,
   convertTable,
@@ -44,7 +45,6 @@ import {
   forgetTable,
   getCatalog,
   type ImportedTable,
-  importFiles,
   importUrl,
   isConvertible,
   pasteTable,
@@ -196,35 +196,39 @@ function TableItem({
       tabIndex={tabIndex}
       {...handlers}
     >
-      <div className="flex items-start gap-1 rounded-md px-1 py-1 hover:bg-muted">
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-hidden
-          title={expanded ? "Hide columns" : "Show columns and their statistics"}
-          className="text-muted-foreground"
-          onClick={(event) => {
-            event.stopPropagation();
-            onToggle();
-          }}
-        >
-          <ChevronRight className={`size-4 transition-transform ${expanded ? "rotate-90" : ""}`} />
-        </button>
-        <div id={labelId} className="flex min-w-0 flex-1 flex-col">
-          {/* A long name is cut short; its title shows it whole, as SQL needs it. */}
-          <div className="truncate font-mono text-xs" title={table.name}>
-            {table.name}
-          </div>{" "}
-          {/* The space keeps the lines apart as text, so "name format" isn't read as one word. */}
-          <div className="truncate text-muted-foreground text-xs" title={details}>
-            {details}
+      <div className="flex items-start gap-1 rounded-md px-1 py-1 hover:bg-muted pointer-coarse:flex-wrap pointer-coarse:justify-end">
+        <div className="contents pointer-coarse:flex pointer-coarse:min-w-0 pointer-coarse:basis-full pointer-coarse:items-center pointer-coarse:gap-1">
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden
+            title={expanded ? "Hide columns" : "Show columns and their statistics"}
+            className="text-muted-foreground pointer-coarse:grid pointer-coarse:place-items-center"
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggle();
+            }}
+          >
+            <ChevronRight
+              className={`size-4 transition-transform ${expanded ? "rotate-90" : ""}`}
+            />
+          </button>
+          <div id={labelId} className="flex min-w-0 flex-1 flex-col">
+            {/* A long name is cut short; its title shows it whole, as SQL needs it. */}
+            <div className="truncate font-mono text-xs" title={table.name}>
+              {table.name}
+            </div>{" "}
+            {/* The space keeps the lines apart as text, so "name format" isn't read as one word. */}
+            <div className="truncate text-muted-foreground text-xs" title={details}>
+              {details}
+            </div>
+            {converting && (
+              <>
+                {" "}
+                <div className="text-muted-foreground text-xs">Converting to Parquet…</div>
+              </>
+            )}
           </div>
-          {converting && (
-            <>
-              {" "}
-              <div className="text-muted-foreground text-xs">Converting to Parquet…</div>
-            </>
-          )}
         </div>
         {/* Out of the Tab order, like the chevron: from the keyboard, C converts a CSV table to
             Parquet, R shows the rows, P profiles the table, S summarises it and Delete forgets it,
@@ -347,7 +351,7 @@ function ColumnGroup({ table, itemProps }: { table: ListedTable; itemProps: Item
             <div
               key={column.name}
               role="treeitem"
-              className={`flex flex-col px-1 py-0.5 hover:bg-muted ${itemClass}`}
+              className={`flex flex-col px-1 py-0.5 hover:bg-muted pointer-coarse:justify-center ${itemClass}`}
               tabIndex={tabIndex}
               {...handlers}
             >
@@ -515,8 +519,8 @@ function LoadSampleButton({
       <DialogContent>
         <DialogTitle>Load sample data</DialogTitle>
         <DialogDescription>
-          A made-up factory's week and a quarter of its shipments, generated in this browser. Each
-          sample becomes a table.
+          A made-up online shop's orders and website events, a software company's subscriptions, and
+          a factory's week and shipments, generated in this browser. Each sample becomes a table.
         </DialogDescription>
         <ul className="-mx-2 flex flex-col">
           {samples.map((sample) => {
@@ -568,10 +572,12 @@ export type CatalogHandle = {
 export function CatalogPanel({
   ref,
   onSummarise,
+  onClearDeviceData,
 }: {
   ref?: Ref<CatalogHandle>;
   /** Opens "Group and summarise" for a table, from its button or the S key. */
   onSummarise?: (table: string) => void;
+  onClearDeviceData?: () => void;
 }) {
   const catalog = useSyncExternalStore(subscribeToCatalog, getCatalog);
   const input = useRef<HTMLInputElement>(null);
@@ -711,14 +717,14 @@ export function CatalogPanel({
           ref={input}
           type="file"
           multiple
-          accept={acceptedExtensions}
+          accept={`${acceptedExtensions},${WORKBOOK_EXTENSION}`}
           className="hidden"
           aria-label="Import files"
           onChange={(event) => {
             const files = Array.from(event.currentTarget.files ?? []);
             // Clear the selection so picking the same file again still fires a change event.
             event.currentTarget.value = "";
-            void importFiles(files);
+            void openFiles(files);
           }}
         />
       </div>
@@ -756,6 +762,11 @@ export function CatalogPanel({
           <p>This browser can't keep these files, so their tables will be gone after a reload.</p>
         )}
       </div>
+      {onClearDeviceData && (
+        <Button variant="link" size="sm" className="self-start px-0" onClick={onClearDeviceData}>
+          Clear all data on this device
+        </Button>
+      )}
 
       {catalog.failures.length > 0 && (
         <ul role="alert" className="flex flex-col gap-1 text-destructive text-xs">

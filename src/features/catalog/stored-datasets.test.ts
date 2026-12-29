@@ -1,7 +1,7 @@
 // @vitest-environment node
 // jsdom's Blob has no stream(), which saving pipes from.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { StoredDataset } from "./stored-datasets";
+import type { StoredDatabaseTable, StoredDataset } from "./stored-datasets";
 
 /** Just enough of the Origin Private File System: directories of files held in memory. */
 class FakeDirectory {
@@ -82,6 +82,48 @@ describe("stored datasets", () => {
     expect(await (await after.loadDataset("orders")).text()).toBe("a,b\n1,2");
   });
 
+  it("reports skipped writes and lets the next save retry", async () => {
+    vi.resetModules();
+    const guard = await import("@/lib/device-storage");
+    const write = vi.spyOn(guard, "writeDeviceStorage").mockResolvedValueOnce(undefined);
+    try {
+      const { saveDataset, listDatasets } = await import("./stored-datasets");
+      const file = new Blob(["a,b\n1,2"]);
+      await expect(saveDataset(meta("orders"), file)).rejects.toThrow("couldn't verify access");
+      expect(root.entries.size).toBe(0);
+
+      await saveDataset(meta("orders"), file);
+      expect(await listDatasets()).toEqual([meta("orders")]);
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it("keeps the filesystem empty after reading from empty storage", async () => {
+    const { listDatasets, loadDataset } = await load();
+
+    expect(await listDatasets()).toEqual([]);
+    await expect(loadDataset("orders")).rejects.toMatchObject({ name: "NotFoundError" });
+    expect(root.entries.size).toBe(0);
+  });
+
+  it("reads the old manifest and updates only the database's table metadata", async () => {
+    const old = { ...meta("shop.duckdb"), fileName: "Shop.duckdb", format: "duckdb" as const };
+    const copy = new Blob(["database bytes"]);
+    const dir = await root.getDirectoryHandle("datasets", { create: true });
+    dir.entries.set("manifest.json", new Blob([JSON.stringify([old, meta("orders", 2)])]));
+    dir.entries.set(old.name, copy);
+    const storage = await load();
+    expect(await storage.listDatasets()).toEqual([old, meta("orders", 2)]);
+
+    const tables: StoredDatabaseTable[] = [{ name: "customers_2", from: ["main", "Customers"] }];
+    await storage.updateDatasetTables(old.name, () => tables);
+
+    const reloaded = await load();
+    expect(await reloaded.listDatasets()).toEqual([{ ...old, tables }, meta("orders", 2)]);
+    expect(dir.entries.get(old.name)).toBe(copy);
+  });
+
   it("keeps every dataset when several are saved at once", async () => {
     const { saveDataset, listDatasets } = await load();
     await Promise.all(
@@ -89,6 +131,55 @@ describe("stored datasets", () => {
     );
 
     expect((await listDatasets()).map((dataset) => dataset.name)).toEqual(["a", "b", "c"]);
+  });
+
+  it.each([2, 3])("merges forget actions from two windows with %i tables", async (count) => {
+    // Each window has its own module queue, but the browser shares locks and files by origin.
+    const locks = new Map<string, Promise<unknown>>();
+    vi.stubGlobal("navigator", {
+      storage: navigator.storage,
+      locks: {
+        request<T>(name: string, work: () => Promise<T>): Promise<T> {
+          const next = (locks.get(name) ?? Promise.resolve()).then(work);
+          locks.set(
+            name,
+            next.catch(() => {}),
+          );
+          return next;
+        },
+      },
+    });
+    const tables: StoredDatabaseTable[] = ["orders", "customers", "suppliers"]
+      .slice(0, count)
+      .map((name) => ({ name, from: ["main", name] }));
+    const database: StoredDataset = {
+      ...meta("shop.duckdb"),
+      fileName: "Shop.duckdb",
+      format: "duckdb",
+      tables,
+    };
+    const first = await load();
+    await first.saveDataset(database, new Blob(["database bytes"]));
+    const second = await load();
+    const forget = (name: string) => (previous: StoredDatabaseTable[] | undefined) =>
+      (previous ?? []).filter((table) => table.name !== name);
+
+    await Promise.all([
+      first.updateDatasetTables(database.name, forget("orders")),
+      second.updateDatasetTables(database.name, forget("customers")),
+    ]);
+
+    const remaining = tables.slice(2);
+    expect(await first.listDatasets()).toEqual(
+      remaining.length ? [{ ...database, tables: remaining }] : [],
+    );
+    if (remaining.length) {
+      expect(await (await first.loadDataset(database.name)).text()).toBe("database bytes");
+    } else {
+      await expect(first.loadDataset(database.name)).rejects.toMatchObject({
+        name: "NotFoundError",
+      });
+    }
   });
 
   it("replaces a dataset saved again under the same name", async () => {
@@ -115,6 +206,31 @@ describe("stored datasets", () => {
 
     expect(await listDatasets()).toEqual([]);
     await expect(loadDataset("orders")).rejects.toThrow();
+  });
+
+  it("keeps the last DuckDB table's manifest entry when file deletion fails and can retry", async () => {
+    const database: StoredDataset = {
+      ...meta("shop.duckdb"),
+      fileName: "Shop.duckdb",
+      format: "duckdb",
+      tables: [{ name: "orders", from: ["main", "orders"] }],
+    };
+    const storage = await load();
+    await storage.saveDataset(database, new Blob(["database bytes"]));
+    const dir = await root.getDirectoryHandle("datasets");
+    vi.spyOn(dir, "removeEntry").mockRejectedValueOnce(
+      new DOMException("File deletion was denied", "NotAllowedError"),
+    );
+
+    await expect(storage.removeDataset(database.name)).rejects.toThrow("File deletion was denied");
+    expect(await storage.listDatasets()).toEqual([database]);
+    expect(await (await storage.loadDataset(database.name)).text()).toBe("database bytes");
+
+    await storage.removeDataset(database.name);
+    expect(await storage.listDatasets()).toEqual([]);
+    await expect(storage.loadDataset(database.name)).rejects.toMatchObject({
+      name: "NotFoundError",
+    });
   });
 
   it("stores nothing, and lists nothing, where the browser has no file system", async () => {

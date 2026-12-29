@@ -5,9 +5,11 @@ import { type KeyboardEvent, useEffect, useRef, useState, useSyncExternalStore }
 import { Button } from "@/components/ui/button";
 import { type ChartPreset, setChartPreset } from "@/features/charts/chart-preset";
 import { editorContents, focusEditor, replaceEditorContents } from "@/features/editor/insert";
+import { activeTab } from "@/features/editor/tabs";
 import { getQueryRun, runQuery, subscribeToQueryRun } from "@/features/results/query-run";
 import { getResult, subscribeToResult } from "@/features/results/result-store";
 import { loadSample } from "@/features/samples/samples";
+import { runUnlessDeclined } from "@/features/share/shared-sql";
 import {
   endTour,
   getTourStep,
@@ -18,20 +20,20 @@ import {
   type TourStep,
 } from "./tour-step";
 
-/** The sample the tour loads: one row per hourly check, with a machine and a reject count. */
-const SAMPLE = "quality_checks";
+/** The sample the tour loads: one row per order, with a region and a total. */
+const SAMPLE = "orders";
 
-const STARTER_SQL = `SELECT machine_id, round(100 * sum(rejected) / sum(inspected), 2) AS reject_rate_pct
+const STARTER_SQL = `SELECT region, sum(total) AS revenue
 FROM ${SAMPLE}
-GROUP BY machine_id
-ORDER BY reject_rate_pct DESC`;
+GROUP BY region
+ORDER BY revenue DESC`;
 
-/** The starter query's chart, as the "Reject rate by machine" template draws it. */
+/** The starter query's chart: revenue by region. */
 const CHART: Omit<ChartPreset, "sql"> = {
   type: "bar",
-  x: "machine_id",
-  y: "reject_rate_pct",
-  aggregate: "avg",
+  x: "region",
+  y: "revenue",
+  aggregate: "sum",
 };
 
 const steps: Record<
@@ -41,21 +43,21 @@ const steps: Record<
   load: {
     number: 1,
     title: "Load sample data",
-    text: "Blinkql comes with sample data from a made-up factory. Start with its quality checks.",
-    action: "Load quality checks",
+    text: "Blinkql comes with sample data, such as a made-up online shop's orders. Start with those.",
+    action: "Load shop orders",
     busy: "Loading…",
   },
   run: {
     number: 2,
     title: "Run a query",
-    text: "The editor now holds a query for each machine's reject rate. Run it here, or with Run above the editor.",
+    text: "The editor now holds a query for each region's revenue. Run it here, or with Run above the editor.",
     action: "Run the query",
     busy: "Running…",
   },
   chart: {
     number: 3,
     title: "See it as a chart",
-    text: "Show the result as a bar chart of reject rate by machine.",
+    text: "Show the result as a bar chart of revenue by region.",
     action: "Show as a chart",
   },
   done: {
@@ -116,7 +118,11 @@ function TourPanel({ step }: { step: TourStep }) {
         }
         return;
       case "run":
-        void runQuery(editorContents());
+        runUnlessDeclined(
+          editorContents(),
+          activeTab().params,
+          (complete) => void runQuery(complete.sql),
+        );
         return;
       case "chart": {
         const last = getQueryRun();

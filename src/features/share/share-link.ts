@@ -19,18 +19,23 @@ const CHART_TYPES: readonly string[] = [
 ] satisfies ChartType[];
 const AGGREGATES: readonly string[] = ["count", "sum", "avg", "min", "max"] satisfies Aggregate[];
 
-function toBase64url(text: string): string {
+export function toBase64url(text: string): string {
   let binary = "";
   for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 }
 
 /** Throws if `encoded` isn't base64url of UTF-8 text. */
-function fromBase64url(encoded: string): string {
+export function fromBase64url(encoded: string): string {
   if (!/^[A-Za-z0-9_-]*$/.test(encoded)) throw new Error("Not base64url");
   const binary = atob(encoded.replaceAll("-", "+").replaceAll("_", "/"));
   const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
   return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
+/** The page's address without its fragment. */
+export function pageAddress(): string {
+  return location.href.slice(0, location.href.length - location.hash.length);
 }
 
 /** The fragment of a link that shares `payload`, `#` included. */
@@ -40,7 +45,8 @@ export function encodeShareLink(payload: SharePayload): string {
 
 const isString = (value: unknown): value is string => typeof value === "string";
 
-function readChart(value: unknown): ChartSettings | null {
+/** `value` as chart settings, or null if it isn't any. Fields it doesn't know are dropped. */
+export function readChart(value: unknown): ChartSettings | null {
   if (typeof value !== "object" || value === null) return null;
   const { type, x, y, aggregate } = value as Record<string, unknown>;
   if (!isString(type) || !CHART_TYPES.includes(type) || !isString(x)) return null;

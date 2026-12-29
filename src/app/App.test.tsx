@@ -1,11 +1,15 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { EngineStatus } from "@/engine/engine";
 import { setChartPreset } from "@/features/charts/chart-preset";
+import { activeTab, resetTabs, setTabSql } from "@/features/editor/tabs";
 import { findSqlEditor } from "@/features/editor/test-utils";
+import { showQuery } from "@/features/notebook/view";
 import { resetQueryRun, runQuery } from "@/features/results/query-run";
 import { endTour } from "@/features/tour/tour-step";
+import { serializeWorkbook } from "@/features/workbook/workbook";
+import { setWorkbookNotice } from "@/features/workbook/workbook-files";
 import { marks } from "@/lib/user-timing";
 import { App } from "./App";
 
@@ -28,6 +32,17 @@ const engine = vi.hoisted(() => {
 });
 vi.mock("@/engine/engine", () => engine);
 
+const sw = vi.hoisted(() => ({ waiting: false, register: vi.fn() }));
+vi.mock("virtual:pwa-register/react", async () => {
+  const { useState } = await import("react");
+  return {
+    useRegisterSW: () => {
+      useState(sw.register);
+      return { needRefresh: useState(sw.waiting), updateServiceWorker: async () => {} };
+    },
+  };
+});
+
 describe("App shell", () => {
   beforeEach(() => {
     engine.setStatus({ state: "idle" });
@@ -35,6 +50,7 @@ describe("App shell", () => {
   });
 
   afterEach(() => {
+    showQuery();
     performance.clearMarks();
   });
 
@@ -45,6 +61,11 @@ describe("App shell", () => {
     expect(banner).toBeInTheDocument();
     // Light and dark wordmarks are both in the DOM; CSS shows the one for the active theme.
     expect(screen.getAllByRole("img", { name: "Blinkql" })).toHaveLength(2);
+  });
+
+  it("names the page with a main heading", () => {
+    render(<App />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName(/Blinkql/);
   });
 
   it("renders the workspace with the SQL editor", async () => {
@@ -90,6 +111,34 @@ describe("App shell", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Engine ready · DuckDB v1.4.1");
   });
 
+  it.each<EngineStatus>([
+    { state: "ready", version: "v1.4.1" },
+    { state: "failed", error: new Error("out of memory") },
+  ])("registers the service worker only once the engine is $state", (settled) => {
+    sw.register.mockClear();
+    render(<App />);
+    act(() => engine.setStatus({ state: "starting" }));
+    expect(sw.register).not.toHaveBeenCalled();
+
+    act(() => engine.setStatus(settled));
+    expect(sw.register).toHaveBeenCalledOnce();
+  });
+
+  it("keeps offering a new version while the engine restarts", async () => {
+    sw.waiting = true;
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { getRegistration: async () => ({ active: {}, waiting: {} }) },
+    });
+    onTestFinished(() => void Reflect.deleteProperty(navigator, "serviceWorker"));
+    render(<App />);
+    await act(async () => engine.setStatus({ state: "ready", version: "v1.4.1" }));
+    act(() => engine.setStatus({ state: "starting" }));
+    sw.waiting = false;
+
+    expect(screen.getByRole("button", { name: "Reload" })).toBeInTheDocument();
+  });
+
   it("says why the engine failed to start", () => {
     render(<App />);
 
@@ -120,6 +169,19 @@ describe("App shell", () => {
     act(() => setChartPreset(null));
   });
 
+  it("switches to the notebook and back, and shows the results of a query run meanwhile", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Notebook" }));
+    // It loads on demand, which can take a while the first time.
+    await screen.findByRole("region", { name: "Notebook" }, { timeout: 10_000 });
+    expect(screen.queryByRole("region", { name: "Query" })).toBeNull();
+
+    act(() => void runQuery("SELECT 1"));
+    expect(screen.getByRole("region", { name: "Query" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Notebook" })).toBeNull();
+    act(() => resetQueryRun());
+  }, 15_000);
+
   it("reaches every core action from the command palette", async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -135,6 +197,9 @@ describe("App shell", () => {
       "Close query tab",
       "Next query tabAlt+Page Down",
       "Previous query tabAlt+Page Up",
+      "Show notebook",
+      "Show query view",
+      "Run the whole notebook",
       "Show table",
       "Show chart",
       "Export as CSV",
@@ -144,11 +209,19 @@ describe("App shell", () => {
       "Export as NDJSON",
       "Export as HTML report",
       "Share query",
+      "Share workbook",
+      "Save workbook",
+      "Open workbook",
+      "Re-run a workbook on a new file",
       "Browse templates",
       "Group and summarise",
       "Combine tables",
+      "Compare tables",
       "Import files",
       "Paste table",
+      "Load sample data: Shop orders",
+      "Load sample data: Website events",
+      "Load sample data: Subscriptions",
       "Load sample data: Machine telemetry",
       "Load sample data: Breakdown log",
       "Load sample data: Shift output",
@@ -162,6 +235,7 @@ describe("App shell", () => {
       "Load sample data: Sales lines",
       "Take the tour",
       "Restart engine",
+      "Clear all data on this device",
       "Show keyboard shortcuts",
     ]);
     // Nothing is running and there's no result yet.
@@ -171,6 +245,7 @@ describe("App shell", () => {
       "Close query tab",
       "Next query tabAlt+Page Down",
       "Previous query tabAlt+Page Up",
+      "Run the whole notebook",
       "Export as CSV",
       "Export as Parquet",
       "Export as Excel",
@@ -178,6 +253,9 @@ describe("App shell", () => {
       "Export as NDJSON",
       "Export as HTML report",
       "Share query",
+      "Share workbook",
+      "Save workbook",
+      "Re-run a workbook on a new file",
     ]);
   });
 
@@ -212,6 +290,72 @@ describe("App shell", () => {
     await user.keyboard("{Control>}k{/Control}");
     await user.keyboard("shortcuts{Enter}");
     expect(await screen.findByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
+  });
+
+  it("saves the query tabs as a workbook from the command palette", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:workbook");
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const user = userEvent.setup();
+    render(<App />);
+    act(() => setTabSql(activeTab().id, "SELECT 1"));
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("save workbook{Enter}");
+
+    expect(await screen.findByText(/^Downloaded blinkql-workbook-/)).toBeInTheDocument();
+    expect(click).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(/^Downloaded/)).not.toBeInTheDocument();
+    act(() => resetTabs());
+  });
+
+  it("opens a workbook as query tabs from the command palette", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const input = screen.getByLabelText<HTMLInputElement>("Open workbook");
+    const pick = vi.spyOn(input, "click");
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("open workbook{Enter}");
+    await waitFor(() => expect(pick).toHaveBeenCalledOnce());
+
+    const workbook = { tables: [], queries: [{ name: "Monthly", sql: "SELECT 1", params: {} }] };
+    const file = new File([serializeWorkbook(workbook)], "monthly.blinkql");
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(await screen.findByRole("tab", { name: "Monthly" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    act(() => {
+      resetTabs();
+      setWorkbookNotice(null);
+    });
+  });
+
+  it("offers to match a new file after opening a workbook whose tables aren't loaded", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const workbook = {
+      tables: [{ name: "sales", columns: { region: "VARCHAR" } }],
+      queries: [{ name: "Monthly", sql: "FROM sales", params: {} }],
+    };
+    const file = new File([serializeWorkbook(workbook)], "monthly.blinkql");
+    fireEvent.change(screen.getByLabelText("Open workbook"), { target: { files: [file] } });
+
+    await user.click(await screen.findByRole("button", { name: "Match a new file" }));
+    const dialog = await screen.findByRole("dialog", { name: "Re-run a workbook on a new file" });
+    expect(within(dialog).getByRole("group", { name: "sales" })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("re-run a workbook{Enter}");
+    expect(
+      await screen.findByRole("dialog", { name: "Re-run a workbook on a new file" }),
+    ).toBeInTheDocument();
+    act(() => {
+      resetTabs();
+      setWorkbookNotice(null);
+    });
   });
 
   describe("on a screen too narrow for the sidebar", () => {
@@ -303,6 +447,20 @@ describe("App shell", () => {
       turnScreen(false);
 
       expect(screen.getByRole("main", { name: "Workspace" })).toHaveFocus();
+    });
+
+    it("keeps the focus in the app when something else renders before the width change is reported", () => {
+      screenWidth.narrow = false;
+      render(<App />);
+      const sidebar = screen.getByRole("complementary", { name: "Tables" });
+      within(sidebar).getAllByRole("button")[0]?.focus();
+      expect(sidebar).toContainElement(document.activeElement as HTMLElement);
+
+      screenWidth.narrow = true;
+      act(() => engine.setStatus({ state: "starting" }));
+      turnScreen(true);
+
+      expect(screen.getByRole("button", { name: "Tables" })).toHaveFocus();
     });
 
     it("leaves the focus alone when the screen turns wide with nothing focused", () => {

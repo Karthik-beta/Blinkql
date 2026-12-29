@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { renderGrid, shortVersion } from "./render.ts";
+import { renderContributors, renderGrid, shortVersion } from "./render.ts";
 import { sampleQuery, sampleRows } from "./sample.ts";
 
 describe("results grid", () => {
@@ -40,4 +40,10 @@ describe("shortVersion", () => {
   it("rejects a version that isn't semantic", () => {
     expect(() => shortVersion("1.0")).toThrow();
   });
+});
+
+it("links every contributor", () => {
+  expect(renderContributors(["ann", "ben"])).toBe(
+    '<a href="https://github.com/ann">ann</a> and <a href="https://github.com/ben">ben</a>',
+  );
 });

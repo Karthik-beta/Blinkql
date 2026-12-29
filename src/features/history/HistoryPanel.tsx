@@ -2,10 +2,10 @@ import { Copy, FolderOpen, Pencil, Play, Save, Trash2 } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { editorContents, replaceEditorContents } from "@/features/editor/insert";
-import { substituteParams } from "@/features/editor/params";
 import { activeTab } from "@/features/editor/tabs";
 import { formatDuration, formatRows } from "@/features/results/format";
 import { runQuery } from "@/features/results/query-run";
+import { isShared, rememberSharedSql, runUnlessDeclined } from "@/features/share/shared-sql";
 import {
   deleteSavedQuery,
   filterHistory,
@@ -27,7 +27,12 @@ const inputClass =
 /** Puts `sql` in the editor and runs it, with the active tab's parameter values, as Run would. */
 function openAndRun(sql: string): void {
   replaceEditorContents(sql);
-  void runQuery(substituteParams(sql, activeTab().params), 0);
+  runUnlessDeclined(sql, activeTab().params, (complete) => void runQuery(complete.sql, 0));
+}
+
+function openSaved({ sql, shared }: SavedQuery, open: (sql: string) => void): void {
+  if (shared) rememberSharedSql(sql);
+  open(sql);
 }
 
 function Outcome({ entry }: { entry: HistoryEntry }) {
@@ -171,7 +176,7 @@ function SavedItem({ query }: { query: SavedQuery }) {
           size="icon-sm"
           aria-label={`Open ${query.name}`}
           title="Open in the editor"
-          onClick={() => replaceEditorContents(query.sql)}
+          onClick={() => openSaved(query, replaceEditorContents)}
         >
           <FolderOpen aria-hidden />
         </Button>
@@ -180,7 +185,7 @@ function SavedItem({ query }: { query: SavedQuery }) {
           size="icon-sm"
           aria-label={`Run ${query.name}`}
           title="Run"
-          onClick={() => openAndRun(query.sql)}
+          onClick={() => openSaved(query, openAndRun)}
         >
           <Play aria-hidden />
         </Button>
@@ -217,7 +222,7 @@ function SavedList({ onMessage }: { onMessage: (message: string) => void }) {
     const sql = editorContents();
     if (!sql.trim()) return onMessage("Write some SQL to save first.");
     if (!name.trim()) return onMessage("Give the query a name to save it.");
-    void saveQuery(name, sql);
+    void saveQuery(name, sql, isShared({ sql }));
     setName("");
     onMessage(`Saved ${name.trim()}.`);
   };

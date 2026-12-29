@@ -1,5 +1,6 @@
 // Where query history, saved queries and settings live between visits: one IndexedDB database,
 // behind a small interface so the logic around it can be tested with an in-memory copy.
+import { writeDeviceStorage } from "@/lib/device-storage";
 
 export type StoreName = "history" | "saved" | "settings";
 
@@ -24,13 +25,14 @@ function settled<T>(request: IDBRequest<T>): Promise<T> {
 function committed(transaction: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
     transaction.onabort = () => reject(transaction.error);
   });
 }
 
-/** The browser's IndexedDB. */
-export async function indexedDbStore(): Promise<KeyValueStore> {
+let database: Promise<IDBDatabase> | undefined;
+
+function openDatabase(): Promise<IDBDatabase> {
+  if (database) return database;
   const open = indexedDB.open(DATABASE, VERSION);
   open.onupgradeneeded = () => {
     for (const store of STORES) {
@@ -39,20 +41,59 @@ export async function indexedDbStore(): Promise<KeyValueStore> {
       }
     }
   };
-  const db = await settled(open);
+  const connecting: Promise<IDBDatabase> = settled(open).then(
+    (db) => {
+      db.onversionchange = () => {
+        db.close();
+        if (database === connecting) database = undefined;
+      };
+      return db;
+    },
+    (error: unknown) => {
+      if (database === connecting) database = undefined;
+      throw error;
+    },
+  );
+  database = connecting;
+  return connecting;
+}
+
+/** Close the connection before this workbench can be suspended in the page cache. */
+export async function closeHistoryDatabase(): Promise<void> {
+  const opened = database;
+  database = undefined;
+  (await opened)?.close();
+}
+
+/** The browser's IndexedDB. Opens again on the first operation after a page-cache restore. */
+export async function indexedDbStore(): Promise<KeyValueStore> {
+  await openDatabase();
   return {
-    getAll: (store) => settled(db.transaction(store).objectStore(store).getAll()),
+    getAll: async (store) =>
+      settled((await openDatabase()).transaction(store).objectStore(store).getAll()),
     put(store, value) {
-      const transaction = db.transaction(store, "readwrite");
-      transaction.objectStore(store).put(value);
-      return committed(transaction);
+      return writeDeviceStorage(async () => {
+        const transaction = (await openDatabase()).transaction(store, "readwrite");
+        transaction.objectStore(store).put(value);
+        return committed(transaction);
+      });
     },
     delete(store, ids) {
-      const transaction = db.transaction(store, "readwrite");
-      for (const id of ids) transaction.objectStore(store).delete(id);
-      return committed(transaction);
+      return writeDeviceStorage(async () => {
+        const transaction = (await openDatabase()).transaction(store, "readwrite");
+        for (const id of ids) transaction.objectStore(store).delete(id);
+        return committed(transaction);
+      });
     },
   };
+}
+
+/** Deletes Blinkql's database. A blocked request stays pending until older tabs close. */
+export async function clearHistoryDatabase(onBlocked: () => void): Promise<void> {
+  if (typeof indexedDB === "undefined") return;
+  const request = indexedDB.deleteDatabase(DATABASE);
+  request.onblocked = onBlocked;
+  await settled(request);
 }
 
 /** A store that lasts as long as the page: for tests, and browsers without IndexedDB. */

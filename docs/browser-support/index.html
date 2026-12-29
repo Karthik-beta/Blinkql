@@ -1,6 +1,6 @@
 <h2>Supported browsers</h2>
 <p>Blinkql supports the latest two versions of Chrome, Edge, Firefox and Safari on desktop. Every change is tested automatically in Chromium, Firefox and WebKit, the browser engines behind all four. On phones and tablets, the tables list moves into a panel that opens from a <strong>Tables</strong> button, and the editor and results stack one above the other.</p>
-<p>Once the workbench has loaded, it opens without a network connection, and the status bar says <strong>Offline</strong>. Files on your computer still import and query offline. Files from a web address need a connection.</p>
+<p>Once the workbench has loaded, it opens without a network connection, and the status bar says <strong>Offline</strong>. Files on your computer still import and query offline, but a SQLite database needs a connection the first time you open one, while the workbench fetches its reader. Files from a web address need a connection.</p>
 
 <h2>File size and memory</h2>
 <p>There's no fixed limit on file size. What limits you is memory. The engine runs inside the browser tab, which gives it at most 4 GB, and some browsers and computers allow less. How far that goes depends on the file's format and on the query.</p>
@@ -36,7 +36,7 @@ ORDER BY avg_cost DESC</code></pre>
 <p>An import that fails shows under the <strong>Tables</strong> list as "Couldn't import" with the file's name, followed by one of the messages below.</p>
 
 <h3>The file's format isn't recognised</h3>
-<p>"Not a CSV, TSV, Excel (.xlsx), Parquet, JSON, JSON Lines, DuckDB or SQLite file" means the file's extension isn't one of <code>.csv</code>, <code>.tsv</code>, <code>.xlsx</code>, <code>.parquet</code>, <code>.json</code>, <code>.jsonl</code>, <code>.ndjson</code>, <code>.duckdb</code>, <code>.db</code>, <code>.sqlite</code> or <code>.sqlite3</code>. Blinkql judges the format by the extension alone. Rename the file if its extension is wrong. For a web address with no file name at the end, such as a download link ending in <code>?id=42</code>, download the file and import it instead.</p>
+<p>"Not a CSV, TSV, Excel (.xlsx), Parquet, JSON, JSON Lines, DuckDB or SQLite file" means the file's extension isn't one of <code>.csv</code>, <code>.tsv</code>, <code>.xlsx</code>, <code>.parquet</code>, <code>.json</code>, <code>.jsonl</code>, <code>.ndjson</code>, <code>.duckdb</code>, <code>.sqlite</code>, <code>.sqlite3</code>, <code>.db3</code>, <code>.s3db</code>, <code>.sl3</code> or <code>.db</code>. Blinkql judges the format by the extension alone. Rename the file if its extension is wrong. For a web address with no file name at the end, such as a download link ending in <code>?id=42</code>, download the file and import it instead.</p>
 
 <h3>An Excel workbook won't open</h3>
 <ul>
