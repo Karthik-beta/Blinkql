@@ -62,8 +62,28 @@ export const config = {
   offered: ["good first issue", "help wanted"],
   site: "https://blinkql.karthik.nz",
   /** Added to the thank-you for a first change, unless they've starred already. */
-  starAsk: (login) =>
-    `\`SELECT * FROM stargazers WHERE login = '${login}';\` returns no rows. If you enjoyed this, [a star](https://github.com/Karthik-beta/Blinkql) would fix that and help the next contributor find Blinkql. Only if you like: your work counts just the same.`,
+  starAsk: (login) => {
+    const star = (words) => `[${words}](https://github.com/Karthik-beta/Blinkql)`;
+    const asks = [
+      `\`SELECT * FROM stargazers WHERE login = '${login}';\` returned 0 rows. We checked twice, and the query is fine. ${star("Fix the data")}?`,
+      `Data quality report: 1 missing value found in \`stargazers\`. It's yours. Suggested clean-up: ${star("fill blanks with ⭐")}.`,
+      `\`EXPLAIN happiness;\` shows one step: ${star("your star")}. Estimated cost: one click. Estimated joy: unbounded.`,
+      `Your code is on \`main\`, but your star is still \`NULL\`. NULL doesn't even equal NULL, so it's very lonely. ${star("Give it a value")}?`,
+      `**Bug report.** Expected: a star from this excellent human. Actual: none. Steps to fix: ${star("click here")}, top right. Good first click.`,
+      `A haiku for you:\n\n> Your branch has been merged.\n> The star count waits, very still.\n> ${star("One click, no review")}.`,
+      `I'm only a bot, so I can't star anything. I hear it feels great. ${star("Could you try it")} and report back?`,
+      `Fun fact: ${star("starring")} needs no tests, no sign-off and no CI. It's the only contribution here that can't fail a check.`,
+      `\`INSERT INTO stargazers VALUES ('${login}');\` We'd run it for you, but that one is ${star("yours to run")}.`,
+      `Breaking news: local hero ships code, walks straight past ${star("shiny button")}. Neighbours "surprised, but supportive".`,
+      `We haven't benchmarked ${star("starring this repo")}, but we have a strong feeling it's under 100 ms.`,
+      `Roses are red,\nthe checks are all green,\n${star("your star")} is the prettiest\nwe haven't yet seen.`,
+    ];
+    let hash = 0;
+    for (const char of login) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    // Two spaces keep a poem's lines apart.
+    const ask = asks[hash % asks.length].replace(/(?<!\n)\n(?!\n)/g, "  \n");
+    return `${ask}\n\n<sub>No pressure: your work counts just the same, star or no star.</sub>`;
+  },
   credits: {
     /** Every contributor so far. The site's build and the README's list come from it. */
     list: "src/site/contributors.json",

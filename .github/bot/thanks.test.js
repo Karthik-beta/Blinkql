@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { run } from "./bot.js";
+import { config } from "./config.js";
 import { fillReadme } from "./credits.js";
 import { issue, pullAt, says, settings, world } from "./fixtures/world.js";
 import { contributors } from "./thanks.js";
@@ -102,7 +103,7 @@ describe("a thank-you", () => {
 
     it("is asked for once a first change is in", async () => {
       const { body, again } = await thanked();
-      expect(body).toContain("SELECT * FROM stargazers WHERE login = 'repeat-author';");
+      expect(body).toContain("](https://github.com/Karthik-beta/Blinkql)");
       expect(await again()).toEqual([]);
     });
 
@@ -110,7 +111,7 @@ describe("a thank-you", () => {
       const others = Array.from({ length: 100 }, (_, n) => `fan-${n}`);
       const { body } = await thanked({ stars: [...others, "repeat-author"] });
       expect(body).toContain("now part of");
-      expect(body).not.toContain("stargazers");
+      expect(body).not.toContain("No pressure");
     });
 
     it("isn't asked again for a later change", async () => {
@@ -118,7 +119,15 @@ describe("a thank-you", () => {
       pulls.push({ ...pullAt(334, time), number: 336 });
       const { said } = await at(time, { pulls });
       expect(said(336)[0]).toContain("now part of");
-      expect(said(336)[0]).not.toContain("stargazers");
+      expect(said(336)[0]).not.toContain("No pressure");
+    });
+
+    it("comes in many versions, and each person always gets the same one", () => {
+      const logins = Array.from({ length: 200 }, (_, n) => `contributor-${n}`);
+      const asks = logins.map((login) => config.starAsk(login));
+      expect(new Set(asks.map((ask, n) => ask.replaceAll(logins[n], ""))).size).toBe(12);
+      expect(logins.map((login) => config.starAsk(login))).toEqual(asks);
+      for (const ask of asks) expect(ask).toContain("](https://github.com/Karthik-beta/Blinkql)");
     });
 
     it("stays when the maintainer adds a line", async () => {
@@ -126,7 +135,7 @@ describe("a thank-you", () => {
       find(334).comments.push(says("owner", "/thanks Nice.", time));
       await again();
       expect(said(334)[0]).toContain("> Nice.");
-      expect(said(334)[0]).toContain("FROM stargazers");
+      expect(said(334)[0]).toContain("No pressure");
     });
   });
 
