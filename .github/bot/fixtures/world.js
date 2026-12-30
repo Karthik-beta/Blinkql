@@ -36,7 +36,7 @@ export const issue = (number, change = {}) => ({
 
 export const says = (login, body, createdAt) => ({ author: user(login), body, createdAt });
 
-export function world({ pulls = [], issues = [], releases = [], now }) {
+export function world({ pulls = [], issues = [], releases = [], stars = [], now }) {
   let id = 1000;
   const inbox = { number: 900, comments: [], body: null };
   const writes = [];
@@ -101,6 +101,10 @@ export function world({ pulls = [], issues = [], releases = [], now }) {
         if (job) {
           const check = find(Math.floor(job / 100)).checks[job % 100];
           return { steps: [{ name: check.step, conclusion: "failure" }] };
+        }
+        if (path.startsWith("stargazers?")) {
+          const page = Number(/page=(\d+)$/.exec(path)[1]);
+          return stars.slice((page - 1) * 100, page * 100).map((login) => ({ login }));
         }
         if (path.startsWith("issues?")) {
           return inbox.body === null

@@ -93,6 +93,43 @@ describe("a thank-you", () => {
     expect(later.said(334)[0]).toContain("It will ship in the next release.");
   });
 
+  describe("the star", () => {
+    const thanked = async (change = {}) => {
+      const pulls = [releasePull(time), pullAt(334, time)];
+      const here = await at(time, { pulls, ...change });
+      return { ...here, body: here.said(334)[0] };
+    };
+
+    it("is asked for once a first change is in", async () => {
+      const { body, again } = await thanked();
+      expect(body).toContain("SELECT * FROM stargazers WHERE login = 'repeat-author';");
+      expect(await again()).toEqual([]);
+    });
+
+    it("isn't asked of someone who gave one, however far down the list", async () => {
+      const others = Array.from({ length: 100 }, (_, n) => `fan-${n}`);
+      const { body } = await thanked({ stars: [...others, "repeat-author"] });
+      expect(body).toContain("now part of");
+      expect(body).not.toContain("stargazers");
+    });
+
+    it("isn't asked again for a later change", async () => {
+      const pulls = [releasePull(time), pullAt(334, time)];
+      pulls.push({ ...pullAt(334, time), number: 336 });
+      const { said } = await at(time, { pulls });
+      expect(said(336)[0]).toContain("now part of");
+      expect(said(336)[0]).not.toContain("stargazers");
+    });
+
+    it("stays when the maintainer adds a line", async () => {
+      const { find, said, again } = await thanked();
+      find(334).comments.push(says("owner", "/thanks Nice.", time));
+      await again();
+      expect(said(334)[0]).toContain("> Nice.");
+      expect(said(334)[0]).toContain("FROM stargazers");
+    });
+  });
+
   it("carries the maintainer's own line, marked as theirs", async () => {
     const comments = [
       says("owner", "/thanks The blank dates were a good catch.\nSee you around", time),
@@ -131,6 +168,7 @@ describe("a thank-you", () => {
       issue(3, { ...good, state: "CLOSED" }),
       issue(4, labels("good first issue", "area: charts")),
       issue(5, labels("template")),
+      issue(6, labels("good first issue", "template", "blocked")),
     ];
     expect(await offer(...taken)).toBeUndefined();
     expect(await offer(...taken, issue(8, good), issue(7, good))).toBe("7");

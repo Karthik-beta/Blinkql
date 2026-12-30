@@ -23,6 +23,7 @@ function nextIssue(pull, facts, now, config) {
     ({ number, open, unread, labels, assignees, comments }) =>
       open &&
       !unread &&
+      !labels.includes("blocked") &&
       assignees.length === 0 &&
       !holderAt(claims(comments), now) &&
       labels.some((label) => config.offered.includes(label)) &&
@@ -40,6 +41,7 @@ export function thanksPlan(facts, now, config, credited = []) {
     .map((pull) => ({ pull, landing: landing(pull, facts.closed, config) }))
     .filter(({ landing }) => landing);
   const plan = [];
+  const firsts = contributors(facts.closed, config);
 
   for (const { pull, landing } of landed) {
     const before = sent(pull.comments, "thanks");
@@ -49,10 +51,17 @@ export function thanksPlan(facts, now, config, credited = []) {
     const shipped = facts.releases.findLast(({ cut }) => cut >= landing.at);
     // The release pull request appears a moment after the merge, so give it time.
     if (!release && !shipped && now - landing.at < 30 * MINUTE) continue;
-    const body = say.thanks(pull.author.login, {
+    const { login } = pull.author;
+    // Once it's been asked, an edit keeps it, and nothing else brings it back.
+    const ask = config.starAsk?.(login);
+    const star = before
+      ? before.body.includes(ask)
+      : firsts[login] === pull.number && facts.stargazers?.includes(login) === false;
+    const body = say.thanks(login, {
       ...{ title: pull.title, via: landing.via, credited: landing.credited, release, shipped },
       idea: nextIssue(pull, facts, now, config),
       personal,
+      star: star ? ask : undefined,
     });
     plan.push(
       before

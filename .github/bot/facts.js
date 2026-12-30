@@ -138,6 +138,20 @@ export const toFacts = ({ open, closed, issues, releases }, config) => ({
   inbox: { number: null, comments: [] },
 });
 
+/** Everyone who starred the repository, or null if that can't be read: then nobody is asked. */
+async function stargazers(github) {
+  const logins = [];
+  try {
+    for (let page = 1; ; page++) {
+      const found = await github.rest("GET", `stargazers?per_page=100&page=${page}`);
+      logins.push(...found.map(({ login }) => login));
+      if (found.length < 100) return logins;
+    }
+  } catch {
+    return null;
+  }
+}
+
 export async function readFacts(github, config) {
   const facts = toFacts(await github.graphql(QUERY), config);
 
@@ -159,6 +173,8 @@ export async function readFacts(github, config) {
       }
     }
   }
+
+  if (config.starAsk) facts.stargazers = await stargazers(github);
 
   // Alerts go to one issue of the bot's own.
   const own = await github.rest(

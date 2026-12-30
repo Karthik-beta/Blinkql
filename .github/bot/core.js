@@ -32,6 +32,8 @@ export function claims(comments) {
   const all = [];
   for (const { id, author, body, at } of comments) {
     if (author.bot || !/^\s*\/claim\s*$/im.test(body)) continue;
+    // A declined claim never held anything.
+    if (sent(comments, `claim-refused:${id}`)) continue;
     const holder = holderAt(all, at);
     all.push({ id, login: author.login, at, until: at + CLAIM_DAYS * DAY, holder });
   }

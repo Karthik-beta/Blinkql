@@ -271,6 +271,43 @@ describe("/claim", () => {
     expect(await again()).toEqual([]);
   });
 
+  describe("one at a time", () => {
+    const claim = (login, hour) => says(login, "/claim", `2026-12-10T${hour}:00:00Z`);
+    const two = (first, second) => [
+      issue(321, { comments: first }),
+      issue(353, { comments: second }),
+    ];
+    const time = "2026-12-10T12:00:00Z";
+
+    it("declines a second claim, and leaves that issue free for someone else", async () => {
+      const issues = two([claim("ann", "09")], [claim("ann", "10"), claim("ben", "11")]);
+      const { said, again } = await at(time, { issues });
+      expect(said(321)[0].body).toContain("@ann, this is yours until");
+      const [ann, ben] = said(353).map(({ body }) => body);
+      expect(ann).toContain("@ann. One at a time, please: you already have #321");
+      expect(ben).toContain("@ben, this is yours until");
+      expect(await again()).toEqual([]);
+    });
+
+    it("declines a claim while a pull request for something else is open", async () => {
+      const day = "2026-12-24T00:00:00Z";
+      const comments = [says("repeat-author", "/claim", "2026-12-23T23:00:00Z")];
+      const { said } = await at(day, {
+        ...{ pulls: [pullAt(334, day)], issues: [issue(321, { comments })] },
+      });
+      expect(said(321)[0].body).toContain("you already have #334");
+    });
+
+    it("accepts another claim once the first issue is closed", async () => {
+      const issues = [
+        issue(321, { comments: [claim("ann", "09")], state: "CLOSED" }),
+        issue(353, { comments: [claim("ann", "10")] }),
+      ];
+      const { said } = await at(time, { issues });
+      expect(said(353)[0].body).toContain("@ann, this is yours until");
+    });
+  });
+
   it("is a line of its own, by a person", () => {
     const from = (author, body) => claims([{ id: 1, author, body, at: 0 }]);
     const ann = { login: "ann", bot: false };

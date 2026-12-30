@@ -103,7 +103,7 @@ A full `pnpm test:coverage` run at `b2ae48f` measured this baseline on Linux wit
 
 ## Workflow
 
-1. **Discuss big changes first.** For anything beyond a small fix, open an issue or a discussion so no effort is wasted. To take an issue, comment `/claim` on it: it's yours for 7 days.
+1. **Discuss big changes first.** For anything beyond a small fix, open an issue or a discussion so no effort is wasted. To take an issue, comment `/claim` on it: it's yours for 7 days. One at a time: the bot declines a claim while you hold another issue or have a pull request open for something else.
 2. **Fork and branch from `main`**, for example `feat/csv-dialect-override`, `fix/grid-scroll-jump`, `perf/arrow-lazy-cells` or `docs/use-case-logs`.
 3. **Commit with [Conventional Commits](https://www.conventionalcommits.org/)**, for example `feat(editor): add schema-aware autocomplete`. The git hooks (Lefthook) reject other commit messages, and messages that credit an AI tool (such as a `Co-authored-by: Claude …` trailer, because AI use is disclosed in the pull request instead; see [Using AI tools](#using-ai-tools)), and run `biome check` on staged files. CI checks every commit in a pull request for AI attribution too.
 4. **Sign off every commit** with `git commit -s`. This adds a `Signed-off-by: Your Name <email>` line certifying the [Developer Certificate of Origin](https://developercertificate.org): that you wrote the change or otherwise have the right to submit it under the project's licence. The git hooks and CI check for it. Forgot? Run `git rebase --signoff origin/main`, then `git push --force-with-lease`.
@@ -112,7 +112,7 @@ A full `pnpm test:coverage` run at `b2ae48f` measured this baseline on Linux wit
 
 Releases are automated. [release-please](https://github.com/googleapis/release-please) reads the commit messages on `main` and keeps a release PR open with the next version and its `CHANGELOG.md` entry: `feat` raises the minor version, and `fix` and `perf` raise the patch version. So pick the commit type that describes the change for users, and don't edit `CHANGELOG.md` by hand.
 
-The maintainer can comment `/thanks` with a message on an outside contributor's pull request to add it to the bot's thank-you.
+The maintainer can comment `/thanks` with a message on an outside contributor's pull request to add it to the bot's thank-you. The thank-you for a first change also asks for a star, unless they've given one.
 
 Changes that are hard to reverse, such as a new core dependency or a change to how data flows or is stored, need an [Architecture Decision Record](https://github.com/Karthik-beta/Blinkql/wiki/Architecture-Decision-Records). Start with a discussion, then add the ADR in your pull request.
 

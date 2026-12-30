@@ -180,13 +180,41 @@ function onIssue(issue, facts, now, config, start) {
   return plan;
 }
 
+/**
+ * Declines a new claim by someone who already holds another issue, or has a pull request open for
+ * something else. The refusal is added to the issue's comments, so that the claim no longer counts.
+ */
+function refusals(facts, now, config, start) {
+  const issues = facts.issues.map((issue) => ({ ...issue, comments: [...issue.comments] }));
+  const open = issues.filter((issue) => issue.open && !issue.unread);
+  const asked = open
+    .flatMap((issue) => claims(issue.comments).map((claim) => ({ ...claim, issue })))
+    .filter(({ login, at }) => at >= start && isOutside({ login }, config))
+    .sort((a, b) => a.at - b.at);
+  const plan = [];
+  for (const { id, login, at, until, issue } of asked) {
+    const answered = sent(issue.comments, `claim:${id}`) || now >= until;
+    if (answered || holderAt(claims(issue.comments), at)?.login !== login) continue;
+    const held =
+      open.find((o) => o !== issue && holderAt(claims(o.comments), at)?.login === login)?.number ??
+      facts.open.find((p) => p.author.login === login && !p.issues.includes(issue.number))?.number;
+    if (!held) continue;
+    const refusal = post(issue.number, `claim-refused:${id}`, say.oneAtATime(login, held));
+    plan.push(refusal);
+    issue.comments.push({ author: { login: "github-actions", bot: true }, body: refusal.body });
+  }
+  return { plan, issues };
+}
+
 export function helperPlan(facts, now, config) {
   const start = Date.parse(config.start);
+  const { plan, issues } = refusals(facts, now, config, start);
   return [
+    ...plan,
     ...facts.open
       .filter(({ created }) => created >= start)
       .flatMap((pull) => onPull(pull, facts, now, config)),
-    ...facts.issues
+    ...issues
       .filter(({ unread }) => !unread)
       .flatMap((issue) => onIssue(issue, facts, now, config, start)),
   ];

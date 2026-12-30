@@ -91,12 +91,17 @@ export const claimed = (login, issue, until, { pull, assignee }) =>
     ].join("\n\n"),
   );
 
+export const oneAtATime = (login, held) =>
+  signed(
+    `Thank you, @${login}. One at a time, please: you already have #${held}, so this one stays open for someone else. Comment \`/claim\` here again once #${held} is merged or closed.`,
+  );
+
 export const stillYours = (login, until) =>
   signed(`@${login}, this is already yours until ${day(until)} (UTC).`);
 
 export const taken = (login, holder, until) =>
   signed(
-    `Thank you, @${login}. \`${holder}\` has claimed this until ${day(until)} (UTC). If it's free after that, comment \`/claim\` again. Until then, here are [other issues that need someone](https://github.com/${repo}/issues?q=is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22).`,
+    `Thank you, @${login}. \`${holder}\` has claimed this until ${day(until)} (UTC). If it's free after that, comment \`/claim\` again. Until then, here are [other issues that need someone](https://github.com/${repo}/issues?q=is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22+-label%3Ablocked).`,
   );
 
 export const claimOver = (login) =>
@@ -137,7 +142,7 @@ export const personalNote = (text) =>
     ...text.split(/\r?\n/).map((line) => `> ${line}`),
   ].join("\n");
 
-export function thanks(login, { title, via, credited, release, shipped, idea, personal }) {
+export function thanks(login, { title, via, credited, release, shipped, idea, personal, star }) {
   const benefit =
     lookUp(benefits, /^\w+/.exec(title)?.[0]) ?? "so it's easier to keep in good shape";
   const lines = [`Thank you, @${login}! ${quote(title)} is now part of ${project}, ${benefit}.`];
@@ -153,6 +158,7 @@ export function thanks(login, { title, via, credited, release, shipped, idea, pe
       `If you'd like another, #${idea} is free and in the same area. Comment \`/claim\` there to take it.`,
     );
   }
+  if (star) lines.push(star);
   return signed(lines.join("\n\n"));
 }
 

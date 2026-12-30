@@ -61,6 +61,9 @@ export const config = {
   /** Issues that a contributor could be offered next have one of these labels. */
   offered: ["good first issue", "help wanted"],
   site: "https://blinkql.karthik.nz",
+  /** Added to the thank-you for a first change, unless they've starred already. */
+  starAsk: (login) =>
+    `\`SELECT * FROM stargazers WHERE login = '${login}';\` returns no rows. If you enjoyed this, [a star](https://github.com/Karthik-beta/Blinkql) would fix that and help the next contributor find Blinkql. Only if you like: your work counts just the same.`,
   credits: {
     /** Every contributor so far. The site's build and the README's list come from it. */
     list: "src/site/contributors.json",
