@@ -81,7 +81,8 @@ function updateManifest(
 
 /**
  * Stores `file` under `meta.name`, replacing any dataset of that name. The file is streamed to
- * disk, so it's never read into memory whole. Rejects if it can't be stored, e.g. over quota.
+ * disk, so it's never read into memory whole. Rejects if it can't be stored, e.g. over quota, and
+ * then keeps the dataset that was there.
  */
 export async function saveDataset(meta: StoredDataset, file: Blob): Promise<void> {
   await updateManifest(async (dir, datasets) => {
@@ -90,11 +91,16 @@ export async function saveDataset(meta: StoredDataset, file: Blob): Promise<void
       // Asks the browser not to evict the files under storage pressure; it may say no.
       void navigator.storage.persist?.().catch(() => {});
     }
+    const isNew = await dir.getFileHandle(meta.name).then(
+      () => false,
+      () => true,
+    );
     const writable = await (await dir.getFileHandle(meta.name, { create: true })).createWritable();
     try {
       await file.stream().pipeTo(writable);
     } catch (error) {
-      await dir.removeEntry(meta.name).catch(() => {});
+      // An earlier copy is only replaced once the new one is complete, so it's still good.
+      if (isNew) await dir.removeEntry(meta.name).catch(() => {});
       throw error;
     }
     return [...datasets.filter((dataset) => dataset.name !== meta.name), meta];

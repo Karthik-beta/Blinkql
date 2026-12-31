@@ -191,6 +191,21 @@ describe("stored datasets", () => {
     expect(await (await loadDataset("orders")).text()).toBe("new");
   });
 
+  it("keeps the earlier copy when replacing it fails, and leaves nothing behind for a new one", async () => {
+    const { saveDataset, listDatasets, loadDataset } = await load();
+    const full = new DOMException("The disk is full", "QuotaExceededError");
+    const unsaved = new Blob(["a\n2\n"]);
+    unsaved.stream = () => new ReadableStream({ start: (controller) => controller.error(full) });
+    await saveDataset(meta("orders"), new Blob(["a\n1\n"]));
+
+    await expect(saveDataset(meta("orders", 2), unsaved)).rejects.toBe(full);
+    await expect(saveDataset(meta("returns"), unsaved)).rejects.toBe(full);
+
+    expect(await listDatasets()).toEqual([meta("orders")]);
+    expect(await (await loadDataset("orders")).text()).toBe("a\n1\n");
+    await expect(loadDataset("returns")).rejects.toThrow("returns");
+  });
+
   it("asks for persistent storage once, on the first save", async () => {
     const { saveDataset } = await load();
     await saveDataset(meta("a"), new Blob(["a"]));
