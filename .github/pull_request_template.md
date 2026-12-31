@@ -1,3 +1,5 @@
+> 🦆 Delete this line yourself once you've read your whole diff. The duck is watching.
+
 ## Summary
 
 <!-- What does this PR change, and why? -->
@@ -5,6 +7,10 @@
 <!-- "Closes #123", or "No issue:" and why. -->
 
 Closes #
+
+## How I checked it
+
+<!-- What did you run or click, and what did you see? Your own words, two lines is plenty. -->
 
 ## AI assistance
 

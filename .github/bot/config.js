@@ -91,8 +91,10 @@ export const config = {
   },
 
   gate: {
-    /** Until this day the gate only warns: two weeks after it merged. */
-    failsFrom: "2027-01-12",
+    /** Until this day the gate only warns. */
+    failsFrom: "2026-12-31",
+    /** In the template. An outside author deletes it by hand, after reading their diff. */
+    duck: "🦆 Delete this line yourself once you've read your whole diff. The duck is watching.",
     skipLabel: "gate:skip",
     test: /\.tests?\.[jt]sx?$|\.spec\.ts$/,
     /** Files that change what people see. */

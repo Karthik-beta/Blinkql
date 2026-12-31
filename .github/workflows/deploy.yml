@@ -22,7 +22,6 @@ on:
     paths-ignore:
       - ".editorconfig"
       - ".github/ISSUE_TEMPLATE/**"
-      - ".github/pull_request_template.md"
       - ".vscode/**"
       - "AGENTS.md"
       - "CODE_OF_CONDUCT.md"

@@ -117,6 +117,19 @@ export function problems(facts, now, settings = config) {
       "Fill in **Benchmark results** with numbers from before and after, or write `No benchmark:` and why.",
     );
   }
+  if (isOutside(author, settings)) {
+    if (body.includes(gate.duck)) {
+      found.push(
+        "The 🦆 is still in your description. Read your diff from top to bottom, then delete the duck's line yourself.",
+      );
+    }
+    const tried = section(body, "how i checked it").trim();
+    if (files.some((path) => !path.endsWith(".md")) && tried.length < 20) {
+      found.push(
+        'Under **How I checked it**, say what you ran or clicked, and what you saw. Two lines in your own words is plenty. "Works" makes the duck nervous.',
+      );
+    }
+  }
   const seen = files.some((path) => gate.look.test(path) && !gate.test.test(path));
   const picture = /!\[|<img|<video|https:\/\/\S+/.test(section(body, "screenshots"));
   if (["feat", "fix"].includes(type) && seen && !picture && !reason(body, "No screenshot")) {
@@ -148,7 +161,8 @@ export function problems(facts, now, settings = config) {
 
 /** What the run's summary says. */
 export function summary(found, fails) {
-  if (found.length === 0) return "The description has everything a reviewer needs.\n";
+  if (found.length === 0)
+    return "The description has everything a reviewer needs. 🦆 The duck approves.\n";
   const intro = fails
     ? "Before a review, this pull request needs:"
     : "These would help a reviewer. For now they're only suggestions:";

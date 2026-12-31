@@ -13,7 +13,6 @@ import { appendFileSync } from "node:fs";
 export const TRIVIAL_PATHS = [
   ".editorconfig",
   ".github/ISSUE_TEMPLATE/**",
-  ".github/pull_request_template.md",
   ".vscode/**",
   "AGENTS.md",
   "CODE_OF_CONDUCT.md",

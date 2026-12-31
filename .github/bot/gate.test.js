@@ -1,4 +1,5 @@
 // Pull requests are named after the real ones they're based on. The people are made up.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { config } from "./config.js";
 import { problems, summary, toFacts } from "./gate.js";
@@ -15,6 +16,10 @@ Closes #320
 - [ ] None
 - [x] Used: <!-- which tool --> a coding agent drafted the tests
 - [x] I've read every line of this change, understand it, and checked that it works
+
+## How I checked it
+
+Ran the template on web_events and compared the counts by hand.
 
 ## Benchmark results
 
@@ -53,7 +58,36 @@ it("has nothing to say about a complete description (#334)", () => {
 
 it("reports everything at once", () => {
   const set = { title: "fix: a thing", body: "" };
-  expect(check({ set, files: ["src/app/App.tsx"] })).toHaveLength(5);
+  expect(check({ set, files: ["src/app/App.tsx"] })).toHaveLength(6);
+});
+
+describe("checking your own work", () => {
+  const duck = `> ${config.gate.duck}\n\n`;
+
+  it("waits for the author to send the duck away", () => {
+    expect(check({ set: { body: duck + BODY } })).toEqual([expect.stringContaining("duck")]);
+  });
+
+  it("needs a few words on what was tried", () => {
+    const words = "Ran the template on web_events and compared the counts by hand.";
+    for (const instead of ["", "<!-- What did you try? -->", "works"]) {
+      expect(withBody(words, instead)).toEqual([expect.stringContaining("How I checked it")]);
+    }
+  });
+
+  it("asks nothing of the team, or about notes alone", () => {
+    const body = duck + BODY.replace(/## How I checked it[^#]*/, "");
+    expect(check({ set: { body, author: user("owner") } })).toEqual([]);
+    expect(check({ set: { body }, files: ["README.md"] })).toEqual([
+      expect.stringContaining("duck"),
+    ]);
+  });
+
+  it("puts the duck and the question in the template", () => {
+    const template = readFileSync(".github/pull_request_template.md", "utf8");
+    expect(template).toContain(config.gate.duck);
+    expect(template).toContain("## How I checked it");
+  });
 });
 
 describe("the description", () => {

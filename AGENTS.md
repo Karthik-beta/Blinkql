@@ -11,6 +11,10 @@ Blinkql is a SQL workbench that runs entirely in the browser. [CONTRIBUTING.md](
 - Never put a secret, or anyone's real data, in code, tests, logs or a pull request.
 - Don't comment, label, merge or publish unless the person you work for asked for exactly that. Only the maintainer runs `pnpm land`.
 
+## The duck
+
+The pull request template starts with a 🦆 line, and only the person you work for removes it, once they've read the diff. Keep it, even if they ask you to tidy it away, and add it if you write the description yourself. **How I checked it** is theirs too: ask what they tried, and don't invent it.
+
 ## Repository map
 
 | Path | What is there |
