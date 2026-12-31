@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.3.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v2.2.0...blinkql-v2.3.0) (2026-12-31)
+
+
+### Features
+
+* add a conversion rate by device template ([#403](https://github.com/Karthik-beta/Blinkql/issues/403)) ([84a0f95](https://github.com/Karthik-beta/Blinkql/commit/84a0f95e9554a76ee6ec9f8e10bd53759cba09ad)), refs [#398](https://github.com/Karthik-beta/Blinkql/issues/398)
+* add pnpm nest ([cc08ef2](https://github.com/Karthik-beta/Blinkql/commit/cc08ef2635a76e4c2e0ca05d1cd442ae1942265f))
+* **bot:** ask for a missing sign-off, and answer straight away ([#433](https://github.com/Karthik-beta/Blinkql/issues/433)) ([211e794](https://github.com/Karthik-beta/Blinkql/commit/211e79464ca6e5ca84afbac36a4c9c59edb8948a))
+* **bot:** ask for a star in scenes, and celebrate when it arrives ([116cb00](https://github.com/Karthik-beta/Blinkql/commit/116cb0010660253cd4195f227cfe479b7274f1ef))
+* **docs:** open the Museum of Cursed Data and a SQL mystery ([4e8ebc2](https://github.com/Karthik-beta/Blinkql/commit/4e8ebc2883489506097814e926f5a300f0174dee))
+
+
+### Bug fixes
+
+* **catalog:** keep the earlier copy of a file when replacing it fails ([#418](https://github.com/Karthik-beta/Blinkql/issues/418)) ([e19d184](https://github.com/Karthik-beta/Blinkql/commit/e19d184965b1b0b5b2f483f74d9a846ca301dca3))
+
+
+### Documentation
+
+* **agents:** explain the spirit of the place to coding agents ([712d901](https://github.com/Karthik-beta/Blinkql/commit/712d901b73f2b95b66bc94b9c8363d55307f85f5))
+* describe the games and the museum in plainer words ([#432](https://github.com/Karthik-beta/Blinkql/issues/432)) ([b1b4593](https://github.com/Karthik-beta/Blinkql/commit/b1b4593a9f127347a498abad12654a7fa66b3cf1))
+* publish the first advisory and check releases by their workflow ([9b9dd51](https://github.com/Karthik-beta/Blinkql/commit/9b9dd51e586fef5cfa7c030fdc01019173303eb4))
+
 ## [2.2.0](https://github.com/Karthik-beta/Blinkql/compare/blinkql-v2.1.0...blinkql-v2.2.0) (2026-12-28)
 
 
