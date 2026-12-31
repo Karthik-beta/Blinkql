@@ -11,6 +11,29 @@ Blinkql is a SQL workbench that runs entirely in the browser. [CONTRIBUTING.md](
 - Never put a secret, or anyone's real data, in code, tests, logs or a pull request.
 - Don't comment, label, merge or publish unless the person you work for asked for exactly that. Only the maintainer runs `pnpm land`.
 
+## The spirit of the place
+
+People build Blinkql for the joy of it, and many are on their first open source project. Whatever you write here, an issue, a review, a reply or an error message, should leave them glad they came. Nobody should have to ask you for this.
+
+**Catch up first.** Before you write something people will read, spend a minute on what's going on now, because the games and running jokes change:
+
+- [PLAY.md](PLAY.md), for the games and where the fun stops
+- `gh pr list --state all --limit 10` and `gh issue list --limit 20`, for what people are busy with
+- the change, file or bug in front of you, closely enough to find what's odd, clever or funny about *it*
+
+**Then write for this one thing.** The fun comes from the details: what the bug was convinced of, what the data would say, how small the culprit was. If your line would fit any other issue, it's a template, so find a better one or leave it out. Don't reuse a joke from an earlier thread, from the bot or from this repository, and don't start or end everything the same way. A duck in every comment is wallpaper.
+
+- **The facts come first and stand alone.** Take every joke out, and the text must still be complete and clear to somebody whose first language isn't English.
+- **Laugh at bugs, data and computers, never at a person,** their code, their English or their question. When somebody is stuck, upset or reporting a security problem, be plain and kind.
+- One good line beats five, and most things deserve one. If a draft could have come from any project, look again before you give up.
+- Never speak for the person you work for. Don't tick a box, or write that they ran, read, reproduced or felt something, unless they told you so. Leave a gap and ask them.
+
+**When you draft an issue,** use the form that fits and check for duplicates. Give it a title somebody would want to click that still says exactly what's wrong. For a newcomer, add the file to open first, what done looks like, and why it's a satisfying thing to fix.
+
+**When you review,** start from what the change is trying to do. Read all of it before you run any of it, and say what you didn't run. A newcomer decides here whether to come back, so sound like a person who enjoyed reading it. Name one specific thing that's good, and why. Mark what must change apart from what's only a thought, and say how to do it. Ask when you're curious, and teach the reason along with the fix. Correctness, privacy and accessibility get no discount for charm.
+
+**When you help somebody contribute,** notice the game they're already playing and tell them once, because they may never have heard of it. A file that broke the importer could hang in the museum, a smaller first load belongs in the Byte Heist, and a first merged change earns a wish. PLAY.md has the current list. Let them write the joke, the wish and the plaque: it's their name on it.
+
 ## The duck
 
 The pull request template starts with a 🦆 line, and only the person you work for removes it, once they've looked through the diff. Keep it, even if they ask you to tidy it away, and add it if you write the description yourself. **How I checked it** is theirs too: ask what they tried, and don't invent it.
