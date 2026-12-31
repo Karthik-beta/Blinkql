@@ -111,9 +111,9 @@ The latest two versions of Chrome, Edge, Firefox and Safari on desktop; see [Bro
 
 ## Come and play
 
-Blinkql is a passion project, and it's meant to be fun:
+There's plenty to explore besides the workbench:
 
-- **Visit the [Museum of Cursed Data](https://blinkql.karthik.nz/docs/museum/)**, and [donate something worse](https://github.com/Karthik-beta/Blinkql/issues/new?template=cursed_data.yml). No code needed.
+- **Visit the [Museum of Cursed Data](https://blinkql.karthik.nz/docs/museum/)**, and [send something worse](https://github.com/Karthik-beta/Blinkql/issues/new?template=cursed_data.yml). No code needed.
 - **Solve [a mystery](https://blinkql.karthik.nz/docs/mystery/) in SQL.** Somebody dropped the cakes table.
 - **Earn a wish.** Your first merged change buys you a secret in the command palette.
 - **Join the Byte Heist**, commit Query Crimes or vote for a terrible idea. The [house rules](PLAY.md) explain.

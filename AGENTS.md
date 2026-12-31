@@ -17,11 +17,11 @@ People build Blinkql for the joy of it, and many are on their first open source 
 
 **Catch up first.** Before you write something people will read, spend a minute on what's going on now, because the games and running jokes change:
 
-- [PLAY.md](PLAY.md), for the games and where the fun stops
+- [PLAY.md](PLAY.md), for the games and where the jokes stop
 - `gh pr list --state all --limit 10` and `gh issue list --limit 20`, for what people are busy with
 - the change, file or bug in front of you, closely enough to find what's odd, clever or funny about *it*
 
-**Then write for this one thing.** The fun comes from the details: what the bug was convinced of, what the data would say, how small the culprit was. If your line would fit any other issue, it's a template, so find a better one or leave it out. Don't reuse a joke from an earlier thread, from the bot or from this repository, and don't start or end everything the same way. A duck in every comment is wallpaper.
+**Then write for this one thing.** The best lines come from the details: what the bug was convinced of, what the data would say, how small the culprit was. If your line would fit any other issue, it's a template, so find a better one or leave it out. Don't reuse a joke from an earlier thread, from the bot or from this repository, and don't start or end everything the same way. A duck in every comment is wallpaper.
 
 - **The facts come first and stand alone.** Take every joke out, and the text must still be complete and clear to somebody whose first language isn't English.
 - **Laugh at bugs, data and computers, never at a person,** their code, their English or their question. When somebody is stuck, upset or reporting a security problem, be plain and kind.

@@ -1,4 +1,4 @@
-name: Donate a cursed file
+name: Send a cursed file
 description: Give your worst CSV or spreadsheet to the Museum of Cursed Data. No code or Git needed.
 title: "museum: "
 labels: ["museum", "dataset", "needs triage"]
@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Welcome to the donations desk of the [Museum of Cursed Data](https://blinkql.karthik.nz/docs/museum/).
+        Welcome to the front desk of the [Museum of Cursed Data](https://blinkql.karthik.nz/docs/museum/).
 
         > **Made-up data only.** If a real file inspired you, rebuild its horrors with invented names and numbers.
   - type: input

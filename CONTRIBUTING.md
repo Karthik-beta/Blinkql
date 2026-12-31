@@ -6,7 +6,7 @@ Thanks for your interest in Blinkql. Contributions of every size are welcome, an
 
 New to open source? [The ladder](PLAY.md#the-ladder) starts with a step that needs no code, and the [house rules](PLAY.md) hold the games, the wishes and the duck.
 
-- **Donate a cursed file** to the [Museum of Cursed Data](https://blinkql.karthik.nz/docs/museum/), with a [form](https://github.com/Karthik-beta/Blinkql/issues/new?template=cursed_data.yml).
+- **Send a cursed file** to the [Museum of Cursed Data](https://blinkql.karthik.nz/docs/museum/), with a [form](https://github.com/Karthik-beta/Blinkql/issues/new?template=cursed_data.yml).
 - **Report bugs.** Open an [issue](https://github.com/Karthik-beta/Blinkql/issues/new/choose) with steps to reproduce, your browser and, if you can, a small synthetic sample file.
 - **Suggest features and use cases.** Start a thread in [Discussions](https://github.com/Karthik-beta/Blinkql/discussions).
 - **Run the benchmarks on your hardware.** See [bench/README.md](bench/README.md) and [Performance & Benchmarks](https://github.com/Karthik-beta/Blinkql/wiki/Performance-and-Benchmarks), and share your results.

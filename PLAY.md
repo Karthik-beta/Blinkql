@@ -1,13 +1,13 @@
 # House rules
 
-Blinkql is a passion project. Nobody is selling anything, there are no quarterly targets, and the duck runs quality control. This page is about the fun, and the [contributing guide](CONTRIBUTING.md) has everything else.
+At Blinkql, the duck runs quality control. This page has the games, the ducks and the mysteries, and the [contributing guide](CONTRIBUTING.md) has everything else.
 
 ## The ladder
 
 New to software, or to open source? Start at the bottom and stop wherever you like. Every step counts.
 
-1. **Break it.** [Donate a cursed file](https://github.com/Karthik-beta/Blinkql/issues/new?template=cursed_data.yml). No code, no Git, no setup.
-2. **Hang it.** Turn a donated file into an [exhibit](#the-museum) in your first pull request: one CSV, one plaque, and one query that lifts the curse.
+1. **Break it.** [Send us a cursed file](https://github.com/Karthik-beta/Blinkql/issues/new?template=cursed_data.yml). No code, no Git, no setup.
+2. **Hang it.** Turn a file someone sent into an [exhibit](#the-museum) in your first pull request: one CSV, one plaque, and one query that lifts the curse.
 3. **Fix it.** Take a [good first issue](https://github.com/Karthik-beta/Blinkql/issues?q=is%3Aopen+label%3A%22good+first+issue%22) with `/claim`. Each says where to look and what done means.
 4. **Explain it.** Write down what broke, why, and how you found it, in [Show and tell](https://github.com/Karthik-beta/Blinkql/discussions/categories/show-and-tell). If you're looking for a job, that's a story for your next interview, with a public link to prove it.
 5. **Pass it on.** Help the next person up a step.
@@ -77,6 +77,6 @@ The most horrible SQL that still gives the right answer, and the prettiest pictu
 
 Post yours in [Ideas](https://github.com/Karthik-beta/Blinkql/discussions/categories/ideas) with a title that starts "Terrible idea:", and vote for the worst. The winner ships on 1 April 2027, switched off until someone asks for it.
 
-## Where the fun stops
+## Where the jokes stop
 
 Jokes never touch your data, a query's answer, privacy, accessibility or speed. Security reports, the [code of conduct](CODE_OF_CONDUCT.md) and reviews are always serious, and kind.
