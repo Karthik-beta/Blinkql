@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "size": "size-limit",
     "lhci": "lhci autorun",
+    "nest": "node scripts/nest.ts",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

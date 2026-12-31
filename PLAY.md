@@ -49,6 +49,16 @@ A wish can be silly, but it can't be unkind, advertise anything or get in the wa
 
 [Who dropped the cakes?](https://blinkql.karthik.nz/docs/mystery/) is a detective story solved in SQL. To write the next one, propose the plot in [Ideas](https://github.com/Karthik-beta/Blinkql/discussions/categories/ideas) without giving away the ending. Suspects are made up, unless a contributor asks to be one.
 
+## The nest
+
+Run `pnpm nest`. That's all we're saying.
+
+If you get to the end, sign the hatchery in a pull request, and keep the answers to yourself:
+
+| Hatched by | Would like to be remembered as |
+|---|---|
+| *Nobody yet. The eggs are getting impatient.* | |
+
 ## The Byte Heist
 
 The workbench may load 250 kB of JavaScript, and it's nearly full. Every new feature needs room, so we need thieves.

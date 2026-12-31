@@ -48,3 +48,6 @@ bench/datasets/data/
 
 # Bundle treemap (`BLINKQL_ANALYZE=1 pnpm build`)
 bench/bundle/
+
+# Your progress in `pnpm nest`
+nest.local
