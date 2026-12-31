@@ -56,6 +56,19 @@ export const requests = [
     "🏺 A thousand years from now, somebody digs up this commit and asks who made it. Let's leave them a clue.",
 ];
 
+/** For commits that are signed, but with another email than their own. */
+export const mismatches = [
+  () =>
+    "🦆 The Notary Duck has held both pages up to the light. Lovely handwriting, twice. Two different email addresses.",
+  () =>
+    "🔍 **The Case of the Two Addresses.** The letter is signed, and beautifully. But the envelope came from somewhere else, and the detective likes things to match.",
+  () => code("diff", "- made by:   you, at one address", "+ signed by: you, at another address"),
+  () =>
+    "📦 **Parcel for `main`.** It's signed, thank you! The name on the box and the name on the form live in different houses, so the courier is reading the form again.",
+  () =>
+    "🎭 The plot twist in act three: the author and the signer were the same person all along. Only their email addresses hadn't met.",
+];
+
 export const thanks = [
   ({ login }) =>
     `🎸 **Signed!** \`${login}\` came out for an encore, and the crowd has gone home happy.`,
@@ -73,12 +86,16 @@ export const thanks = [
 /** A branch name is the author's own text, so only a plain one is repeated. */
 const branchName = (branch) => (/^\w[\w./-]{0,99}$/.test(branch) ? branch : "your-branch");
 
-function request({ login, number, branch, unsigned }) {
-  const what = unsigned === 1 ? "one commit has" : `${unsigned} commits have`;
+function request({ login, number, branch, unsigned, otherEmail }) {
+  const [what, has, is] =
+    unsigned === 1 ? ["one commit", "has", "is"] : [`${unsigned} commits`, "have", "are"];
+  const problem = otherEmail
+    ? `${what} ${is} signed off with a different email from the one in the commit itself, so the check can't tell that it's you.`
+    : `${what} ${has} no sign-off.`;
   return [
-    `@${login}, there's something here that only you can add: ${what} no sign-off.`,
-    pick(requests, `request:${login}:${number}`)({ login, number }),
-    "**What it is:** a `Signed-off-by` line in each commit. It says that you wrote the change, or have the right to submit it ([the full text](https://developercertificate.org) is short). Nobody can sign for you, and it can't be merged without it.",
+    `@${login}, there's something here that only you can fix: ${problem}`,
+    pick(otherEmail ? mismatches : requests, `request:${login}:${number}`)({ login, number }),
+    "**What it is:** a `Signed-off-by` line in each commit, with the same email as the commit. It says that you wrote the change, or have the right to submit it ([the full text](https://developercertificate.org) is short). Nobody can sign for you, and it can't be merged without it.",
     "**How to add it:** in the clone you pushed from, run these. They also bring your branch up to date.",
     code(
       "sh",

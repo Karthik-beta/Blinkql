@@ -50,7 +50,7 @@ export const config = {
     ],
     "Lint PR title": ["the title needs a form like `feat(editor): add a thing`. Edit it here"],
     "Check commits and description for AI attribution": [
-      "a commit has no sign-off, or credits a tool",
+      "a commit has no sign-off by its author, or credits a tool",
       "git rebase --signoff origin/main && git push --force-with-lease",
     ],
     "Check the description": ["the description lacks something. The Gate check lists what"],

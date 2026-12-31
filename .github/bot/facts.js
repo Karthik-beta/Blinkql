@@ -178,7 +178,12 @@ export async function readFacts(github, config) {
       pull.behind = (await github.rest("GET", `compare/${range}?per_page=1`)).behind_by;
       // shortcut: the first 100 commits, read more pages if a pull request ever has more.
       const commits = await github.rest("GET", `pulls/${pull.number}/commits?per_page=100`);
-      pull.unsigned = commits.filter(lacksSignOff).length;
+      const unsigned = commits.filter(lacksSignOff);
+      pull.unsigned = unsigned.length;
+      /** Signed, but not with the email that the commits were made with. */
+      pull.otherEmail =
+        unsigned.length > 0 &&
+        unsigned.every(({ commit }) => /^signed-off-by: /im.test(commit.message));
       if (pull.running) continue;
       for (const check of pull.failed) {
         const { steps } = await github.rest("GET", `actions/jobs/${check.id}`);

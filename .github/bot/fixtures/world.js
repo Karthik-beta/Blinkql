@@ -99,8 +99,12 @@ export function world({ pulls = [], issues = [], releases = [], stars = [], now 
           return { behind_by: pull.behind };
         }
         if (/^pulls\/\d+\/commits\?/.test(path)) {
-          const count = pulls.find((p) => path.startsWith(`pulls/${p.number}/`)).unsigned;
-          const commit = { message: "fix: x", author: { email: "a@example.com" } };
+          const pull = pulls.find((p) => path.startsWith(`pulls/${p.number}/`));
+          const count = pull.unsigned;
+          const commit = {
+            message: `fix: x\n\n${pull.trailer ?? ""}`,
+            author: { email: "a@example.com" },
+          };
           return Array.from({ length: count }, () => ({ author: null, parents: [{}], commit }));
         }
         const job = /^actions\/jobs\/(\d+)$/.exec(path)?.[1];

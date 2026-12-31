@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { requests, thanks } from "./autograph.js";
+import { mismatches, requests, thanks } from "./autograph.js";
 import { run } from "./bot.js";
 import { marker } from "./core.js";
 import { pullAt, settings, world } from "./fixtures/world.js";
@@ -29,6 +29,14 @@ it("asks for a missing sign-off once, with commands for that branch and a star",
   expect(text).toContain("git rebase --signoff FETCH_HEAD");
   expect(text).toContain(marker("star"));
   expect(await go()).toEqual([]);
+});
+
+it("tells a sign-off with another email from none at all (#399)", async () => {
+  const { text } = await start({ trailer: "Signed-off-by: Ann <ann@example.org>" });
+  expect(text).toContain("2 commits are signed off with a different email");
+  expect(text).not.toContain("no sign-off");
+  expect(text).not.toContain("ann@example.org");
+  expect(text).toContain("git config user.email");
 });
 
 it("says nothing about signed commits or a draft", async () => {
@@ -105,7 +113,7 @@ it.each(["x; rm -rf ~", "$(id)", "`id`", "--help", "@everyone", "a\nb"])(
 );
 
 it("closes every block it opens", () => {
-  for (const say of [...requests, ...thanks]) {
+  for (const say of [...requests, ...mismatches, ...thanks]) {
     const text = say({ login: "ann", number: 7 });
     expect(text.split("```").length % 2).toBe(1);
     expect(text).not.toContain("undefined");
