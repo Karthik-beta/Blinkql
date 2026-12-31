@@ -421,10 +421,14 @@ export async function stopEngine(): Promise<void> {
   setStatus({ state: "idle" });
   if (!running) return;
   try {
-    const { db, connection } = await running;
-    // A crashed worker would never answer, so don't wait for it to close the connection.
-    if (!hasCrashed) await connection.close();
-    await db.terminate();
+    const { db, connection, unlessCrashed } = await running;
+    try {
+      // A crashed worker would never answer, so don't wait for it to close the connection.
+      // One that dies during the wait fails the close the same way, instead of hanging the stop.
+      if (!hasCrashed) await unlessCrashed(connection.close());
+    } finally {
+      await db.terminate();
+    }
   } catch {
     // It never started, and boot() already cleaned up after itself.
   }
