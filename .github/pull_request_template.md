@@ -1,4 +1,4 @@
-> 🦆 Delete this line yourself once you've read your whole diff. The duck is watching.
+> 🦆 This duck is guarding your pull request. Look through your own diff, then delete this line to set it free.
 
 ## Summary
 
@@ -10,15 +10,15 @@ Closes #
 
 ## How I checked it
 
-<!-- What did you run or click, and what did you see? Your own words, two lines is plenty. -->
+<!-- What did you run or click, and what did you see? Your own words, two lines is plenty.
+Not sure about something? Say so here, and we'll look at it together. -->
 
 ## AI assistance
 
-<!-- AI tools are welcome; see "Using AI tools" in CONTRIBUTING.md. Tick the first or second box, and always the third. -->
+<!-- AI tools are welcome; see "Using AI tools" in CONTRIBUTING.md. Tick one. -->
 
 - [ ] None
 - [ ] Used: <!-- which tool, and for what, e.g. "drafted the tests", "explained the Arrow API" -->
-- [ ] I've read every line of this change, understand it, and checked that it works
 
 ## Type of change
 
@@ -30,6 +30,7 @@ Closes #
 
 ## Checklist
 
+- [ ] I've tried this change myself, and I can say what it does and why
 - [ ] Tests added or updated for behaviour changes (a fix without one says "No test:" and why)
 - [ ] No new `any` without a comment explaining why
 - [ ] Screenshots or a short recording for UI changes

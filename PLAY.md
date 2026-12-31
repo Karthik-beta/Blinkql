@@ -18,6 +18,14 @@ What you can expect here:
 - No question is too small. "I'm stuck" is a complete message.
 - A half-finished pull request is welcome. Open it as a draft and say where you got to.
 
+## The ducks
+
+A duck guards every new pull request. Look through your own diff, then delete its line to set it free. That and two lines on what you tried are all we ask before a person reviews your work.
+
+Then the visitors arrive. With each push, a different duck drops in with one question about the kind of change you made: Detective Mallard, Grandma Duck, or somebody stranger on certain days of the year. You never have to answer, and a duck can't fail your pull request. They only ask what a reviewer would wonder too.
+
+Know a duck we haven't met, or a question that once saved you? Add it to [`duck.js`](.github/bot/duck.js).
+
 ## The Museum
 
 [The Museum of Cursed Data](https://blinkql.karthik.nz/docs/museum/) collects the worst files we can make. An exhibit is two files in [`public/museum/`](public/museum), and the page finds them by itself:

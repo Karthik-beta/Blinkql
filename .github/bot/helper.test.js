@@ -30,6 +30,7 @@ describe("the comment on an outside pull request", () => {
     expect(body).toContain("Hello @sqlite-fan, and welcome!");
     expect(body).toContain("aims to reply by Thursday 10 December (UTC)");
     expect(body).toContain("so this message is automatic");
+    expect(body).toContain("🦆");
     expect(find(240).labels.nodes).toEqual([{ name: "feature" }, { name: "area: catalog" }]);
     expect(await again()).toEqual([]);
   });

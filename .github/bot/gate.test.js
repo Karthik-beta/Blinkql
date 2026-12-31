@@ -15,7 +15,6 @@ Closes #320
 
 - [ ] None
 - [x] Used: <!-- which tool --> a coding agent drafted the tests
-- [x] I've read every line of this change, understand it, and checked that it works
 
 ## How I checked it
 
@@ -58,7 +57,7 @@ it("has nothing to say about a complete description (#334)", () => {
 
 it("reports everything at once", () => {
   const set = { title: "fix: a thing", body: "" };
-  expect(check({ set, files: ["src/app/App.tsx"] })).toHaveLength(6);
+  expect(check({ set, files: ["src/app/App.tsx"] })).toHaveLength(5);
 });
 
 describe("checking your own work", () => {
@@ -83,6 +82,11 @@ describe("checking your own work", () => {
     ]);
   });
 
+  it("asks for no promise to have read every line", () => {
+    expect(readFileSync(".github/pull_request_template.md", "utf8")).not.toMatch(/every line/i);
+    expect(check({ set: { body: "" } }).join()).not.toMatch(/every line/i);
+  });
+
   it("puts the duck and the question in the template", () => {
     const template = readFileSync(".github/pull_request_template.md", "utf8");
     expect(template).toContain(config.gate.duck);
@@ -104,9 +108,6 @@ describe("the description", () => {
       expect.stringContaining("tick `None`"),
     ]);
     expect(withBody("- [ ] None", "- [x] None")).toEqual([]);
-    expect(withBody("- [x] I've", "- [ ] I've")).toEqual([
-      expect.stringContaining("I've read every line"),
-    ]);
   });
 });
 

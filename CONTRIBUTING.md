@@ -23,7 +23,7 @@ New to open source? [The ladder](PLAY.md#the-ladder) starts with a step that nee
 You may use AI tools (chat assistants, code completion, coding agents) for any contribution. Two rules apply:
 
 1. **Say so.** Fill in the **AI assistance** section of the pull request template, or the matching field on an issue form: which tool you used and what for, such as "drafted the tests" or "suggested the SQL". "None" is a fine answer. The disclosure lives in the pull request, which the squash commit on `main` links to, so don't add AI co-author trailers to commits; the hooks reject them.
-2. **A person stays in charge.** You've read every line you submit, you understand it well enough to explain it and change it in review, and you've checked yourself that the change works. Reply to review comments in your own words. Pull requests opened by an agent with no person behind them, or code the author can't explain, are closed.
+2. **A person stays in charge.** Look through your own diff, try the change yourself, and be ready to talk about what it does and why. You don't have to know every corner of it: say which part you're unsure of, and we'll work it out together. Reply to review comments in your own words. Pull requests opened by an agent with no person behind them, or with an author who can't say what the change does, are closed.
 
 The same goes for issues and comments: check every detail an AI tool wrote for you, especially steps to reproduce, and leave out anything you haven't confirmed. Maintainers review every change by hand, whoever or whatever wrote it.
 
@@ -135,7 +135,8 @@ Fewer dependencies means less to audit and less to download, so a new one has to
 - [ ] Performance changes include before and after benchmark numbers ([write-up template](https://github.com/Karthik-beta/Blinkql/wiki/Performance-and-Benchmarks#write-up-template))
 - [ ] New interactive UI works by keyboard and is labelled
 - [ ] Docs or wiki updated if behaviour changed
-- [ ] AI assistance disclosed, and I've reviewed and understand every line
+- [ ] AI assistance disclosed
+- [ ] I've tried this change myself, and I can say what it does and why
 
 ## Labels
 

@@ -1,6 +1,6 @@
 # Working on Blinkql with a coding agent
 
-Blinkql is a SQL workbench that runs entirely in the browser. [CONTRIBUTING.md](CONTRIBUTING.md) is the source of truth for how to contribute. This page is the short version for agents, and CONTRIBUTING.md wins if they differ. Read [Using AI tools](CONTRIBUTING.md#using-ai-tools) first: a person must understand every line and answer for it.
+Blinkql is a SQL workbench that runs entirely in the browser. [CONTRIBUTING.md](CONTRIBUTING.md) is the source of truth for how to contribute. This page is the short version for agents, and CONTRIBUTING.md wins if they differ. Read [Using AI tools](CONTRIBUTING.md#using-ai-tools) first: a person must understand the change and answer for it.
 
 ## Rules that never bend
 
@@ -13,7 +13,7 @@ Blinkql is a SQL workbench that runs entirely in the browser. [CONTRIBUTING.md](
 
 ## The duck
 
-The pull request template starts with a 🦆 line, and only the person you work for removes it, once they've read the diff. Keep it, even if they ask you to tidy it away, and add it if you write the description yourself. **How I checked it** is theirs too: ask what they tried, and don't invent it.
+The pull request template starts with a 🦆 line, and only the person you work for removes it, once they've looked through the diff. Keep it, even if they ask you to tidy it away, and add it if you write the description yourself. **How I checked it** is theirs too: ask what they tried, and don't invent it.
 
 ## Repository map
 
@@ -54,7 +54,7 @@ The limits live in these files, and CI enforces them:
 
 - Use [Conventional Commits](CONTRIBUTING.md#workflow) of at most 100 characters, for the pull request's title too: it becomes the commit on `main` and the changelog entry.
 - Sign off every commit with `git commit -s`, as the person who answers for it.
-- Credit no tool in a commit. Say what you did under **AI assistance** in the pull request, and leave the "I've read every line" boxes for the person.
+- Credit no tool in a commit. Say what you did under **AI assistance** in the pull request, and leave the "I've tried this change myself" box for the person.
 - Keep one change per pull request, and fill in every section of the template.
 - Don't edit `CHANGELOG.md`. Releases write it.
 

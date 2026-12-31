@@ -20,7 +20,7 @@ const signed = (text) =>
 const pullMain = `git pull --no-rebase https://github.com/${repo}.git main`;
 
 /** The one comment that is kept up to date. `state` says where the pull request stands. */
-export function status(login, { first, turn, due, checks, branch, duplicate, number }) {
+export function status(login, { first, turn, due, checks, branch, duplicate, number, visitor }) {
   const hello = first
     ? `Hello @${login}, and welcome! Thank you for your first pull request to ${project}.`
     : `Hello @${login}, thank you for this pull request.`;
@@ -66,8 +66,13 @@ export function status(login, { first, turn, due, checks, branch, duplicate, num
       `- **Two pull requests:** #${duplicate} is yours too, and looks like the same change. Which one should be reviewed? Please close the other.`,
     );
   }
-  const text = `${hello}\n\n${lines.join("\n")}\n\nI keep this comment up to date while the pull request is open.`;
-  return signed(text);
+  const text = [
+    hello,
+    lines.join("\n"),
+    ...(visitor ? [visitor] : []),
+    "I keep this comment up to date while the pull request is open.",
+  ];
+  return signed(text.join("\n\n"));
 }
 
 export const late = (login) =>

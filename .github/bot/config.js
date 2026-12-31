@@ -1,5 +1,7 @@
 // Everything that belongs to this repository. The other files here are the same in every repository
 // that uses the bot.
+import { cheer, visit } from "./duck.js";
+
 export const config = {
   repo: "Karthik-beta/Blinkql",
   project: "Blinkql",
@@ -86,6 +88,8 @@ export const config = {
   },
   /** Added to the thank-you for a first change. The rules are in PLAY.md. */
   wish: "Your first change also earns you **one wish**: a small secret in the command palette, with your name on it. [How to spend it](https://github.com/Karthik-beta/Blinkql/blob/main/PLAY.md#wishes). It never expires.",
+  /** Added to the bot's comment on an open pull request, until it's approved. */
+  visitor: visit,
   credits: {
     /** Every contributor so far. The site's build and the README's list come from it. */
     list: "src/site/contributors.json",
@@ -95,8 +99,10 @@ export const config = {
   gate: {
     /** Until this day the gate only warns. */
     failsFrom: "2026-12-31",
-    /** In the template. An outside author deletes it by hand, after reading their diff. */
-    duck: "🦆 Delete this line yourself once you've read your whole diff. The duck is watching.",
+    /** In the template. An outside author deletes it by hand, after looking through their diff. */
+    duck: "🦆 This duck is guarding your pull request. Look through your own diff, then delete this line to set it free.",
+    /** Said once a description is complete. */
+    cheer,
     skipLabel: "gate:skip",
     test: /\.tests?\.[jt]sx?$|\.spec\.ts$/,
     /** Files that change what people see. */
