@@ -1,0 +1,15 @@
+ran_at,login,statement
+2026-10-30 22:51:00,ada,SELECT * FROM ovens WHERE temperature > 200;
+2026-10-30 23:12:00,ginger,SELECT slogan FROM adverts ORDER BY cheese DESC;
+2026-10-30 23:58:00,olive,select * from cakes limit 10;;
+2026-10-31 00:19:00,clementine,SELECT sum(price) FROM invoices;
+2026-10-31 00:52:00,fennel,select count(*) from cakes;;
+2026-10-31 01:08:00,hazel,select flavour from cakes where tasted = false;;
+2026-10-31 01:13:00,ada,SELECT * FROM flour WHERE bags < 3;
+2026-10-31 01:22:00,olive,select how_do_i_exit from vim;;
+2026-10-31 01:44:00,clementine,SELECT * FROM invoices WHERE paid = false;
+2026-10-31 01:51:00,fennel,select * from backups;;
+2026-10-31 02:05:00,hazel,select * from cakes where flavour = 'lemon';;
+2026-10-31 02:17:00,shared,drop table cakes;;
+2026-10-31 02:19:00,clementine,SELECT * FROM cakes;
+2026-10-31 02:26:00,fennel,select 'who did this' as question;;

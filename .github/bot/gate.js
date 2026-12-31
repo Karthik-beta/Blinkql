@@ -97,11 +97,6 @@ export function problems(facts, now, settings = config) {
       "Under **AI assistance**, tick `None`, or tick `Used` and say which tool and what for.",
     );
   }
-  if (!ticked(ai, "I['’]ve read every line")) {
-    found.push(
-      "Under **AI assistance**, tick `I've read every line` once you have read the whole change.",
-    );
-  }
 
   if (type === "fix" && !files.some((path) => gate.test.test(path)) && !reason(body, "No test")) {
     found.push(
@@ -116,6 +111,19 @@ export function problems(facts, now, settings = config) {
     found.push(
       "Fill in **Benchmark results** with numbers from before and after, or write `No benchmark:` and why.",
     );
+  }
+  if (isOutside(author, settings)) {
+    if (body.includes(gate.duck)) {
+      found.push(
+        "The 🦆 is still on guard. Look through your diff the way a reviewer would, then delete the duck's line to set it free.",
+      );
+    }
+    const tried = section(body, "how i checked it").trim();
+    if (files.some((path) => !path.endsWith(".md")) && tried.length < 20) {
+      found.push(
+        'Under **How I checked it**, say what you ran or clicked, and what you saw. Two lines in your own words is plenty, and "not sure about this part" is a fine thing to add.',
+      );
+    }
   }
   const seen = files.some((path) => gate.look.test(path) && !gate.test.test(path));
   const picture = /!\[|<img|<video|https:\/\/\S+/.test(section(body, "screenshots"));
@@ -147,8 +155,8 @@ export function problems(facts, now, settings = config) {
 }
 
 /** What the run's summary says. */
-export function summary(found, fails) {
-  if (found.length === 0) return "The description has everything a reviewer needs.\n";
+export function summary(found, fails, cheer = "") {
+  if (found.length === 0) return `The description has everything a reviewer needs. ${cheer}\n`;
   const intro = fails
     ? "Before a review, this pull request needs:"
     : "These would help a reviewer. For now they're only suggestions:";
@@ -162,7 +170,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const now = Date.now();
   const found = problems(toFacts(await github.graphql(QUERY, { number: Number(PR_NUMBER) })), now);
   const fails = now >= Date.parse(config.gate.failsFrom);
-  appendFileSync(GITHUB_STEP_SUMMARY, summary(found, fails));
+  appendFileSync(GITHUB_STEP_SUMMARY, summary(found, fails, config.gate.cheer(PR_NUMBER)));
   for (const line of found) {
     process.stdout.write(`::${fails ? "error" : "warning"} title=Description::${line}\n`);
   }

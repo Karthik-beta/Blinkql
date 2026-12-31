@@ -144,9 +144,14 @@ export function docsTests(colorScheme: "light" | "dark") {
         await pages.getByRole("link", { name: "Keyboard shortcuts" }).click();
         await expect(page).toHaveURL("/docs/keyboard-shortcuts/");
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keyboard shortcuts");
-        // Nothing runs wider than the screen.
-        const width = await page.evaluate(() => document.documentElement.scrollWidth);
-        expect(width).toBeLessThanOrEqual(375);
+      });
+
+      test("fits every page to the screen", async ({ page }) => {
+        for (const { path } of everyPage) {
+          await page.goto(path);
+          const width = await page.evaluate(() => document.documentElement.scrollWidth);
+          expect(width, path).toBeLessThanOrEqual(375);
+        }
       });
     });
   });

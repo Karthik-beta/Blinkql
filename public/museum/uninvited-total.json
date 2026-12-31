@@ -1,0 +1,12 @@
+{
+  "title": "Grand Total, Uninvited",
+  "artist": "Karthik-beta",
+  "curse": "Two totals sit among the cakes, dressed as cakes. Add up the column and the stall sold 365. The grand total is wrong as well, because somebody remembered the brownies later.",
+  "moral": "Never trust a total that lives next door to the things it counts.",
+  "cure": [
+    "SELECT sum(cakes_sold) AS cakes_sold",
+    "FROM read_csv('https://blinkql.karthik.nz/museum/uninvited-total.csv')",
+    "WHERE stall NOT ILIKE '%total%';"
+  ],
+  "answer": [["160"]]
+}

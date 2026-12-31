@@ -4,6 +4,9 @@ Thanks for your interest in Blinkql. Contributions of every size are welcome, an
 
 ## Ways to contribute
 
+New to open source? [The ladder](PLAY.md#the-ladder) starts with a step that needs no code, and the [house rules](PLAY.md) hold the games, the wishes and the duck.
+
+- **Donate a cursed file** to the [Museum of Cursed Data](https://blinkql.karthik.nz/docs/museum/), with a [form](https://github.com/Karthik-beta/Blinkql/issues/new?template=cursed_data.yml).
 - **Report bugs.** Open an [issue](https://github.com/Karthik-beta/Blinkql/issues/new/choose) with steps to reproduce, your browser and, if you can, a small synthetic sample file.
 - **Suggest features and use cases.** Start a thread in [Discussions](https://github.com/Karthik-beta/Blinkql/discussions).
 - **Run the benchmarks on your hardware.** See [bench/README.md](bench/README.md) and [Performance & Benchmarks](https://github.com/Karthik-beta/Blinkql/wiki/Performance-and-Benchmarks), and share your results.
@@ -20,7 +23,7 @@ Thanks for your interest in Blinkql. Contributions of every size are welcome, an
 You may use AI tools (chat assistants, code completion, coding agents) for any contribution. Two rules apply:
 
 1. **Say so.** Fill in the **AI assistance** section of the pull request template, or the matching field on an issue form: which tool you used and what for, such as "drafted the tests" or "suggested the SQL". "None" is a fine answer. The disclosure lives in the pull request, which the squash commit on `main` links to, so don't add AI co-author trailers to commits; the hooks reject them.
-2. **A person stays in charge.** You've read every line you submit, you understand it well enough to explain it and change it in review, and you've checked yourself that the change works. Reply to review comments in your own words. Pull requests opened by an agent with no person behind them, or code the author can't explain, are closed.
+2. **A person stays in charge.** Look through your own diff, try the change yourself, and be ready to talk about what it does and why. You don't have to know every corner of it: say which part you're unsure of, and we'll work it out together. Reply to review comments in your own words. Pull requests opened by an agent with no person behind them, or with an author who can't say what the change does, are closed.
 
 The same goes for issues and comments: check every detail an AI tool wrote for you, especially steps to reproduce, and leave out anything you haven't confirmed. Maintainers review every change by hand, whoever or whatever wrote it.
 
@@ -107,12 +110,12 @@ A full `pnpm test:coverage` run at `b2ae48f` measured this baseline on Linux wit
 2. **Fork and branch from `main`**, for example `feat/csv-dialect-override`, `fix/grid-scroll-jump`, `perf/arrow-lazy-cells` or `docs/use-case-logs`.
 3. **Commit with [Conventional Commits](https://www.conventionalcommits.org/)**, for example `feat(editor): add schema-aware autocomplete`. The git hooks (Lefthook) reject other commit messages, and messages that credit an AI tool (such as a `Co-authored-by: Claude …` trailer, because AI use is disclosed in the pull request instead; see [Using AI tools](#using-ai-tools)), and run `biome check` on staged files. CI checks every commit in a pull request for AI attribution too.
 4. **Sign off every commit** with `git commit -s`. This adds a `Signed-off-by: Your Name <email>` line certifying the [Developer Certificate of Origin](https://developercertificate.org): that you wrote the change or otherwise have the right to submit it under the project's licence. The git hooks and CI check for it. Forgot? Run `git rebase --signoff origin/main`, then `git push --force-with-lease`.
-5. **Open a pull request** and fill in the template. The Gate check lists anything a reviewer would miss. The maintainer aims to reply within 48 hours. Pull requests are squash-merged, so the PR title must be a Conventional Commit too; CI checks it.
+5. **Open a pull request** and fill in the template. The Gate check lists anything a reviewer would miss. From outside the team it also wants two things only you can do: delete the 🦆 line once you've read your own diff, and say how you checked your change. The maintainer aims to reply within 48 hours. Pull requests are squash-merged, so the PR title must be a Conventional Commit too; CI checks it.
 6. **CI must pass**: typecheck, Biome, unit tests and coverage, build, end-to-end tests in all three browsers, and the performance budgets (bundle size, Lighthouse and the benchmark smoke test). A pull request that touches only files that can't affect the app, such as this one or the README, skips everything but the title, commit, licence and Biome checks; [`scripts/change-scope.ts`](scripts/change-scope.ts) lists those files. When CI fails, its Summary page says what failed, how to reproduce it and how to fix it, and its `report` artifact holds the same as JSON. `main` is protected, so every change lands through a pull request.
 
 Releases are automated. [release-please](https://github.com/googleapis/release-please) reads the commit messages on `main` and keeps a release PR open with the next version and its `CHANGELOG.md` entry: `feat` raises the minor version, and `fix` and `perf` raise the patch version. So pick the commit type that describes the change for users, and don't edit `CHANGELOG.md` by hand.
 
-The maintainer can comment `/thanks` with a message on an outside contributor's pull request to add it to the bot's thank-you. The thank-you for a first change also asks for a star, unless they've given one.
+The maintainer can comment `/thanks` with a message on an outside contributor's pull request to add it to the bot's thank-you. The thank-you for a first change also asks for a star, once, unless they've given one. If the star arrives later, the bot rewrites the message to celebrate. The scenes are in [`star.js`](.github/bot/star.js).
 
 Changes that are hard to reverse, such as a new core dependency or a change to how data flows or is stored, need an [Architecture Decision Record](https://github.com/Karthik-beta/Blinkql/wiki/Architecture-Decision-Records). Start with a discussion, then add the ADR in your pull request.
 
@@ -132,7 +135,8 @@ Fewer dependencies means less to audit and less to download, so a new one has to
 - [ ] Performance changes include before and after benchmark numbers ([write-up template](https://github.com/Karthik-beta/Blinkql/wiki/Performance-and-Benchmarks#write-up-template))
 - [ ] New interactive UI works by keyboard and is labelled
 - [ ] Docs or wiki updated if behaviour changed
-- [ ] AI assistance disclosed, and I've reviewed and understand every line
+- [ ] AI assistance disclosed
+- [ ] I've tried this change myself, and I can say what it does and why
 
 ## Labels
 
@@ -143,6 +147,7 @@ Fewer dependencies means less to audit and less to download, so a new one has to
 | `perf` | Performance work; benchmark results expected |
 | `template` | Analysis templates for the use-case packs |
 | `dataset` | Sample or benchmark datasets |
+| `museum` | Exhibits for the Museum of Cursed Data |
 | `a11y` | Accessibility |
 | `docs` | Documentation and wiki |
 | `discussion` | Needs design discussion before implementation |

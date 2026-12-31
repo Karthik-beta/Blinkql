@@ -1,0 +1,78 @@
+name: Donate a cursed file
+description: Give your worst CSV or spreadsheet to the Museum of Cursed Data. No code or Git needed.
+title: "museum: "
+labels: ["museum", "dataset", "needs triage"]
+projects: ["Karthik-beta/2"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Welcome to the donations desk of the [Museum of Cursed Data](https://blinkql.karthik.nz/docs/museum/).
+
+        > **Made-up data only.** If a real file inspired you, rebuild its horrors with invented names and numbers.
+  - type: input
+    id: exhibit
+    attributes:
+      label: Name of the exhibit
+      placeholder: Grand Total, Uninvited
+    validations:
+      required: true
+  - type: textarea
+    id: curse
+    attributes:
+      label: What is its curse?
+      description: What's wrong with it, and what happens to people who trust it?
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: The file
+      description: Drag it in here, or paste its first lines. Smaller is funnier.
+    validations:
+      required: true
+  - type: dropdown
+    id: survived
+    attributes:
+      label: Did Blinkql survive it?
+      description: Drop it on https://blinkql.karthik.nz/app/ and see.
+      options:
+        - Yes, it opened and the values are right
+        - It opened, but something is wrong
+        - It showed an error
+        - It crashed (you may be owed a poem)
+        - I haven't tried
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What happened?
+      description: If it didn't survive, say what you saw, in which browser.
+  - type: dropdown
+    id: hang
+    attributes:
+      label: Who hangs it?
+      options:
+        - Please hang it for me, with my name on the plaque
+        - I'd like to try, as my first pull request
+        - I know the way
+    validations:
+      required: true
+  - type: textarea
+    id: ai-assistance
+    attributes:
+      label: AI assistance
+      description: AI tools are welcome. If you used one to make or describe this, say which and for what. Otherwise write "None".
+      placeholder: None
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: All the data is made up.
+          required: true
+        - label: I made this file, and Blinkql may share it under the MIT licence.
+          required: true

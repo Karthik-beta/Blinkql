@@ -219,6 +219,7 @@
   font-size: 0.875rem;
   line-height: 1.3125rem;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   tab-size: 2;
 }
 .docs-prose pre code {

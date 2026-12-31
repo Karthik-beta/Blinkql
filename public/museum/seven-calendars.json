@@ -1,0 +1,22 @@
+{
+  "title": "The Seven Calendars",
+  "artist": "Karthik-beta",
+  "curse": "Seven parties, seven ways to write a date. Every row was typed by somebody who was certain that theirs was the normal way.",
+  "moral": "Try each format in turn, and keep the first one that fits.",
+  "cure": [
+    "SELECT party, CAST(try_strptime(held_on, [",
+    "    '%Y-%m-%d', '%d/%m/%Y', '%B %d, %Y', '%Y%m%d', '%d.%m.%Y', '%d-%b-%Y', '%Y/%m/%d'",
+    "  ]) AS DATE) AS held_on",
+    "FROM read_csv('https://blinkql.karthik.nz/museum/seven-calendars.csv', all_varchar = true)",
+    "ORDER BY held_on;"
+  ],
+  "answer": [
+    ["New Year", "2026-01-01"],
+    ["Pancake Day", "2026-02-17"],
+    ["Pi Day", "2026-03-14"],
+    ["Picnic", "2026-05-09"],
+    ["Midsummer", "2026-06-21"],
+    ["Halloween", "2026-10-31"],
+    ["Office party", "2026-12-18"]
+  ]
+}

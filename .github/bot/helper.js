@@ -115,6 +115,7 @@ function onPull(pull, facts, now, config) {
     const body = say.status(author.login, {
       ...{ first: pull.newcomer && !earlier, turn, due: pull.created + 48 * HOUR, number },
       ...{ checks: checksOf(pull, config), branch, duplicate: duplicateOf(pull, facts.open) },
+      visitor: turn === "approved" ? undefined : config.visitor?.(pull),
     });
     if (!status) plan.push(post(number, "status", body));
     else if (status.body.trim() !== (marker("status") + body).trim()) {

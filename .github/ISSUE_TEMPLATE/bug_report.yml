@@ -86,6 +86,12 @@ body:
       label: Console output
       description: Anything relevant from the browser DevTools console.
       render: text
+  - type: input
+    id: wanted
+    attributes:
+      label: Wanted poster
+      description: Optional. Give the culprit an alias, and say where it was last seen.
+      placeholder: "WANTED: the Phantom Scrollbar. Last seen in Firefox, heading right."
   - type: textarea
     id: ai-assistance
     attributes:

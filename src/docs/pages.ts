@@ -2,7 +2,7 @@
 // page's meta description and lede). Each page's body is docs/<slug>/index.html, an HTML fragment
 // that the build wraps into a full page (./vite-plugin.ts).
 
-export type DocsSection = "Guides" | "Reference";
+export type DocsSection = "Guides" | "Reference" | "Play";
 
 export interface DocsPage {
   slug: string;
@@ -11,7 +11,7 @@ export interface DocsPage {
   section: DocsSection;
 }
 
-export const docsSections: readonly DocsSection[] = ["Guides", "Reference"];
+export const docsSections: readonly DocsSection[] = ["Guides", "Reference", "Play"];
 
 /** The docs home at /docs/ (docs/index.html), which lists every page below. */
 export const docsHome = {
@@ -95,6 +95,20 @@ export const docsPages: readonly DocsPage[] = [
     title: "Trust",
     description:
       "What Blinkql claims about privacy, security and quality, the evidence for each claim and how to check it yourself.",
+  },
+  {
+    section: "Play",
+    slug: "museum",
+    title: "The Museum of Cursed Data",
+    description:
+      "The worst files we could make, each with a plaque and the query that lifts its curse. Bring your own.",
+  },
+  {
+    section: "Play",
+    slug: "mystery",
+    title: "Who dropped the cakes?",
+    description:
+      "A small murder mystery with no murder: a table is gone, three files hold the evidence, and SQL finds the culprit.",
   },
 ];
 

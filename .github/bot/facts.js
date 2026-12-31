@@ -174,7 +174,7 @@ export async function readFacts(github, config) {
     }
   }
 
-  if (config.starAsk) facts.stargazers = await stargazers(github);
+  if (config.askForStar) facts.stargazers = await stargazers(github);
 
   // Alerts go to one issue of the bot's own.
   const own = await github.rest(

@@ -1,0 +1,14 @@
+{
+  "title": "Six Kinds of Nothing",
+  "artist": "Karthik-beta",
+  "curse": "Six guests left no number, and each left a different kind of nothing. Eve's 0 is the only honest one, because Eve really did eat no biscuits.",
+  "moral": "Zero is a number. Nothing isn't. Average them together and somebody gets blamed for biscuits.",
+  "cure": [
+    "SELECT count(biscuits) AS guests_who_answered, avg(biscuits) AS average_biscuits",
+    "FROM (",
+    "  SELECT TRY_CAST(biscuits_eaten AS INTEGER) AS biscuits",
+    "  FROM read_csv('https://blinkql.karthik.nz/museum/many-nothings.csv')",
+    ");"
+  ],
+  "answer": [["3", "4"]]
+}
