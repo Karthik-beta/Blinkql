@@ -353,6 +353,23 @@ describe("engine", () => {
     expect(duckdb.connection.query.mock.lastCall?.[0]).toMatch(/^COPY \(/);
   });
 
+  it("finishes restarting when the worker dies while the connection is closing", async () => {
+    await query("SELECT 1");
+    duckdb.connection.close.mockClear();
+    duckdb.db.terminate.mockClear();
+    // The dead worker never answers, so this close never settles on its own.
+    duckdb.connection.close.mockReturnValueOnce(new Promise(() => {}));
+
+    const restarting = restartEngine();
+    await vi.waitFor(() => expect(duckdb.connection.close).toHaveBeenCalledTimes(1));
+    workers[0]?.crash("worker died during close");
+    await restarting;
+
+    expect(duckdb.db.terminate).toHaveBeenCalledTimes(1);
+    expect(workers).toHaveLength(2);
+    expect(getEngineStatus()).toMatchObject({ state: "ready" });
+  });
+
   it("doesn't wait for a crashed worker to close the connection", async () => {
     await query("SELECT 1");
     workers[0]?.crash("worker died");
