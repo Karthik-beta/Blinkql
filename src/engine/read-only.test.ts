@@ -14,6 +14,10 @@ describe("isSingleRead", () => {
     "DESCRIBE t",
     "SUMMARIZE t",
     "VALUES (1), (2)",
+    "SELECT E'it\\'s'",
+    "SELECT e'a\\\\b'",
+    "SELECT E'a'\n'b'",
+    "SELECT E'a' -- c\n'b'",
   ])("counts %j as a single read", (sql) => {
     expect(isSingleRead(sql)).toBe(true);
   });
@@ -26,6 +30,10 @@ describe("isSingleRead", () => {
     "SELECT 1; SELECT 2",
     "WITH x AS (SELECT 1) INSERT INTO t SELECT * FROM x",
     "COPY t TO 'out.csv'",
+    "SELECT E'\\''; DELETE FROM t; --'",
+    "SELECT E'a'\n'\\''; DELETE FROM t; --'",
+    "SELECT E'a' -- c\n'\\''; DELETE FROM t",
+    "SELECT name'x'; DELETE FROM t",
     "",
   ])("doesn't count %j", (sql) => {
     expect(isSingleRead(sql)).toBe(false);
