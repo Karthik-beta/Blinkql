@@ -14,7 +14,9 @@ async function start(change, state = {}) {
   const go = async () => {
     const count = here.writes.length;
     await run({ mode: "live", github: here.github, now, settings });
-    return here.writes.slice(count).filter(({ body }) => body.body?.includes(marker("sign-off")));
+    return here.writes
+      .slice(count)
+      .filter(({ body }) => /^<!-- contributor-bot:sign/.test(body.body));
   };
   const first = await go();
   return { ...here, stars, go, first, text: first[0]?.body.body };
@@ -48,18 +50,23 @@ it("doesn't wait for GitHub to work out conflicts", async () => {
   expect((await start({ mergeable: "UNKNOWN" })).first).toHaveLength(1);
 });
 
-it("says thank you in the same comment once they're signed, and keeps the star", async () => {
+it("says thank you in a new comment once they're signed, and asks again if it must", async () => {
   const { find, go } = await start();
   find(240).unsigned = 0;
-  const [edit, ...more] = await go();
+  const [thankYou, ...more] = await go();
   expect(more).toEqual([]);
-  expect(edit.method).toBe("PATCH");
-  expect(edit.body.body).toContain("Every commit is signed");
-  expect(edit.body.body).not.toContain("git rebase");
-  expect(edit.body.body).toContain(marker("star"));
+  expect(thankYou.method).toBe("POST");
+  expect(thankYou.body.body).toContain("Every commit is signed");
   expect(await go()).toEqual([]);
+
   find(240).unsigned = 1;
-  expect((await go())[0].body.body).toContain("one commit has no sign-off");
+  const [again] = await go();
+  expect(again.method).toBe("POST");
+  expect(again.body.body).toContain("one commit has no sign-off");
+  expect(again.body.body).not.toContain(marker("star"));
+  expect(await go()).toEqual([]);
+  find(240).unsigned = 0;
+  expect((await go())[0].body.body).toContain("Every commit is signed");
 });
 
 it("celebrates a star whenever it comes, once, even after the merge", async () => {
@@ -67,7 +74,10 @@ it("celebrates a star whenever it comes, once, even after the merge", async () =
   Object.assign(find(240), { unsigned: 0, mergedAt: time, closedAt: time });
   await go();
   stars.push("someone-else", "sqlite-fan");
-  const [edit] = await go();
+  const [edit, ...more] = await go();
+  expect(more).toEqual([]);
+  expect(edit.method).toBe("PATCH");
+  expect(edit.body.body).toContain("git rebase --signoff");
   expect(edit.body.body).toContain(marker("starred"));
   expect(edit.body.body).not.toContain(marker("star"));
   expect(await go()).toEqual([]);

@@ -1,5 +1,6 @@
 // Asks for a missing sign-off (scripts/sign-off.ts) in a comment of its own, because an edit to the
-// status comment notifies nobody. Once every commit is signed, the same comment says thank you.
+// status comment notifies nobody. Once every commit is signed, another says thank you. If unsigned
+// commits arrive after that, it asks again.
 //
 // Add a request or a thank-you anywhere below. Each comes before the plain explanation, so it may
 // leave out how, but never make fun of the author or repeat a pull request's own text.
@@ -86,7 +87,7 @@ export const thanks = [
 /** A branch name is the author's own text, so only a plain one is repeated. */
 const branchName = (branch) => (/^\w[\w./-]{0,99}$/.test(branch) ? branch : "your-branch");
 
-function request({ login, number, branch, unsigned, otherEmail }) {
+function request({ login, number, branch, unsigned, otherEmail, round }) {
   const [what, has, is] =
     unsigned === 1 ? ["one commit", "has", "is"] : [`${unsigned} commits`, "have", "are"];
   const problem = otherEmail
@@ -94,7 +95,10 @@ function request({ login, number, branch, unsigned, otherEmail }) {
     : `${what} ${has} no sign-off.`;
   return [
     `@${login}, there's something here that only you can fix: ${problem}`,
-    pick(otherEmail ? mismatches : requests, `request:${login}:${number}`)({ login, number }),
+    pick(
+      otherEmail ? mismatches : requests,
+      `request:${login}:${number}:${round}`,
+    )({ login, number }),
     "**What it is:** a `Signed-off-by` line in each commit, with the same email as the commit. It says that you wrote the change, or have the right to submit it ([the full text](https://developercertificate.org) is short). Nobody can sign for you, and it can't be merged without it.",
     "**How to add it:** in the clone you pushed from, run these. They also bring your branch up to date.",
     code(
@@ -110,48 +114,47 @@ function request({ login, number, branch, unsigned, otherEmail }) {
   ].join("\n\n");
 }
 
+/** How many times the bot has sent this kind of message here. */
+function rounds(comments, kind) {
+  let count = 0;
+  while (sent(comments, `${kind}:${count + 1}`)) count++;
+  return count;
+}
+
 export function autographPlan(facts, config) {
   const plan = [];
   const asking = new Set();
   for (const pull of [...facts.open, ...facts.closed]) {
-    const { number, author, unsigned = 0 } = pull;
+    const { number, author, comments, unsigned } = pull;
     const { login } = author;
-    const isOpen = facts.open.includes(pull);
     if (!isOutside(author, config) || pull.unread) continue;
-    if (pull.created < Date.parse(config.start) || !(isOpen || pull.merged)) continue;
-
-    const before = sent(pull.comments, "sign-off");
-    const signed = unsigned === 0;
-    if (!before && (signed || pull.draft)) continue;
-    // Without the list, an edit could lose the ask for a star or its answer.
-    if (before && facts.stargazers === null) continue;
+    if (pull.created < Date.parse(config.start)) continue;
     const place = facts.stargazers?.indexOf(login) ?? -1;
-    const waiting = before?.body.includes(marker("star"));
-    const same = before?.body.includes(marker("signed")) === signed;
-    if (before && same && !(waiting && place >= 0)) continue;
-
     const change = { login, number, stars: facts.stargazers?.length };
-    let star;
-    if (before?.body.includes(marker("starred")) || (waiting && place >= 0)) {
-      star = marker("starred") + celebrate({ ...change, stars: place + 1 || change.stars });
-    } else if (
-      waiting ||
-      (!before &&
-        facts.stargazers &&
-        place < 0 &&
-        !asking.has(login) &&
-        !askedForStar(facts, login))
-    ) {
-      asking.add(login);
-      star = marker("star") + nudge(change);
+
+    // The message that asked for a star is the one that celebrates it, even after the merge.
+    const ask = sent(comments, "sign-off:1");
+    const [before, asked] = ask?.body.split(marker("star")) ?? [];
+    if (asked && place >= 0) {
+      const star = marker("starred") + celebrate({ ...change, stars: place + 1 });
+      plan.push({ type: "edit", number, id: ask.id, body: before + fromBot(star) });
     }
-    const text = signed
-      ? `${marker("signed")}${pick(thanks, `signed:${login}:${number}`)({ login })}\n\nEvery commit is signed. Thank you, @${login}.`
-      : request({ ...pull, login });
-    const body = fromBot([text, ...(star ? ["---", star] : [])].join("\n\n"));
-    if (before) {
-      plan.push({ type: "edit", number, id: before.id, body: marker("sign-off") + body });
-    } else plan.push(post(number, "sign-off", body));
+
+    if (!facts.open.includes(pull)) continue;
+    const requested = rounds(comments, "sign-off");
+    const thanked = rounds(comments, "signed");
+    if (unsigned === 0 && requested > thanked) {
+      const thankYou = pick(thanks, `signed:${login}:${number}:${requested}`)({ login });
+      const text = `${thankYou}\n\nEvery commit is signed. Thank you, @${login}.`;
+      plan.push(post(number, `signed:${thanked + 1}`, fromBot(text)));
+    } else if (unsigned > 0 && requested === thanked && !pull.draft) {
+      const parts = [request({ ...pull, login, round: requested + 1 })];
+      if (facts.stargazers && place < 0 && !asking.has(login) && !askedForStar(facts, login)) {
+        asking.add(login);
+        parts.push("---", marker("star") + nudge(change));
+      }
+      plan.push(post(number, `sign-off:${requested + 1}`, fromBot(parts.join("\n\n"))));
+    }
   }
   return plan;
 }
