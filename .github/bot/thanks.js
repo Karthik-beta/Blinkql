@@ -3,6 +3,7 @@
 import { claims, holderAt, isOutside, isRelease, isTeam, landing, marker, sent } from "./core.js";
 import { labelsFor, post } from "./helper.js";
 import * as say from "./messages.js";
+import { ask, celebrate } from "./star.js";
 
 const MINUTE = 60_000;
 
@@ -47,23 +48,32 @@ export function thanksPlan(facts, now, config, credited = []) {
     const before = sent(pull.comments, "thanks");
     const personal = personalLine(pull, config);
     // A line written after the merge is added to the message that's there.
-    if (before && !(personal && !before.body.includes(say.personalNote(personal)))) continue;
+    const added = personal && !before?.body.includes(say.personalNote(personal));
+    const { login } = pull.author;
+    const place = facts.stargazers?.indexOf(login) ?? -1;
+    const asked = before?.body.includes(marker("star"));
+    if (before && !added && !(asked && place >= 0)) continue;
+    // Without the list, an edit could lose the ask or its answer. The next run tries again.
+    if (before && facts.stargazers === null) continue;
     const shipped = facts.releases.findLast(({ cut }) => cut >= landing.at);
     // The release pull request appears a moment after the merge, so give it time.
     if (!release && !shipped && now - landing.at < 30 * MINUTE) continue;
-    const { login } = pull.author;
-    // Once it's been asked, an edit keeps it, and nothing else brings it back.
-    const ask = config.starAsk?.(login);
-    const star = before
-      ? before.body.includes(ask)
-      : firsts[login] === pull.number && facts.stargazers?.includes(login) === false;
+    // The ask is made once, turns into thanks when the star arrives, and never comes back.
+    const change = { login, number: pull.number, title: pull.title };
+    const wanted = facts.stargazers && (before ? asked : firsts[login] === pull.number);
+    let star;
+    if (place >= 0 && (asked || before?.body.includes(marker("starred")))) {
+      star = marker("starred") + celebrate({ ...change, stars: place + 1 });
+    } else if (wanted && place < 0) {
+      star = marker("star") + ask({ ...change, stars: facts.stargazers.length });
+    }
     const wish = before ? before.body.includes(config.wish) : firsts[login] === pull.number;
     const body = say.thanks(login, {
       ...{ title: pull.title, via: landing.via, credited: landing.credited, release, shipped },
       idea: nextIssue(pull, facts, now, config),
       personal,
       wish: wish ? config.wish : undefined,
-      star: star ? ask : undefined,
+      star,
     });
     plan.push(
       before

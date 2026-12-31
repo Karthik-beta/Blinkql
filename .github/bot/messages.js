@@ -154,6 +154,7 @@ export function thanks(
   const benefit =
     lookUp(benefits, /^\w+/.exec(title)?.[0]) ?? "so it's easier to keep in good shape";
   const lines = [`Thank you, @${login}! ${quote(title)} is now part of ${project}, ${benefit}.`];
+  if (star) lines.push(star);
   if (via) {
     const author = credited ? ", with you as the author of your commits" : "";
     lines.push(`It reached \`main\` through #${via}${author}, which is why this one is closed.`);
@@ -167,7 +168,6 @@ export function thanks(
     );
   }
   if (wish) lines.push(wish);
-  if (star) lines.push(star);
   return signed(lines.join("\n\n"));
 }
 

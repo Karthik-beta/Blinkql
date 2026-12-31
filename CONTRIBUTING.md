@@ -115,7 +115,7 @@ A full `pnpm test:coverage` run at `b2ae48f` measured this baseline on Linux wit
 
 Releases are automated. [release-please](https://github.com/googleapis/release-please) reads the commit messages on `main` and keeps a release PR open with the next version and its `CHANGELOG.md` entry: `feat` raises the minor version, and `fix` and `perf` raise the patch version. So pick the commit type that describes the change for users, and don't edit `CHANGELOG.md` by hand.
 
-The maintainer can comment `/thanks` with a message on an outside contributor's pull request to add it to the bot's thank-you. The thank-you for a first change also asks for a star, unless they've given one.
+The maintainer can comment `/thanks` with a message on an outside contributor's pull request to add it to the bot's thank-you. The thank-you for a first change also asks for a star, once, unless they've given one. If the star arrives later, the bot rewrites the message to celebrate. The scenes are in [`star.js`](.github/bot/star.js).
 
 Changes that are hard to reverse, such as a new core dependency or a change to how data flows or is stored, need an [Architecture Decision Record](https://github.com/Karthik-beta/Blinkql/wiki/Architecture-Decision-Records). Start with a discussion, then add the ADR in your pull request.
 

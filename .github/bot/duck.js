@@ -180,7 +180,7 @@ export const cheers = [
 ];
 
 /** One of `list`, always the same one for the same `seed`. */
-function pick(list, seed) {
+export function pick(list, seed) {
   let hash = 2166136261;
   for (const char of seed) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
   // The low bits of this hash barely mix.

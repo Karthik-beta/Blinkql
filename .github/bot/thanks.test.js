@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { run } from "./bot.js";
-import { config } from "./config.js";
+import { marker } from "./core.js";
 import { fillReadme } from "./credits.js";
 import { issue, pullAt, says, settings, world } from "./fixtures/world.js";
 import { contributors } from "./thanks.js";
@@ -111,7 +111,7 @@ describe("a thank-you", () => {
       const others = Array.from({ length: 100 }, (_, n) => `fan-${n}`);
       const { body } = await thanked({ stars: [...others, "repeat-author"] });
       expect(body).toContain("now part of");
-      expect(body).not.toContain("No pressure");
+      expect(body).not.toContain(marker("star"));
     });
 
     it("isn't asked again for a later change", async () => {
@@ -119,15 +119,54 @@ describe("a thank-you", () => {
       pulls.push({ ...pullAt(334, time), number: 336 });
       const { said } = await at(time, { pulls });
       expect(said(336)[0]).toContain("now part of");
-      expect(said(336)[0]).not.toContain("No pressure");
+      expect(said(336)[0]).not.toContain(marker("star"));
     });
 
-    it("comes in many versions, and each person always gets the same one", () => {
-      const logins = Array.from({ length: 200 }, (_, n) => `contributor-${n}`);
-      const asks = logins.map((login) => config.starAsk(login));
-      expect(new Set(asks.map((ask, n) => ask.replaceAll(logins[n], ""))).size).toBe(12);
-      expect(logins.map((login) => config.starAsk(login))).toEqual(asks);
-      for (const ask of asks) expect(ask).toContain("](https://github.com/Karthik-beta/Blinkql)");
+    it("comes straight after the good news, before the details", async () => {
+      const { body } = await thanked();
+      const [, second] = body.split("\n\n");
+      expect(second).toContain(marker("star"));
+      expect(body.indexOf(marker("star"))).toBeLessThan(body.indexOf("It will ship"));
+    });
+
+    it("turns into a celebration once the star arrives, and only once", async () => {
+      const stars = ["someone-else"];
+      const { said, again } = await thanked({ stars });
+      stars.push("repeat-author");
+      expect((await again()).map(({ method }) => method)).toEqual(["PATCH"]);
+      expect(said(334)).toHaveLength(1);
+      expect(said(334)[0]).not.toContain(marker("star"));
+      expect(said(334)[0]).toContain(marker("starred"));
+      expect(await again()).toEqual([]);
+      // Taking it back is nobody's business.
+      stars.pop();
+      expect(await again()).toEqual([]);
+    });
+
+    it("waits with an edit until the list can be read again", async () => {
+      const { find, github, again } = await thanked();
+      const { rest } = github;
+      github.rest = async (method, path, body) => {
+        if (path.startsWith("stargazers")) throw new Error("403");
+        return rest(method, path, body);
+      };
+      find(334).comments.push(says("owner", "/thanks Nice.", time));
+      expect(await again()).toEqual([]);
+      github.rest = rest;
+      expect(await again()).toHaveLength(1);
+    });
+
+    it("isn't asked for when the list can't be read", async () => {
+      const pulls = [releasePull(time), pullAt(334, time)];
+      const here = world({ pulls, now: Date.parse(time) });
+      const { rest } = here.github;
+      here.github.rest = async (method, path, body) => {
+        if (path.startsWith("stargazers")) throw new Error("403");
+        return rest(method, path, body);
+      };
+      await run({ mode: "live", github: here.github, now: Date.parse(time), settings });
+      expect(here.find(334).comments.at(-1).body).toContain("now part of");
+      expect(here.find(334).comments.at(-1).body).not.toContain(marker("star"));
     });
 
     it("stays when the maintainer adds a line", async () => {
@@ -135,7 +174,7 @@ describe("a thank-you", () => {
       find(334).comments.push(says("owner", "/thanks Nice.", time));
       await again();
       expect(said(334)[0]).toContain("> Nice.");
-      expect(said(334)[0]).toContain("No pressure");
+      expect(said(334)[0]).toContain(marker("star"));
     });
   });
 
