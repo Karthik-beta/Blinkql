@@ -95,6 +95,21 @@ function highlightCode(html: string): string {
   );
 }
 
+/**
+ * Turns `<!--docs:open:<text>-->` after a SQL block into a link that opens the SQL in the workbench,
+ * in the share links' format (src/features/share/share-link.ts).
+ */
+function linkQueries(html: string): string {
+  return html.replace(
+    /(<pre><code class="language-sql">((?:(?!<\/code>)[\s\S])*)<\/code><\/pre>\s*)<!--docs:open:([^>]+)-->/g,
+    (_, block: string, code: string, text: string) => {
+      const payload = JSON.stringify({ sql: decodeEntities(code).trim() });
+      const link = `/app/#share=1.${Buffer.from(payload).toString("base64url")}`;
+      return `${block}<p><a href="${link}">${text}</a></p>`;
+    },
+  );
+}
+
 function expandScreenshots(html: string): string {
   return html.replace(/<!--docs:screenshot:([\w-]+)-->/g, (placeholder, name: string) => {
     const shot = screenshots[name];
@@ -242,7 +257,7 @@ export function renderDocsPage({ page, fragment, wordmarkSvg }: DocsPageInput): 
   const place: DocsPlace = page ? "page" : "home";
   const source = page ? `docs/${page.slug}/index.html` : "docs/index.html";
 
-  const content = alignNumbers(highlightCode(expandScreenshots(fragment)));
+  const content = alignNumbers(highlightCode(linkQueries(expandScreenshots(fragment))));
   const body = addHeadingIds(page ? content : content + renderIndex(), ["main", TOC_TITLE_ID]);
   const nav = renderNavList(page);
 

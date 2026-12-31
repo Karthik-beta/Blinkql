@@ -57,10 +57,12 @@ export function thanksPlan(facts, now, config, credited = []) {
     const star = before
       ? before.body.includes(ask)
       : firsts[login] === pull.number && facts.stargazers?.includes(login) === false;
+    const wish = before ? before.body.includes(config.wish) : firsts[login] === pull.number;
     const body = say.thanks(login, {
       ...{ title: pull.title, via: landing.via, credited: landing.credited, release, shipped },
       idea: nextIssue(pull, facts, now, config),
       personal,
+      wish: wish ? config.wish : undefined,
       star: star ? ask : undefined,
     });
     plan.push(

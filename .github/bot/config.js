@@ -84,6 +84,8 @@ export const config = {
     const ask = asks[hash % asks.length].replace(/(?<!\n)\n(?!\n)/g, "  \n");
     return `${ask}\n\n<sub>No pressure: your work counts just the same, star or no star.</sub>`;
   },
+  /** Added to the thank-you for a first change. The rules are in PLAY.md. */
+  wish: "Your first change also earns you **one wish**: a small secret in the command palette, with your name on it. [How to spend it](https://github.com/Karthik-beta/Blinkql/blob/main/PLAY.md#wishes). It never expires.",
   credits: {
     /** Every contributor so far. The site's build and the README's list come from it. */
     list: "src/site/contributors.json",

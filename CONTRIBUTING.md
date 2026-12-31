@@ -4,6 +4,9 @@ Thanks for your interest in Blinkql. Contributions of every size are welcome, an
 
 ## Ways to contribute
 
+New to open source? [The ladder](PLAY.md#the-ladder) starts with a step that needs no code, and the [house rules](PLAY.md) hold the games, the wishes and the duck.
+
+- **Donate a cursed file** to the [Museum of Cursed Data](https://blinkql.karthik.nz/docs/museum/), with a [form](https://github.com/Karthik-beta/Blinkql/issues/new?template=cursed_data.yml).
 - **Report bugs.** Open an [issue](https://github.com/Karthik-beta/Blinkql/issues/new/choose) with steps to reproduce, your browser and, if you can, a small synthetic sample file.
 - **Suggest features and use cases.** Start a thread in [Discussions](https://github.com/Karthik-beta/Blinkql/discussions).
 - **Run the benchmarks on your hardware.** See [bench/README.md](bench/README.md) and [Performance & Benchmarks](https://github.com/Karthik-beta/Blinkql/wiki/Performance-and-Benchmarks), and share your results.
@@ -143,6 +146,7 @@ Fewer dependencies means less to audit and less to download, so a new one has to
 | `perf` | Performance work; benchmark results expected |
 | `template` | Analysis templates for the use-case packs |
 | `dataset` | Sample or benchmark datasets |
+| `museum` | Exhibits for the Museum of Cursed Data |
 | `a11y` | Accessibility |
 | `docs` | Documentation and wiki |
 | `discussion` | Needs design discussion before implementation |

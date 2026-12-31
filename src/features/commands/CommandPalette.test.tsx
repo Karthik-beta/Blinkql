@@ -68,6 +68,15 @@ describe("CommandPalette", () => {
     expect(screen.getByText("No matching commands")).toBeInTheDocument();
   });
 
+  it("grants a wish to someone who types it exactly", async () => {
+    const { user } = setup();
+    const input = await open(user);
+    await user.type(input, "Xyzz");
+    expect(screen.getByRole("status")).toHaveTextContent("No matching commands");
+    await user.type(input, "y ");
+    expect(await screen.findByText(/^Nothing happens\./)).toHaveTextContent("Wished for by");
+  });
+
   it("moves through the list with the arrow keys, wrapping at the ends", async () => {
     const { user } = setup();
     await open(user);

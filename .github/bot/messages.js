@@ -142,7 +142,10 @@ export const personalNote = (text) =>
     ...text.split(/\r?\n/).map((line) => `> ${line}`),
   ].join("\n");
 
-export function thanks(login, { title, via, credited, release, shipped, idea, personal, star }) {
+export function thanks(
+  login,
+  { title, via, credited, release, shipped, idea, personal, wish, star },
+) {
   const benefit =
     lookUp(benefits, /^\w+/.exec(title)?.[0]) ?? "so it's easier to keep in good shape";
   const lines = [`Thank you, @${login}! ${quote(title)} is now part of ${project}, ${benefit}.`];
@@ -158,6 +161,7 @@ export function thanks(login, { title, via, credited, release, shipped, idea, pe
       `If you'd like another, #${idea} is free and in the same area. Comment \`/claim\` there to take it.`,
     );
   }
+  if (wish) lines.push(wish);
   if (star) lines.push(star);
   return signed(lines.join("\n\n"));
 }

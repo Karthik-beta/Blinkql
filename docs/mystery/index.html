@@ -1,0 +1,44 @@
+<p>It's Halloween at Pudding Lane Bakery. At 02:17 in the morning, on a terminal that everybody shares, somebody ran this:</p>
+<pre><code class="language-sql">drop table cakes;;</code></pre>
+<p>Every cake the bakery ever made was in that table. The terminal is bolted to the wall, so the culprit was in the building. Eight people have a badge. One of them did it.</p>
+<p>You need only a little SQL. If you get stuck, <a href="/docs/write-queries/">Write queries</a> covers the editor, and the hints below are there to be used.</p>
+
+<h2>The evidence</h2>
+<p>There are three files. Each link opens one in the workbench, and Blinkql asks before it reads a file from a web address.</p>
+
+<h3>The suspects</h3>
+<p>Everyone with a badge, and what they do all day.</p>
+<pre><code class="language-sql">SELECT * FROM 'https://blinkql.karthik.nz/mystery/suspects.csv';</code></pre>
+<!--docs:open:Meet the suspects-->
+
+<h3>The door log</h3>
+<p>Every time a badge went <code>in</code> or <code>out</code> that night. The building has one door, and nobody climbs through windows, because of the flour.</p>
+<pre><code class="language-sql">SELECT * FROM 'https://blinkql.karthik.nz/mystery/door_log.csv' ORDER BY seen_at;</code></pre>
+<!--docs:open:Read the door log-->
+
+<h3>The query log</h3>
+<p>What people ran that night. They used their own login, apart from once.</p>
+<pre><code class="language-sql">SELECT * FROM 'https://blinkql.karthik.nz/mystery/query_log.csv' ORDER BY ran_at;</code></pre>
+<!--docs:open:Read the query log-->
+
+<h2>Hints</h2>
+<details>
+  <summary>Hint 1: who was there?</summary>
+  <p>Someone is in the building if the last thing their badge did before 02:17 was go <code>in</code>. DuckDB's <code>arg_max(direction, seen_at)</code> gives the direction of the latest row in each group.</p>
+</details>
+<details>
+  <summary>Hint 2: that leaves more than one person</summary>
+  <p>People have habits. Look closely at how the fatal statement was typed, right up to its last character, and at how everybody else types theirs.</p>
+</details>
+
+<h2>Make your accusation</h2>
+<p>Open the verdict, type a full name in the <strong>suspect</strong> box and run it. The answer is hidden from anyone who peeks at the SQL.</p>
+<pre><code class="language-sql">SELECT CASE md5(lower(trim($suspect)))
+  WHEN 'e7ab08ce161074281946218651575ace'
+    THEN 'Guilty. They ate the last slice, and then they destroyed the evidence.'
+  ELSE 'Innocent, and quite hurt that you asked.'
+END AS verdict;</code></pre>
+<!--docs:open:Name the culprit-->
+
+<h2>Write the next case</h2>
+<p>Solved it? Please don't post the name. Write a mystery of your own instead: a few small made-up files and a question that only SQL can answer. <a href="https://github.com/Karthik-beta/Blinkql/blob/main/PLAY.md#mysteries">The house rules</a> say how.</p>

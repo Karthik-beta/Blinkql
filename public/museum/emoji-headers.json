@@ -1,0 +1,16 @@
+{
+  "title": "Untitled (💀, 🙃, 💸)",
+  "artist": "Karthik-beta",
+  "curse": "The columns have no names, only feelings.",
+  "moral": "Any header can be a column name if you quote it. That doesn't mean it should.",
+  "cure": [
+    "SELECT \"💀\" AS machine, \"🙃\" AS mood, \"💸\" AS repair_cost",
+    "FROM read_csv('https://blinkql.karthik.nz/museum/emoji-headers.csv')",
+    "ORDER BY \"💸\" DESC;"
+  ],
+  "answer": [
+    ["Coffee machine", "sulking", "340"],
+    ["Printer", "haunted", "120"],
+    ["Fax", "why do we have a fax", "5"]
+  ]
+}

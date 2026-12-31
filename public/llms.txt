@@ -19,6 +19,8 @@ How to use the workbench, at https://blinkql.karthik.nz/docs/.
 - [Privacy and storage](https://blinkql.karthik.nz/docs/privacy-and-storage/): What stays on your computer, what the browser keeps between visits, and how to remove it.
 - [Browser support and limits](https://blinkql.karthik.nz/docs/browser-support/): Which browsers Blinkql supports, how large a file it handles, and what to do when something doesn't work.
 - [Trust](https://blinkql.karthik.nz/docs/trust/): What Blinkql claims about privacy, security and quality, the evidence for each claim and how to check it yourself.
+- [The Museum of Cursed Data](https://blinkql.karthik.nz/docs/museum/): The worst files we could make, each with a plaque and the query that lifts its curse. Bring your own.
+- [Who dropped the cakes?](https://blinkql.karthik.nz/docs/mystery/): A small murder mystery with no murder: a table is gone, three files hold the evidence, and SQL finds the culprit.
 
 ## Project
 

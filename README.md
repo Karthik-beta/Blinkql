@@ -109,10 +109,20 @@ The [Trust page](https://blinkql.karthik.nz/docs/trust/) lists what Blinkql clai
 
 The latest two versions of Chrome, Edge, Firefox and Safari on desktop; see [Browser Support & Limitations](https://github.com/Karthik-beta/Blinkql/wiki/Browser-Support-and-Limitations) for memory limits, remote files and storage.
 
+## Come and play
+
+Blinkql is a passion project, and it's meant to be fun:
+
+- **Visit the [Museum of Cursed Data](https://blinkql.karthik.nz/docs/museum/)**, and [donate something worse](https://github.com/Karthik-beta/Blinkql/issues/new?template=cursed_data.yml). No code needed.
+- **Solve [a mystery](https://blinkql.karthik.nz/docs/mystery/) in SQL.** Somebody dropped the cakes table.
+- **Earn a wish.** Your first merged change buys you a secret in the command palette.
+- **Join the Byte Heist**, commit Query Crimes or vote for a terrible idea. The [house rules](PLAY.md) explain.
+
 ## Help build it
 
 You don't need to write code to make a difference. Run the benchmarks on your hardware, share synthetic datasets or analysis templates from your industry, review the design and accessibility, or pick up a [good first issue](https://github.com/Karthik-beta/Blinkql/issues?q=is%3Aopen+label%3A%22good+first+issue%22).
 
+- [The ladder](PLAY.md#the-ladder): a first step with no code, and the next ones up
 - [Contributing guide](CONTRIBUTING.md): setup, workflow and pull request checklist
 - [Discussions](https://github.com/Karthik-beta/Blinkql/discussions): questions, use cases and ideas
 - [Wiki](https://github.com/Karthik-beta/Blinkql/wiki): vision, architecture, design language and benchmarks

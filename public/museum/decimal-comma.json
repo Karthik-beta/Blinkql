@@ -1,0 +1,17 @@
+{
+  "title": "The Comma That Was a Point",
+  "artist": "Karthik-beta",
+  "curse": "Half the world writes 12.500,00 and the other half reads it as twelve and a half. The largest duck in the file is priced accordingly.",
+  "moral": "Tell the reader which mark is which, and the numbers behave.",
+  "cure": [
+    "SELECT item, price",
+    "FROM read_csv('https://blinkql.karthik.nz/museum/decimal-comma.csv',",
+    "  delim = ';', decimal_separator = ',', thousands = '.')",
+    "ORDER BY price DESC;"
+  ],
+  "answer": [
+    ["Duck the size of a car", "12500"],
+    ["Bigger rubber duck", "19.99"],
+    ["Rubber duck", "4.5"]
+  ]
+}

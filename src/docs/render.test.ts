@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { wordmarkSvgUrl } from "../site/chrome.ts";
 import { escapeHtml } from "../site/html.ts";
-import { type DocsPage, docsPages } from "./pages.ts";
+import { type DocsPage, docsPages, docsSections } from "./pages.ts";
 import { renderDocsPage, slugify } from "./render.ts";
 
 const wordmarkSvg = readFileSync(wordmarkSvgUrl, "utf8");
@@ -79,15 +79,16 @@ describe("docs page body", () => {
     const nav = sidebar(render(between));
     expect(
       [...nav.matchAll(/<p class="docs-nav-section">([^<]+)<\/p>/g)].map(([, s]) => s),
-    ).toEqual(["Guides", "Reference"]);
+    ).toEqual(docsSections);
     const links = [...nav.matchAll(/<a href="([^"]+)"([^>]*)>([^<]+)<\/a>/g)];
     expect(links.map(([, href]) => href)).toEqual(docsPages.map((p) => `/docs/${p.slug}/`));
     expect(
       links.filter(([, , attrs]) => attrs?.includes('aria-current="page"')).map(([, , , t]) => t),
     ).toEqual([between.title]);
-    const reference = nav.slice(nav.indexOf(">Reference<"));
     for (const page of docsPages) {
-      expect(reference.includes(`>${page.title}<`), page.slug).toBe(page.section === "Reference");
+      const before = nav.slice(0, nav.indexOf(`>${page.title}<`));
+      const section = [...before.matchAll(/docs-nav-section">([^<]+)</g)].at(-1)?.[1];
+      expect(section, page.slug).toBe(page.section);
     }
   });
 

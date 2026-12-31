@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 import { fillTemplates, siteTemplates } from "../features/templates/site.ts";
 import { wordmarkSvgUrl } from "../site/chrome.ts";
+import { fillMuseum } from "./museum.ts";
 import { docsPages } from "./pages.ts";
 import { renderDocsPage } from "./render.ts";
 
@@ -37,7 +38,7 @@ export function docsSection(): Plugin {
         }
         return renderDocsPage({
           page,
-          fragment: fillTemplates(html, await siteTemplates()),
+          fragment: fillMuseum(fillTemplates(html, await siteTemplates())),
           wordmarkSvg: readFileSync(wordmarkSvgUrl, "utf8"),
         });
       },

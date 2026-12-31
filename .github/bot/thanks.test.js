@@ -139,6 +139,20 @@ describe("a thank-you", () => {
     });
   });
 
+  it("grants a wish for a first change only, and keeps it when the maintainer adds a line", async () => {
+    const pulls = [releasePull(time), pullAt(334, time)];
+    pulls.push({ ...pullAt(334, time), number: 336 });
+    const { find, said, again } = await at(time, { pulls });
+    expect(said(334)[0]).toContain("one wish");
+    expect(said(336)[0]).not.toContain("one wish");
+    for (const number of [334, 336])
+      find(number).comments.push(says("owner", "/thanks Nice.", time));
+    await again();
+    expect(said(334)[0]).toContain("> Nice.");
+    expect(said(334)[0]).toContain("one wish");
+    expect(said(336)[0]).not.toContain("one wish");
+  });
+
   it("carries the maintainer's own line, marked as theirs", async () => {
     const comments = [
       says("owner", "/thanks The blank dates were a good catch.\nSee you around", time),

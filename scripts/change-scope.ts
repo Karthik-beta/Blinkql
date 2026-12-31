@@ -19,6 +19,7 @@ export const TRIVIAL_PATHS = [
   "CONTRIBUTING.md",
   "GOVERNANCE.md",
   "LICENSE",
+  "PLAY.md",
   "README.md",
   "SECURITY.md",
   "bench/README.md",

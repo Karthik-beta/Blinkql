@@ -15,6 +15,7 @@ export function CommandPalette({ commands, disabled }: Props) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [wishes, setWishes] = useState<typeof import("./wishes").wishes>();
   // Runs once the palette has closed and given focus back, so a command that opens a dialog or
   // moves focus isn't undone by that.
   const chosen = useRef<Command | null>(null);
@@ -30,8 +31,14 @@ export function CommandPalette({ commands, disabled }: Props) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [disabled]);
 
+  useEffect(() => {
+    // Apart from the first load's JavaScript. Without them the palette works as usual.
+    if (open) import("./wishes").then((module) => setWishes(module.wishes)).catch(() => {});
+  }, [open]);
+
   const needle = search.trim().toLowerCase();
   const matches = commands.filter(({ label }) => label.toLowerCase().includes(needle));
+  const wish = wishes?.get(needle);
   const active = matches[Math.min(activeIndex, matches.length - 1)];
   const optionId = (command: Command) => `${id}-${command.id}`;
 
@@ -143,7 +150,9 @@ export function CommandPalette({ commands, disabled }: Props) {
             ))}
           </div>
         ) : (
-          <p className="px-2 py-1.5 text-muted-foreground">No matching commands</p>
+          <p role="status" className="px-2 py-1.5 text-muted-foreground">
+            {wish ? `${wish.reply} (Wished for by ${wish.by})` : "No matching commands"}
+          </p>
         )}
       </DialogContent>
     </Dialog>
