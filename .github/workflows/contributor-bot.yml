@@ -13,8 +13,15 @@ name: Contributor bot
 
 on:
   schedule:
-    # GitHub often starts these late, so nothing promises a quarter of an hour.
+    # GitHub often starts these hours late, so nothing here promises a quarter of an hour.
     - cron: "7,22,37,52 * * * *"
+  # The schedule can be hours late, and a newcomer shouldn't wait that long for a hello. Safe here
+  # only because nothing from the pull request is checked out or run.
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+  # Somebody gave a star.
+  watch:
+    types: [started]
   issue_comment:
     types: [created]
   push:
@@ -27,8 +34,9 @@ permissions: {}
 
 jobs:
   bot:
-    # Not in forks. Of the comments, only commands can't wait for the next scheduled run.
-    if: ${{ github.repository == 'Karthik-beta/Blinkql' && (github.event_name != 'issue_comment' || startsWith(github.event.comment.body, '/')) }}
+    # Not in forks. Of the comments, only commands can't wait for the next scheduled run. A run that
+    # Dependabot starts can't write.
+    if: ${{ github.repository == 'Karthik-beta/Blinkql' && github.actor != 'dependabot[bot]' && (github.event_name != 'issue_comment' || startsWith(github.event.comment.body, '/')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:
@@ -50,6 +58,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             .github/bot
+            scripts
             src/site
 
       - name: Answer contributors

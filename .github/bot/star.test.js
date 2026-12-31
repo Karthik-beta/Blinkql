@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { arrivals, ask, celebrate, deeds, scenes } from "./star.js";
+import { arrivals, ask, celebrate, deeds, nudge, nudges, scenes } from "./star.js";
 
 const REPO = "https://github.com/Karthik-beta/Blinkql";
 const change = (n, title = "feat: x") => ({ login: `person-${n}`, number: n, title, stars: 41 });
@@ -11,7 +11,9 @@ it("gives every scene and every arrival a turn, and links each to the repository
   const asks = many(ask);
   expect(shapes(asks).size).toBe(scenes.length);
   expect(shapes(many(celebrate)).size).toBe(arrivals.length);
-  for (const text of asks) {
+  const early = many(nudge);
+  expect(shapes(early).size).toBe(nudges.length);
+  for (const text of [...asks, ...early]) {
     expect(text).toContain(`](${REPO})`);
     expect(text).toContain("counts just the same");
   }
@@ -42,7 +44,7 @@ it("never repeats a title", () => {
 });
 
 it("closes every block it opens", () => {
-  for (const text of [...many(ask), ...many(celebrate)]) {
+  for (const text of [...many(ask), ...many(nudge), ...many(celebrate)]) {
     expect(text.split("```").length % 2).toBe(1);
     expect(text.split("<details>").length).toBe(text.split("</details>").length);
   }

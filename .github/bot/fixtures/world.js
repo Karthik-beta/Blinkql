@@ -23,7 +23,7 @@ export function pullAt(number, time, change = {}) {
     pushed: before(time, pull.pushed.at) ? pull.pushed : { by: null, at: pull.createdAt },
     timelineItems: { filteredCount: 0 },
     labels: { nodes: [] },
-    ...{ mergeable: "MERGEABLE", checks: [], waiting: false, behind: 0 },
+    ...{ mergeable: "MERGEABLE", checks: [], waiting: false, behind: 0, unsigned: 0 },
     ...change,
   };
 }
@@ -77,6 +77,7 @@ export function world({ pulls = [], issues = [], releases = [], stars = [], now 
   });
 
   const github = {
+    pause: async () => {},
     async graphql() {
       const isOpen = ({ closedAt }) => closedAt === null;
       return {
@@ -96,6 +97,11 @@ export function world({ pulls = [], issues = [], releases = [], stars = [], now 
         if (path.startsWith("compare/")) {
           const pull = pulls.find((p) => path.includes(toGraphql(p).headRefOid));
           return { behind_by: pull.behind };
+        }
+        if (/^pulls\/\d+\/commits\?/.test(path)) {
+          const count = pulls.find((p) => path.startsWith(`pulls/${p.number}/`)).unsigned;
+          const commit = { message: "fix: x", author: { email: "a@example.com" } };
+          return Array.from({ length: count }, () => ({ author: null, parents: [{}], commit }));
         }
         const job = /^actions\/jobs\/(\d+)$/.exec(path)?.[1];
         if (job) {

@@ -113,6 +113,19 @@ describe("the comment on an outside pull request", () => {
     expect(await branch({ mergeable: "UNKNOWN" })).toBeUndefined();
   });
 
+  it("waits a moment while GitHub works out conflicts after a merge", async () => {
+    const time = "2026-12-08T13:00:00Z";
+    const here = world({
+      pulls: [pullAt(240, time, { mergeable: "UNKNOWN" })],
+      now: Date.parse(time),
+    });
+    here.github.pause = async () => {
+      here.find(240).mergeable = "MERGEABLE";
+    };
+    await run({ mode: "live", github: here.github, now: Date.parse(time), settings });
+    expect(here.find(240).comments[0].body).toContain("Hello @sqlite-fan");
+  });
+
   it("tells the maintainer when an approved branch only needs an update", async () => {
     const time = "2026-12-18T05:40:00Z";
     const pulls = [pullAt(240, time, { behind: 1, maintainerCanModify: true })];
@@ -363,7 +376,7 @@ describe("silence", () => {
   it("sends nothing if any answer can't be read", async () => {
     const now = Date.parse("2026-12-08T13:00:00Z");
     const checks = [{ name: "checks", conclusion: "FAILURE", step: "Typecheck" }];
-    const paths = ["actions/runs", "compare/", "actions/jobs/", "issues?"];
+    const paths = ["actions/runs", "compare/", "pulls/", "actions/jobs/", "issues?"];
     for (const broken of ["graphql", ...paths]) {
       const here = world({ pulls: [pullAt(240, "2026-12-08T13:00:00Z", { checks })], now });
       const { rest } = here.github;

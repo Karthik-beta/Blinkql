@@ -1,6 +1,16 @@
 // Decides whom to thank once their work is on main or in a release. Like the helper, it works only
 // from the facts it's given, and looks at every recent merge, so a missed event loses nothing.
-import { claims, holderAt, isOutside, isRelease, isTeam, landing, marker, sent } from "./core.js";
+import {
+  askedForStar,
+  claims,
+  holderAt,
+  isOutside,
+  isRelease,
+  isTeam,
+  landing,
+  marker,
+  sent,
+} from "./core.js";
 import { labelsFor, post } from "./helper.js";
 import * as say from "./messages.js";
 import { ask, celebrate } from "./star.js";
@@ -60,7 +70,8 @@ export function thanksPlan(facts, now, config, credited = []) {
     if (!release && !shipped && now - landing.at < 30 * MINUTE) continue;
     // The ask is made once, turns into thanks when the star arrives, and never comes back.
     const change = { login, number: pull.number, title: pull.title };
-    const wanted = facts.stargazers && (before ? asked : firsts[login] === pull.number);
+    const first = firsts[login] === pull.number && !askedForStar(facts, login);
+    const wanted = facts.stargazers && (before ? asked : first);
     let star;
     if (place >= 0 && (asked || before?.body.includes(marker("starred")))) {
       star = marker("starred") + celebrate({ ...change, stars: place + 1 });

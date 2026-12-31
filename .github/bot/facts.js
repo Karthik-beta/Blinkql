@@ -1,5 +1,6 @@
 // Reads everything the helper decides on, before it decides anything. Any error stops the run, so
 // it never acts on half an answer.
+import { lacksSignOff } from "../../scripts/sign-off.ts";
 import { comment, isOutside, marker, person } from "./core.js";
 
 const COMMENTS = `totalCount nodes { databaseId createdAt body author { __typename login } }`;
@@ -153,7 +154,16 @@ async function stargazers(github) {
 }
 
 export async function readFacts(github, config) {
-  const facts = toFacts(await github.graphql(QUERY), config);
+  let facts = toFacts(await github.graphql(QUERY), config);
+  // A merge makes GitHub work out every pull request's conflicts again, which takes a moment.
+  for (
+    let tries = 0;
+    tries < 3 && facts.open.some(({ conflicts }) => conflicts === null);
+    tries++
+  ) {
+    await github.pause(5000);
+    facts = toFacts(await github.graphql(QUERY), config);
+  }
 
   const theirs = facts.open.filter(
     ({ author, created }) => isOutside(author, config) && created >= Date.parse(config.start),
@@ -166,6 +176,9 @@ export async function readFacts(github, config) {
       pull.waiting = waiting.has(pull.head);
       const range = `${encodeURIComponent(pull.base)}...${pull.head}`;
       pull.behind = (await github.rest("GET", `compare/${range}?per_page=1`)).behind_by;
+      // shortcut: the first 100 commits, read more pages if a pull request ever has more.
+      const commits = await github.rest("GET", `pulls/${pull.number}/commits?per_page=100`);
+      pull.unsigned = commits.filter(lacksSignOff).length;
       if (pull.running) continue;
       for (const check of pull.failed) {
         const { steps } = await github.rest("GET", `actions/jobs/${check.id}`);

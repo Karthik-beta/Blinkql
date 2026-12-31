@@ -1,5 +1,5 @@
-// The one time a contributor is asked for a star: on their first change that lands, and only if
-// they haven't given one. When the star arrives, the bot turns its own comment into a celebration.
+// The one time a contributor is asked for a star: on their first change that lands, or earlier if
+// the bot has to ask for a sign-off (autograph.js), and only if they haven't given one. When the star arrives, the bot turns its own comment into a celebration.
 //
 // Add a scene or an arrival anywhere below. A star is never paid for: nothing here may offer
 // anything for one, make fun of the contributor, or repeat a pull request's own text.
@@ -76,6 +76,26 @@ export const scenes = [
     `${code("text", "ERROR 1138: constellation is incomplete", `  expected ${next} stars, found ${next - 1}`, "  hint: there's a human reading this error")}\n\n${link("Resolve")} · ~~Retry~~ · ~~Blame DNS~~`,
 ];
 
+/** The same ask, for somebody who is about to sign their commits. Nothing has been merged yet. */
+export const nudges = [
+  () =>
+    `While you have the pen out, there's ${link("a second dotted line")}. It's shaped like a star, and it needs no rebase.`,
+  ({ stars, next }) =>
+    `${code("diff", `- stars: ${stars}`, `+ stars: ${next}`)}\n\nThis one needs no signature at all. ${link("One click")}, and it's shipped.`,
+  () =>
+    `The duck would also like ${link("an autograph for its own collection")}. It accepts one format: small, yellow, five points.`,
+  ({ next }) =>
+    `While Git is rebasing, look up. There's room for ${link(`star number ${next}`)}, just left of the moon.`,
+  () =>
+    `**P.S.** Autographs go in the commits. ${link("Stars go here")}. The bot gets quietly emotional about both.`,
+  () =>
+    `${code("text", "signature .... needs a terminal", "star ......... needs one finger")}\n\nIf the first one is putting up a fight, ${link("the second")} is a lovely warm-up.`,
+  ({ next }) =>
+    `The guest book by the door has ${next - 1} entries. ${link("Yours would be the next")}. You don't have to write anything. It's all stars.`,
+  ({ login }) =>
+    `${code("sql", "SELECT count(*) FROM stargazers", `WHERE login = '${login}';`, "", "--  0")}\n\nThat query is correct. ${link("The data could be better")}.`,
+];
+
 /** What the ask turns into. `stars` is the count with theirs in it. */
 export const arrivals = [
   ({ login }) =>
@@ -101,11 +121,16 @@ export const arrivals = [
 ];
 
 const words = ({ login, number, title, stars }) => ({
-  ...{ login, number, stars, next: stars + 1, did: deedOf(title) },
+  ...{ login, number, stars, next: stars + 1, did: deedOf(title ?? "") },
 });
 
-export const ask = (change) =>
-  `${pick(scenes, `star:${change.login}:${change.number}`)(words(change))}\n\n<sub>Only if you like it here. Your work counts just the same, and I'll never ask twice.</sub>`;
+const promise =
+  "<sub>Only if you like it here. Your work counts just the same, and I'll never ask twice.</sub>";
+const askWith = (list) => (change) =>
+  `${pick(list, `star:${change.login}:${change.number}`)(words(change))}\n\n${promise}`;
+
+export const ask = askWith(scenes);
+export const nudge = askWith(nudges);
 
 export const celebrate = (change) =>
   pick(arrivals, `arrival:${change.login}:${change.number}`)(words(change));

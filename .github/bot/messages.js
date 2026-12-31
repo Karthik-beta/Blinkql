@@ -14,7 +14,7 @@ export const day = (at) =>
     .format(at)
     .replace(",", "");
 
-const signed = (text) =>
+export const signed = (text) =>
   `${text}\n\n<sub>I'm ${project}'s bot, so this message is automatic. People read the replies.</sub>\n`;
 
 const pullMain = `git pull --no-rebase https://github.com/${repo}.git main`;

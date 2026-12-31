@@ -60,6 +60,18 @@ export const sent = (comments, key) =>
       author.bot && author.login === "github-actions" && body.startsWith(marker(key)),
   );
 
+/** Whether the bot has ever asked this person for a star. It promises to ask only once. */
+export const askedForStar = ({ open, closed }, login) =>
+  [...open, ...closed]
+    .filter(({ author }) => author.login === login)
+    .flatMap(({ comments }) => comments)
+    .some(
+      ({ author, body }) =>
+        author.bot &&
+        author.login === "github-actions" &&
+        [marker("star"), marker("starred")].some((key) => body.includes(key)),
+    );
+
 /**
  * How an outside contributor's pull request reached main, or undefined. Either it was merged, or
  * its work landed through a pull request of the maintainer's: one that says "Lands #N", or that

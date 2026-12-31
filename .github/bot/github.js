@@ -17,6 +17,7 @@ export function client({ token, repo }) {
   };
   const [owner, name] = repo.split("/");
   return {
+    pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     rest: (method, path, body) => request(method, `repos/${repo}/${path}`, body),
     /** Throws on a partial answer too, since what's missing could be a message already sent. */
     async graphql(query, variables = {}) {

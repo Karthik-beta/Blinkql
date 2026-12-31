@@ -5,6 +5,7 @@
 //                                                            would have done, in the job summary
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { autographPlan } from "./autograph.js";
 import { config } from "./config.js";
 import { marker } from "./core.js";
 import { readFacts } from "./facts.js";
@@ -45,7 +46,11 @@ export async function run({ mode, github, now, credited, settings = config }) {
   const live = mode === "live";
   if (Number.isNaN(Date.parse(settings.start))) throw new Error("The start date isn't a date");
   const facts = await readFacts(github, settings);
-  const plan = [...helperPlan(facts, now, settings), ...thanksPlan(facts, now, settings, credited)];
+  const plan = [
+    ...helperPlan(facts, now, settings),
+    ...autographPlan(facts, settings),
+    ...thanksPlan(facts, now, settings, credited),
+  ];
   const messages = plan.filter(({ type }) => type === "comment" || type === "alert").length;
   const tooMany = messages > settings.mostMessages;
   // Alerts go first, because some messages say that the maintainer has been told.
