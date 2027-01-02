@@ -122,4 +122,45 @@ describe("generated SQL", () => {
       ),
     ).toEqual([{ matched: 10_000_000_000n, only_first: 0n, only_second: 1n }]);
   });
+
+  it("treats NULL and empty text as empty, with complementary filters", async () => {
+    await connection.run(`CREATE TABLE empty_values AS SELECT * FROM (VALUES
+      (1, NULL::VARCHAR, NULL::DOUBLE, NULL::DATE),
+      (2, ''::VARCHAR, 1.0::DOUBLE, DATE '2026-01-01'),
+      (3, '   ', 2.0::DOUBLE, DATE '2026-01-02'),
+      (4, 'x', 3.0::DOUBLE, DATE '2026-01-03')
+    ) AS t(id, text_value, number_value, date_value)`);
+    const columns = (await columnsOf("empty_values")).columns;
+
+    const matchingIds = async (column: string, operator: "is empty" | "is not empty") => {
+      const sql = summariseSql(
+        {
+          table: "empty_values",
+          groupBy: ["id"],
+          measures: [{ kind: "count" }],
+          filters: [{ column, operator, value: "" }],
+        },
+        columns,
+      );
+      return (await rows(sql)).map(({ id }) => Number(id)).sort((a, b) => a - b);
+    };
+
+    const expectComplementaryFilters = async (
+      column: string,
+      expectedEmpty: number[],
+      expectedNotEmpty: number[],
+    ) => {
+      const empty = await matchingIds(column, "is empty");
+      const notEmpty = await matchingIds(column, "is not empty");
+      expect(empty).toEqual(expectedEmpty);
+      expect(notEmpty).toEqual(expectedNotEmpty);
+      expect([...empty, ...notEmpty].sort((a, b) => a - b)).toEqual([1, 2, 3, 4]);
+    };
+
+    // Three spaces are not blank in the results grid, so they remain non-empty here too.
+    await expectComplementaryFilters("text_value", [1, 2], [3, 4]);
+    // Number and date columns must use NULL checks, not comparisons with empty text.
+    await expectComplementaryFilters("number_value", [1], [2, 3, 4]);
+    await expectComplementaryFilters("date_value", [1], [2, 3, 4]);
+  });
 });

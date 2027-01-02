@@ -125,8 +125,8 @@ ORDER BY sum_amount DESC
   AND product <> 'x'
   AND contains(lower(product), 'bolt')
   AND contains(CAST(amount AS VARCHAR), '5')
-  AND region IS NULL
-  AND region IS NOT NULL
+  AND (region IS NULL OR CAST(region AS VARCHAR) = '')
+  AND (region IS NOT NULL AND CAST(region AS VARCHAR) <> '')
 `,
     );
   });
