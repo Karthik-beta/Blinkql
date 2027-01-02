@@ -80,8 +80,17 @@ function condition(filter: Filter, columns: readonly TableColumn[], table: strin
   const column = findColumn(columns, filter.column, table);
   const name = sqlName(column.name);
   const kind = columnTypeOf(column.type);
-  if (filter.operator === "is empty") return `${name} IS NULL`;
-  if (filter.operator === "is not empty") return `${name} IS NOT NULL`;
+  if (filter.operator === "is empty" || filter.operator === "is not empty") {
+    const isEmpty = filter.operator === "is empty";
+    if (kind === "number" || kind === "temporal") {
+      return `${name} IS ${isEmpty ? "" : "NOT "}NULL`;
+    }
+    // Match the results grid: NULL and empty text are blank, but whitespace is not.
+    const text = `CAST(${name} AS VARCHAR)`;
+    return isEmpty
+      ? `(${name} IS NULL OR ${text} = '')`
+      : `(${name} IS NOT NULL AND ${text} <> '')`;
+  }
   const value = filter.value.trim();
   if (!value) throw new Error(`Type a value for the filter on ${column.name}.`);
   if (filter.operator === "contains") {
